@@ -210,43 +210,65 @@ ALTER TABLE public.shirt_measurements ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.bottom_measurements ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.size_charts ENABLE ROW LEVEL SECURITY;
 
-DO $$
-DECLARE
-  t text;
-  pol text;
-BEGIN
-  FOREACH t IN ARRAY ARRAY[
-    'women_sizes', 'kids_sizes', 'garment_types',
-    'shirt_measurements', 'bottom_measurements', 'size_charts'
-  ]
-  LOOP
-    pol := 'Allow anon read ' || t;
-    EXECUTE format('DROP POLICY IF EXISTS %L ON public.%I', pol, t);
-    EXECUTE format(
-      'CREATE POLICY %I ON public.%I FOR SELECT TO anon USING (true)',
-      pol, t
-    );
-    pol := 'Allow anon insert ' || t;
-    EXECUTE format('DROP POLICY IF EXISTS %L ON public.%I', pol, t);
-    EXECUTE format(
-      'CREATE POLICY %I ON public.%I FOR INSERT TO anon WITH CHECK (true)',
-      pol, t
-    );
-    pol := 'Allow anon update ' || t;
-    EXECUTE format('DROP POLICY IF EXISTS %L ON public.%I', pol, t);
-    EXECUTE format(
-      'CREATE POLICY %I ON public.%I FOR UPDATE TO anon USING (true) WITH CHECK (true)',
-      pol, t
-    );
-    pol := 'Allow anon delete ' || t;
-    EXECUTE format('DROP POLICY IF EXISTS %L ON public.%I', pol, t);
-    EXECUTE format(
-      'CREATE POLICY %I ON public.%I FOR DELETE TO anon USING (true)',
-      pol, t
-    );
-    EXECUTE format('GRANT ALL ON public.%I TO anon', t);
-  END LOOP;
-END $$;
+DROP POLICY IF EXISTS "Allow anon read women_sizes" ON public.women_sizes;
+CREATE POLICY "Allow anon read women_sizes" ON public.women_sizes FOR SELECT TO anon USING (true);
+DROP POLICY IF EXISTS "Allow anon insert women_sizes" ON public.women_sizes;
+CREATE POLICY "Allow anon insert women_sizes" ON public.women_sizes FOR INSERT TO anon WITH CHECK (true);
+DROP POLICY IF EXISTS "Allow anon update women_sizes" ON public.women_sizes;
+CREATE POLICY "Allow anon update women_sizes" ON public.women_sizes FOR UPDATE TO anon USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS "Allow anon delete women_sizes" ON public.women_sizes;
+CREATE POLICY "Allow anon delete women_sizes" ON public.women_sizes FOR DELETE TO anon USING (true);
+GRANT ALL ON public.women_sizes TO anon;
+
+DROP POLICY IF EXISTS "Allow anon read kids_sizes" ON public.kids_sizes;
+CREATE POLICY "Allow anon read kids_sizes" ON public.kids_sizes FOR SELECT TO anon USING (true);
+DROP POLICY IF EXISTS "Allow anon insert kids_sizes" ON public.kids_sizes;
+CREATE POLICY "Allow anon insert kids_sizes" ON public.kids_sizes FOR INSERT TO anon WITH CHECK (true);
+DROP POLICY IF EXISTS "Allow anon update kids_sizes" ON public.kids_sizes;
+CREATE POLICY "Allow anon update kids_sizes" ON public.kids_sizes FOR UPDATE TO anon USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS "Allow anon delete kids_sizes" ON public.kids_sizes;
+CREATE POLICY "Allow anon delete kids_sizes" ON public.kids_sizes FOR DELETE TO anon USING (true);
+GRANT ALL ON public.kids_sizes TO anon;
+
+DROP POLICY IF EXISTS "Allow anon read garment_types" ON public.garment_types;
+CREATE POLICY "Allow anon read garment_types" ON public.garment_types FOR SELECT TO anon USING (true);
+DROP POLICY IF EXISTS "Allow anon insert garment_types" ON public.garment_types;
+CREATE POLICY "Allow anon insert garment_types" ON public.garment_types FOR INSERT TO anon WITH CHECK (true);
+DROP POLICY IF EXISTS "Allow anon update garment_types" ON public.garment_types;
+CREATE POLICY "Allow anon update garment_types" ON public.garment_types FOR UPDATE TO anon USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS "Allow anon delete garment_types" ON public.garment_types;
+CREATE POLICY "Allow anon delete garment_types" ON public.garment_types FOR DELETE TO anon USING (true);
+GRANT ALL ON public.garment_types TO anon;
+
+DROP POLICY IF EXISTS "Allow anon read shirt_measurements" ON public.shirt_measurements;
+CREATE POLICY "Allow anon read shirt_measurements" ON public.shirt_measurements FOR SELECT TO anon USING (true);
+DROP POLICY IF EXISTS "Allow anon insert shirt_measurements" ON public.shirt_measurements;
+CREATE POLICY "Allow anon insert shirt_measurements" ON public.shirt_measurements FOR INSERT TO anon WITH CHECK (true);
+DROP POLICY IF EXISTS "Allow anon update shirt_measurements" ON public.shirt_measurements;
+CREATE POLICY "Allow anon update shirt_measurements" ON public.shirt_measurements FOR UPDATE TO anon USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS "Allow anon delete shirt_measurements" ON public.shirt_measurements;
+CREATE POLICY "Allow anon delete shirt_measurements" ON public.shirt_measurements FOR DELETE TO anon USING (true);
+GRANT ALL ON public.shirt_measurements TO anon;
+
+DROP POLICY IF EXISTS "Allow anon read bottom_measurements" ON public.bottom_measurements;
+CREATE POLICY "Allow anon read bottom_measurements" ON public.bottom_measurements FOR SELECT TO anon USING (true);
+DROP POLICY IF EXISTS "Allow anon insert bottom_measurements" ON public.bottom_measurements;
+CREATE POLICY "Allow anon insert bottom_measurements" ON public.bottom_measurements FOR INSERT TO anon WITH CHECK (true);
+DROP POLICY IF EXISTS "Allow anon update bottom_measurements" ON public.bottom_measurements;
+CREATE POLICY "Allow anon update bottom_measurements" ON public.bottom_measurements FOR UPDATE TO anon USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS "Allow anon delete bottom_measurements" ON public.bottom_measurements;
+CREATE POLICY "Allow anon delete bottom_measurements" ON public.bottom_measurements FOR DELETE TO anon USING (true);
+GRANT ALL ON public.bottom_measurements TO anon;
+
+DROP POLICY IF EXISTS "Allow anon read size_charts" ON public.size_charts;
+CREATE POLICY "Allow anon read size_charts" ON public.size_charts FOR SELECT TO anon USING (true);
+DROP POLICY IF EXISTS "Allow anon insert size_charts" ON public.size_charts;
+CREATE POLICY "Allow anon insert size_charts" ON public.size_charts FOR INSERT TO anon WITH CHECK (true);
+DROP POLICY IF EXISTS "Allow anon update size_charts" ON public.size_charts;
+CREATE POLICY "Allow anon update size_charts" ON public.size_charts FOR UPDATE TO anon USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS "Allow anon delete size_charts" ON public.size_charts;
+CREATE POLICY "Allow anon delete size_charts" ON public.size_charts FOR DELETE TO anon USING (true);
+GRANT ALL ON public.size_charts TO anon;
 
 -- -----------------------------------------------------------------------------
 -- 7. Default seed data (only when tables are empty)
@@ -262,7 +284,7 @@ ON CONFLICT (label) DO NOTHING;
 INSERT INTO public.kids_sizes (label, sort_order)
 SELECT v.label, v.sort_order
 FROM (VALUES
-  ('XS', 1), ('S', 2), ('M', 3), ('L', 4), ('XL', 5), ('XXL', 6)
+  ('20', 1), ('22', 2), ('24', 3), ('26', 4), ('28', 5), ('30', 6), ('32', 7), ('34', 8), ('36', 9), ('38', 10), ('40', 11)
 ) AS v(label, sort_order)
 WHERE NOT EXISTS (SELECT 1 FROM public.kids_sizes LIMIT 1)
 ON CONFLICT (label) DO NOTHING;
