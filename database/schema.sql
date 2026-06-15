@@ -216,6 +216,52 @@ CREATE INDEX IF NOT EXISTS idx_size_charts_category ON public.size_charts (categ
 CREATE INDEX IF NOT EXISTS idx_size_charts_article_code ON public.size_charts (article_code);
 CREATE INDEX IF NOT EXISTS idx_size_charts_status ON public.size_charts (status);
 
+-- -----------------------------------------------------------------------------
+-- 5b. Product details (Products Details page — Shopify-style data)
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.product_details (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  title text NOT NULL,
+  stuff text,
+  product_type text,
+  category text,
+  status text NOT NULL DEFAULT 'Pending' CHECK (status IN ('Pending', 'Updated')),
+  sale_price numeric(12, 2),
+  retail_price numeric(12, 2),
+  body_html text NOT NULL DEFAULT '',
+  description_data jsonb NOT NULL DEFAULT '{}'::jsonb,
+  variants_data jsonb NOT NULL DEFAULT '{"colors":[],"sizes":[],"rows":[]}'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS stuff text;
+ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS category text;
+ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'Pending';
+ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS sale_price numeric(12, 2);
+ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS retail_price numeric(12, 2);
+ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS body_html text NOT NULL DEFAULT '';
+ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS description_data jsonb NOT NULL DEFAULT '{}'::jsonb;
+ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS variants_data jsonb NOT NULL DEFAULT '{"colors":[],"sizes":[],"rows":[]}'::jsonb;
+DROP INDEX IF EXISTS idx_product_details_sku_unique;
+
+CREATE INDEX IF NOT EXISTS idx_product_details_title ON public.product_details (title);
+CREATE INDEX IF NOT EXISTS idx_product_details_status ON public.product_details (status);
+CREATE INDEX IF NOT EXISTS idx_product_details_updated ON public.product_details (updated_at DESC);
+
+CREATE OR REPLACE FUNCTION public.set_product_details_updated_at()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  NEW.updated_at = now();
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_product_details_updated_at ON public.product_details;
+CREATE TRIGGER trg_product_details_updated_at
+  BEFORE UPDATE ON public.product_details
+  FOR EACH ROW EXECUTE FUNCTION public.set_product_details_updated_at();
+
 CREATE OR REPLACE FUNCTION public.set_size_charts_updated_at()
 RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
@@ -238,6 +284,7 @@ ALTER TABLE public.garment_types ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.shirt_measurements ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.bottom_measurements ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.dupatta_measurements ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.product_details ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.size_charts ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "Allow anon read women_sizes" ON public.women_sizes;
@@ -299,6 +346,16 @@ CREATE POLICY "Allow anon update dupatta_measurements" ON public.dupatta_measure
 DROP POLICY IF EXISTS "Allow anon delete dupatta_measurements" ON public.dupatta_measurements;
 CREATE POLICY "Allow anon delete dupatta_measurements" ON public.dupatta_measurements FOR DELETE TO anon USING (true);
 GRANT ALL ON public.dupatta_measurements TO anon;
+
+DROP POLICY IF EXISTS "Allow anon read product_details" ON public.product_details;
+CREATE POLICY "Allow anon read product_details" ON public.product_details FOR SELECT TO anon USING (true);
+DROP POLICY IF EXISTS "Allow anon insert product_details" ON public.product_details;
+CREATE POLICY "Allow anon insert product_details" ON public.product_details FOR INSERT TO anon WITH CHECK (true);
+DROP POLICY IF EXISTS "Allow anon update product_details" ON public.product_details;
+CREATE POLICY "Allow anon update product_details" ON public.product_details FOR UPDATE TO anon USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS "Allow anon delete product_details" ON public.product_details;
+CREATE POLICY "Allow anon delete product_details" ON public.product_details FOR DELETE TO anon USING (true);
+GRANT ALL ON public.product_details TO anon;
 
 DROP POLICY IF EXISTS "Allow anon read size_charts" ON public.size_charts;
 CREATE POLICY "Allow anon read size_charts" ON public.size_charts FOR SELECT TO anon USING (true);

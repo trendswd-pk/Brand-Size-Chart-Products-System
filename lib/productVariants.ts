@@ -1,0 +1,142 @@
+export type ProductVariantRow = {
+  color: string
+  size: string
+  sku: string
+  sale_price: string
+  retail_price: string
+}
+
+export type ProductVariantsData = {
+  colors: string[]
+  sizes: string[]
+  rows: ProductVariantRow[]
+}
+
+export function emptyProductVariantsData(): ProductVariantsData {
+  return { colors: [], sizes: [], rows: [] }
+}
+
+function normalizeOptionValues(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return []
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const item of raw) {
+    const value = String(item ?? '').trim()
+    if (!value) continue
+    const key = value.toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push(value)
+  }
+  return out
+}
+
+function variantKey(color: string, size: string): string {
+  return `${color.trim().toLowerCase()}\0${size.trim().toLowerCase()}`
+}
+
+function normalizeVariantRow(raw: unknown): ProductVariantRow | null {
+  if (!raw || typeof raw !== 'object') return null
+  const obj = raw as Record<string, unknown>
+  const color = String(obj.color ?? '').trim()
+  const size = String(obj.size ?? '').trim()
+  if (!color) return null
+  return {
+    color,
+    size,
+    sku: String(obj.sku ?? '').trim(),
+    sale_price: String(obj.sale_price ?? '').trim(),
+    retail_price: String(obj.retail_price ?? '').trim(),
+  }
+}
+
+/** Merge saved rows with color × size combinations. Size optional — color-only variants when no sizes. */
+export function syncProductVariantRows(
+  colors: string[],
+  sizes: string[],
+  existingRows: ProductVariantRow[]
+): ProductVariantRow[] {
+  if (colors.length === 0) return []
+
+  const byKey = new Map<string, ProductVariantRow>()
+  for (const row of existingRows) {
+    if (!row.color.trim()) continue
+    byKey.set(variantKey(row.color, row.size), row)
+  }
+
+  const sizeList = sizes.length > 0 ? sizes : ['']
+  const rows: ProductVariantRow[] = []
+  for (const color of colors) {
+    for (const size of sizeList) {
+      const key = variantKey(color, size)
+      const prev = byKey.get(key)
+      rows.push(
+        prev ?? {
+          color,
+          size,
+          sku: '',
+          sale_price: '',
+          retail_price: '',
+        }
+      )
+    }
+  }
+  return rows
+}
+
+export function normalizeProductVariantsData(raw: unknown): ProductVariantsData {
+  if (!raw || typeof raw !== 'object') return emptyProductVariantsData()
+  const obj = raw as Record<string, unknown>
+  const colors = normalizeOptionValues(obj.colors)
+  const sizes = normalizeOptionValues(obj.sizes)
+
+  const rawRows = Array.isArray(obj.rows) ? obj.rows : []
+  const parsedRows = rawRows
+    .map((row) => normalizeVariantRow(row))
+    .filter((row): row is ProductVariantRow => row !== null)
+
+  return {
+    colors,
+    sizes,
+    rows: syncProductVariantRows(colors, sizes, parsedRows),
+  }
+}
+
+export function withSyncedVariantRows(data: ProductVariantsData): ProductVariantsData {
+  return {
+    ...data,
+    rows: syncProductVariantRows(data.colors, data.sizes, data.rows),
+  }
+}
+
+export function resolveSizeChartCategory(category: string): 'women' | 'kids' | null {
+  const value = category.trim().toLowerCase()
+  if (!value) return null
+  if (value.includes('kid')) return 'kids'
+  if (value.includes('women') || value.includes('woman')) return 'women'
+  return null
+}
+
+export const PRODUCT_CATEGORY_OPTIONS = [
+  { value: 'Women', label: 'Women' },
+  { value: 'Kids', label: 'Kids' },
+] as const
+
+export type ProductCategory = (typeof PRODUCT_CATEGORY_OPTIONS)[number]['value']
+
+export function normalizeProductCategory(value: string): ProductCategory | '' {
+  const resolved = resolveSizeChartCategory(value)
+  if (resolved === 'women') return 'Women'
+  if (resolved === 'kids') return 'Kids'
+  return ''
+}
+
+export function formatVariantLabel(row: ProductVariantRow): string {
+  const size = row.size.trim()
+  if (!size) return row.color
+  return `${row.color} / ${size}`
+}
+
+export function countProductVariants(data: ProductVariantsData): number {
+  return data.rows.length
+}

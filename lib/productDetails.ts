@@ -1,0 +1,177 @@
+import { supabase } from './supabase'
+import {
+  buildShopifyBodyHtml,
+  normalizeDescriptionData,
+  withAutoDescriptionFields,
+  type ProductDescriptionData,
+} from './productDescriptionHtml'
+import type { GarmentTypeRow } from './sizeVariants'
+import {
+  SIZE_CHART_STATUS,
+  normalizeSizeChartStatus,
+  type SizeChartStatus,
+} from './sizeCharts'
+import {
+  normalizeProductVariantsData,
+  normalizeProductCategory,
+  withSyncedVariantRows,
+  type ProductVariantsData,
+} from './productVariants'
+
+export type { ProductDescriptionData } from './productDescriptionHtml'
+export type { ProductVariantsData, ProductVariantRow } from './productVariants'
+
+export const PRODUCT_STATUS = SIZE_CHART_STATUS
+export type ProductStatus = SizeChartStatus
+export { normalizeSizeChartStatus as normalizeProductStatus }
+
+export function productStatusBadgeClass(status: ProductStatus): string {
+  const base = 'inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold'
+  if (status === PRODUCT_STATUS.updated) {
+    return `${base} bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300`
+  }
+  return `${base} bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300`
+}
+
+export type ProductDetail = {
+  id: string
+  title: string
+  stuff: string
+  product_type: string
+  category: string
+  status: ProductStatus
+  sale_price: number | null
+  retail_price: number | null
+  body_html: string
+  description_data: ProductDescriptionData
+  variants_data: ProductVariantsData
+  created_at: string
+  updated_at: string
+}
+
+export type ProductDetailInput = {
+  title: string
+  stuff?: string
+  product_type?: string
+  category?: string
+  status?: ProductStatus
+  sale_price?: string | number | null
+  retail_price?: string | number | null
+  description_data?: ProductDescriptionData
+  variants_data?: ProductVariantsData
+}
+
+const PRODUCT_DETAIL_SELECT =
+  'id, title, stuff, product_type, category, status, sale_price, retail_price, body_html, description_data, variants_data, created_at, updated_at'
+
+function parseOptionalText(value: unknown): string {
+  return String(value ?? '').trim()
+}
+
+function parsePrice(value: unknown, label: string): number | null {
+  if (value === null || value === undefined) return null
+  const raw = String(value).trim()
+  if (!raw) return null
+  const n = Number(raw)
+  if (!Number.isFinite(n) || n < 0) throw new Error(`${label} must be a valid number.`)
+  return Math.round(n * 100) / 100
+}
+
+function rowToProductDetail(row: Record<string, unknown>, garmentTypeRows: GarmentTypeRow[]): ProductDetail {
+  const sale = row.sale_price
+  const retail = row.retail_price
+  const description_data = normalizeDescriptionData(row.description_data, garmentTypeRows)
+  const variants_data = normalizeProductVariantsData(row.variants_data)
+  return {
+    id: String(row.id ?? ''),
+    title: parseOptionalText(row.title),
+    stuff: parseOptionalText(row.stuff),
+    product_type: parseOptionalText(row.product_type),
+    category: parseOptionalText(row.category),
+    status: normalizeSizeChartStatus(row.status),
+    sale_price: sale === null || sale === undefined || sale === '' ? null : Number(sale),
+    retail_price: retail === null || retail === undefined || retail === '' ? null : Number(retail),
+    body_html: String(row.body_html ?? ''),
+    description_data,
+    variants_data,
+    created_at: String(row.created_at ?? ''),
+    updated_at: String(row.updated_at ?? ''),
+  }
+}
+
+function buildPayload(input: ProductDetailInput, garmentTypeRows: GarmentTypeRow[]) {
+  const title = parseOptionalText(input.title)
+  if (!title) throw new Error('Title is required.')
+  const description_data = withAutoDescriptionFields(
+    input.description_data
+      ? normalizeDescriptionData(input.description_data, garmentTypeRows)
+      : normalizeDescriptionData({}, garmentTypeRows),
+    garmentTypeRows
+  )
+  const variants_data = withSyncedVariantRows(
+    normalizeProductVariantsData(input.variants_data ?? {})
+  )
+  const body_html = buildShopifyBodyHtml(title, garmentTypeRows, description_data)
+  return {
+    title,
+    stuff: parseOptionalText(input.stuff),
+    product_type: parseOptionalText(input.product_type),
+    category: normalizeProductCategory(parseOptionalText(input.category)),
+    status: normalizeSizeChartStatus(input.status ?? PRODUCT_STATUS.pending),
+    sale_price: parsePrice(input.sale_price, 'Sale price'),
+    retail_price: parsePrice(input.retail_price, 'Retail price'),
+    body_html,
+    description_data,
+    variants_data,
+  }
+}
+
+export function formatProductPrice(value: number | null): string {
+  if (value === null || !Number.isFinite(value)) return '—'
+  return value.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })
+}
+
+export async function fetchProductDetails(garmentTypeRows: GarmentTypeRow[]): Promise<ProductDetail[]> {
+  const { data, error } = await supabase
+    .from('product_details')
+    .select(PRODUCT_DETAIL_SELECT)
+    .order('updated_at', { ascending: false })
+    .order('title', { ascending: true })
+  if (error) throw new Error(error.message)
+  return (data ?? []).map((row) => rowToProductDetail(row as Record<string, unknown>, garmentTypeRows))
+}
+
+export async function createProductDetail(
+  input: ProductDetailInput,
+  garmentTypeRows: GarmentTypeRow[]
+): Promise<ProductDetail> {
+  const payload = buildPayload(input, garmentTypeRows)
+  const { data, error } = await supabase
+    .from('product_details')
+    .insert(payload)
+    .select(PRODUCT_DETAIL_SELECT)
+    .single()
+  if (error) throw new Error(error.message)
+  return rowToProductDetail(data as Record<string, unknown>, garmentTypeRows)
+}
+
+export async function updateProductDetail(
+  id: string,
+  input: ProductDetailInput,
+  garmentTypeRows: GarmentTypeRow[]
+): Promise<ProductDetail> {
+  const payload = buildPayload(input, garmentTypeRows)
+  const { data, error } = await supabase
+    .from('product_details')
+    .update(payload)
+    .eq('id', id)
+    .select(PRODUCT_DETAIL_SELECT)
+    .single()
+  if (error) throw new Error(error.message)
+  return rowToProductDetail(data as Record<string, unknown>, garmentTypeRows)
+}
+
+export async function deleteProductDetail(id: string): Promise<void> {
+  const { error } = await supabase.from('product_details').delete().eq('id', id)
+  if (error) throw new Error(error.message)
+}

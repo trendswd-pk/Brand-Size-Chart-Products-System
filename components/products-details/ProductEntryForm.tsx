@@ -1,0 +1,516 @@
+'use client'
+
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useSizeVariants } from '@/context/SizeVariantsContext'
+import {
+  FormModalBody,
+  FormModalFooter,
+  FormModalHeader,
+  formModalOverlayClass,
+  formModalPanelClass,
+  formModalPrimaryButtonClass,
+  formModalSecondaryButtonClass,
+} from '@/components/FormModal'
+import {
+  sizeChartTabButtonClass,
+  sizeChartTabListClass,
+} from '@/components/size-chart/sizeChartStyles'
+import {
+  buildShopifyBodyHtml,
+  emptyDescriptionData,
+  withAutoDescriptionFields,
+  type ProductDescriptionData,
+} from '@/lib/productDescriptionHtml'
+import {
+  emptyProductVariantsData,
+  normalizeProductCategory,
+  PRODUCT_CATEGORY_OPTIONS,
+  resolveSizeChartCategory,
+  syncProductVariantRows,
+  type ProductVariantsData,
+} from '@/lib/productVariants'
+import ProductVariantsTab from '@/components/products-details/ProductVariantsTab'
+import type { ProductDetail, ProductDetailInput, ProductStatus } from '@/lib/productDetails'
+import { PRODUCT_STATUS } from '@/lib/productDetails'
+
+const inputClass =
+  'w-full px-3 py-2 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500'
+
+const textareaClass = `${inputClass} min-h-[88px] resize-y`
+
+/** Single scroll on modal body — avoid nested overflow that squeezes form width. */
+const productFormTabPanelClass = 'min-w-0 w-full pt-4'
+const productFormBodyClass =
+  'flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-x-hidden [scrollbar-gutter:stable]'
+
+const PRODUCT_FORM_TABS = [
+  { id: 'details', label: 'Details' },
+  { id: 'description', label: 'Description' },
+  { id: 'variants', label: 'Variants' },
+] as const
+
+type ProductFormTabId = (typeof PRODUCT_FORM_TABS)[number]['id']
+
+export type ProductEntryFormProps = {
+  open: boolean
+  editing: ProductDetail | null
+  submitting?: boolean
+  onClose: () => void
+  onSubmit: (values: ProductDetailInput) => Promise<void>
+}
+
+const EMPTY_VALUES: ProductDetailInput = {
+  title: '',
+  stuff: '',
+  product_type: '',
+  category: '',
+  status: PRODUCT_STATUS.pending,
+  sale_price: '',
+  retail_price: '',
+}
+
+function priceInputValue(value: number | null | undefined): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) return ''
+  return String(value)
+}
+
+export default function ProductEntryForm({
+  open,
+  editing,
+  submitting = false,
+  onClose,
+  onSubmit,
+}: ProductEntryFormProps) {
+  const { garmentTypeRows } = useSizeVariants()
+  const [values, setValues] = useState<ProductDetailInput>(EMPTY_VALUES)
+  const [descriptionData, setDescriptionData] = useState<ProductDescriptionData>(() =>
+    emptyDescriptionData(garmentTypeRows)
+  )
+  const [variantsData, setVariantsData] = useState<ProductVariantsData>(() => emptyProductVariantsData())
+  const [formError, setFormError] = useState<string | null>(null)
+  const [activeTab, setActiveTab] = useState<ProductFormTabId>('details')
+  const categorySeedRef = useRef('')
+
+  useEffect(() => {
+    if (!open) return
+    setFormError(null)
+    setActiveTab('details')
+    if (editing) {
+      setValues({
+        title: editing.title,
+        stuff: editing.stuff,
+        product_type: editing.product_type,
+        category: editing.category,
+        status: editing.status,
+        sale_price: priceInputValue(editing.sale_price),
+        retail_price: priceInputValue(editing.retail_price),
+      })
+      setDescriptionData(withAutoDescriptionFields(editing.description_data, garmentTypeRows))
+      setVariantsData(editing.variants_data)
+    } else {
+      setValues(EMPTY_VALUES)
+      setDescriptionData(emptyDescriptionData(garmentTypeRows))
+      setVariantsData(emptyProductVariantsData())
+    }
+  }, [open, editing, garmentTypeRows])
+
+  useEffect(() => {
+    if (!open) {
+      categorySeedRef.current = ''
+      return
+    }
+    const normalized = normalizeProductCategory(values.category ?? '')
+    if (!normalized) return
+    const nextCategory = resolveSizeChartCategory(normalized)
+    if (!nextCategory) return
+
+    const prevNormalized = categorySeedRef.current
+    const prevCategory = prevNormalized ? resolveSizeChartCategory(prevNormalized) : null
+    categorySeedRef.current = normalized
+
+    if (prevCategory && prevCategory !== nextCategory) {
+      setVariantsData((prev) => ({
+        ...prev,
+        sizes: [],
+        rows: syncProductVariantRows(prev.colors, [], prev.rows),
+      }))
+    }
+  }, [open, values.category])
+
+  const descriptionWithAutoFields = useMemo(
+    () => withAutoDescriptionFields(descriptionData, garmentTypeRows),
+    [descriptionData, garmentTypeRows]
+  )
+
+  const previewHtml = useMemo(
+    () => buildShopifyBodyHtml(values.title ?? '', garmentTypeRows, descriptionWithAutoFields),
+    [values.title, garmentTypeRows, descriptionWithAutoFields]
+  )
+
+  if (!open) return null
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setFormError(null)
+    try {
+      await onSubmit({
+        ...values,
+        description_data: descriptionWithAutoFields,
+        variants_data: variantsData,
+      })
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'Failed to save product.')
+    }
+  }
+
+  const setGarmentMaterial = (slug: string, value: string) => {
+    setDescriptionData((prev) =>
+      withAutoDescriptionFields(
+        {
+          ...prev,
+          garment_materials: { ...prev.garment_materials, [slug]: value },
+        },
+        garmentTypeRows
+      )
+    )
+  }
+
+  const setGarmentLength = (slug: string, value: string) => {
+    setDescriptionData((prev) => ({
+      ...prev,
+      garment_lengths: { ...prev.garment_lengths, [slug]: value },
+    }))
+  }
+
+  return (
+    <div className={formModalOverlayClass} role="dialog" aria-modal="true" onClick={onClose}>
+      <div className={`${formModalPanelClass} w-full min-w-0 max-w-4xl`} onClick={(e) => e.stopPropagation()}>
+        <form onSubmit={handleSubmit} className="flex min-h-0 min-w-0 w-full flex-1 flex-col">
+          <FormModalHeader
+            title={editing ? 'Edit Product' : 'Add Product'}
+            onClose={onClose}
+            closeDisabled={submitting}
+          />
+          <FormModalBody className={productFormBodyClass}>
+            {formError ? (
+              <p className="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300">
+                {formError}
+              </p>
+            ) : null}
+
+            <div className={sizeChartTabListClass} role="tablist" aria-label="Product form sections">
+              {PRODUCT_FORM_TABS.map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === tab.id}
+                  className={sizeChartTabButtonClass(activeTab === tab.id)}
+                  onClick={() => setActiveTab(tab.id)}
+                  disabled={submitting}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            {activeTab === 'details' ? (
+              <div className={`${productFormTabPanelClass} space-y-4`} role="tabpanel">
+                <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div className="min-w-0">
+                    <label htmlFor="product-title" className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                      Title <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      id="product-title"
+                      type="text"
+                      value={values.title}
+                      onChange={(e) => setValues((prev) => ({ ...prev, title: e.target.value }))}
+                      placeholder="e.g. 9792-IG-S.P.ORZ"
+                      className={inputClass}
+                      disabled={submitting}
+                      autoFocus
+                      required
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <label htmlFor="product-status" className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                      Status
+                    </label>
+                    <select
+                      id="product-status"
+                      value={values.status ?? PRODUCT_STATUS.pending}
+                      onChange={(e) =>
+                        setValues((prev) => ({
+                          ...prev,
+                          status: e.target.value as ProductStatus,
+                        }))
+                      }
+                      className={inputClass}
+                      disabled={submitting}
+                    >
+                      <option value={PRODUCT_STATUS.pending}>{PRODUCT_STATUS.pending}</option>
+                      <option value={PRODUCT_STATUS.updated}>{PRODUCT_STATUS.updated}</option>
+                    </select>
+                  </div>
+                </div>
+                <p className="text-xs text-gray-500 dark:text-gray-400">
+                  Title is used as the bold header line in the Shopify description. New products default to Pending.
+                </p>
+
+                <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div className="min-w-0">
+                    <label htmlFor="product-stuff" className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                      Stuff
+                    </label>
+                    <input
+                      id="product-stuff"
+                      type="text"
+                      value={values.stuff ?? ''}
+                      onChange={(e) => setValues((prev) => ({ ...prev, stuff: e.target.value }))}
+                      placeholder="e.g. Lawn, Cotton"
+                      className={inputClass}
+                      disabled={submitting}
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <label
+                      htmlFor="product-category"
+                      className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300"
+                    >
+                      Category
+                    </label>
+                    <select
+                      id="product-category"
+                      value={normalizeProductCategory(values.category ?? '')}
+                      onChange={(e) => setValues((prev) => ({ ...prev, category: e.target.value }))}
+                      className={inputClass}
+                      disabled={submitting}
+                    >
+                      <option value="">Select Women or Kids</option>
+                      {PRODUCT_CATEGORY_OPTIONS.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
+                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                      Used for size presets on the Variants tab.
+                    </p>
+                  </div>
+                </div>
+
+                <div>
+                  <label htmlFor="product-type" className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                    Type
+                  </label>
+                  <input
+                    id="product-type"
+                    type="text"
+                    value={values.product_type ?? ''}
+                    onChange={(e) => setValues((prev) => ({ ...prev, product_type: e.target.value }))}
+                    placeholder="e.g. 3 Piece"
+                    className={inputClass}
+                    disabled={submitting}
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <label
+                      htmlFor="product-sale-price"
+                      className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300"
+                    >
+                      Sale Price
+                    </label>
+                    <input
+                      id="product-sale-price"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      inputMode="decimal"
+                      value={values.sale_price ?? ''}
+                      onChange={(e) => setValues((prev) => ({ ...prev, sale_price: e.target.value }))}
+                      placeholder="0.00"
+                      className={inputClass}
+                      disabled={submitting}
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="product-retail-price"
+                      className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300"
+                    >
+                      Retail Price
+                    </label>
+                    <input
+                      id="product-retail-price"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      inputMode="decimal"
+                      value={values.retail_price ?? ''}
+                      onChange={(e) => setValues((prev) => ({ ...prev, retail_price: e.target.value }))}
+                      placeholder="0.00"
+                      className={inputClass}
+                      disabled={submitting}
+                    />
+                  </div>
+                </div>
+              </div>
+            ) : null}
+
+            {activeTab === 'description' ? (
+              <div className={`${productFormTabPanelClass} space-y-4`} role="tabpanel">
+                {garmentTypeRows.length === 0 ? (
+                  <p className="text-sm text-amber-700 dark:text-amber-300">
+                    Add garment types under Settings → Variants to enable description fields.
+                  </p>
+                ) : (
+                  <div className="space-y-4">
+                    <p className="text-xs text-gray-500 dark:text-gray-400">
+                      Fields match your garment types. Filled rows are included in the Shopify body HTML on save.
+                    </p>
+                    {garmentTypeRows.map((row) => (
+                      <div
+                        key={row.id}
+                        className="min-w-0 rounded-lg border border-gray-200 bg-gray-50/80 p-3 dark:border-gray-600 dark:bg-gray-700/40 sm:p-4"
+                      >
+                        <p className="mb-3 text-sm font-semibold text-gray-900 dark:text-gray-100">{row.label}</p>
+                        <div className="space-y-3">
+                          <div>
+                            <label
+                              htmlFor={`garment-material-${row.slug}`}
+                              className="mb-1 block text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400"
+                            >
+                              {row.label} (fabric / detail)
+                            </label>
+                            <input
+                              id={`garment-material-${row.slug}`}
+                              type="text"
+                              value={descriptionData.garment_materials[row.slug] ?? ''}
+                              onChange={(e) => setGarmentMaterial(row.slug, e.target.value)}
+                              placeholder={`e.g. Semi Pure Organza, Tilla Embroidered`}
+                              className={inputClass}
+                              disabled={submitting}
+                            />
+                          </div>
+                          <div>
+                            <label
+                              htmlFor={`garment-length-${row.slug}`}
+                              className="mb-1 block text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400"
+                            >
+                              {row.label} Length Small Size
+                            </label>
+                            <input
+                              id={`garment-length-${row.slug}`}
+                              type="text"
+                              value={descriptionData.garment_lengths[row.slug] ?? ''}
+                              onChange={(e) => setGarmentLength(row.slug, e.target.value)}
+                              placeholder={`e.g. 47.5" inches`}
+                              className={inputClass}
+                              disabled={submitting}
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div className="min-w-0">
+                    <label htmlFor="product-cutline" className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                      Cutline
+                    </label>
+                    <input
+                      id="product-cutline"
+                      type="text"
+                      readOnly
+                      value={descriptionWithAutoFields.cutline}
+                      placeholder="Shirt + bottom garment names when both have fabric"
+                      className={`${inputClass} cursor-default bg-gray-50 dark:bg-gray-600/50`}
+                      disabled={submitting}
+                      tabIndex={-1}
+                    />
+                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                      Auto: top (Shirt) + bottom (Trouser/Shalwar) — e.g. Shirt with Trouser.
+                    </p>
+                  </div>
+                  <div className="min-w-0">
+                    <label htmlFor="product-includes" className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                      Includes
+                    </label>
+                    <input
+                      id="product-includes"
+                      type="text"
+                      readOnly
+                      value={descriptionWithAutoFields.includes}
+                      placeholder="Fills when 2+ garment fabric fields have data"
+                      className={`${inputClass} cursor-default bg-gray-50 dark:bg-gray-600/50`}
+                      disabled={submitting}
+                      tabIndex={-1}
+                    />
+                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                      Auto from all garments with fabric — e.g. Shirt with Trouser and Dupatta.
+                    </p>
+                  </div>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="product-disclaimer"
+                    className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300"
+                  >
+                    Disclaimer
+                  </label>
+                  <textarea
+                    id="product-disclaimer"
+                    value={descriptionData.disclaimer}
+                    onChange={(e) => setDescriptionData((prev) => ({ ...prev, disclaimer: e.target.value }))}
+                    className={textareaClass}
+                    disabled={submitting}
+                    rows={3}
+                  />
+                </div>
+
+                <div>
+                  <p className="mb-2 text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                    Shopify preview
+                  </p>
+                  <div
+                    className="min-h-[120px] min-w-0 overflow-x-auto break-words rounded-lg border border-gray-200 bg-white p-4 text-sm text-gray-800 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100 [&_p]:mb-2 [&_p:last-child]:mb-0"
+                    dangerouslySetInnerHTML={{
+                      __html: previewHtml || '<p class="text-gray-400">Fill fields above to preview description.</p>',
+                    }}
+                  />
+                </div>
+              </div>
+            ) : null}
+
+            {activeTab === 'variants' ? (
+              <div className={`${productFormTabPanelClass} space-y-4`} role="tabpanel">
+                <ProductVariantsTab
+                  data={variantsData}
+                  onChange={setVariantsData}
+                  category={values.category ?? ''}
+                  defaultSalePrice={String(values.sale_price ?? '')}
+                  defaultRetailPrice={String(values.retail_price ?? '')}
+                  disabled={submitting}
+                />
+              </div>
+            ) : null}
+          </FormModalBody>
+          <FormModalFooter>
+            <button type="button" onClick={onClose} disabled={submitting} className={formModalSecondaryButtonClass}>
+              Cancel
+            </button>
+            <button type="submit" disabled={submitting} className={formModalPrimaryButtonClass}>
+              {submitting ? 'Saving…' : editing ? 'Save' : 'Add'}
+            </button>
+          </FormModalFooter>
+        </form>
+      </div>
+    </div>
+  )
+}

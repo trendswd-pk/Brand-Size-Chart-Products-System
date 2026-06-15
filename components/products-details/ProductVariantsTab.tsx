@@ -1,0 +1,399 @@
+'use client'
+
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Plus, X } from 'lucide-react'
+import { useSizeVariants } from '@/context/SizeVariantsContext'
+import { sizeChartCheckboxClass } from '@/components/size-chart/sizeChartStyles'
+import { sortSizeLabels } from '@/lib/sizeVariants'
+import {
+  formatVariantLabel,
+  resolveSizeChartCategory,
+  syncProductVariantRows,
+  type ProductVariantRow,
+  type ProductVariantsData,
+} from '@/lib/productVariants'
+
+const inputClass =
+  'w-full px-3 py-2 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md text-sm text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500'
+
+const tableInputClass =
+  'w-full min-w-0 px-2 py-1.5 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md text-sm text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500'
+
+type ProductVariantsTabProps = {
+  data: ProductVariantsData
+  onChange: (next: ProductVariantsData) => void
+  category: string
+  defaultSalePrice?: string
+  defaultRetailPrice?: string
+  disabled?: boolean
+}
+
+function OptionValueEditor({
+  label,
+  hint,
+  required,
+  values,
+  placeholder,
+  onAdd,
+  onRemove,
+  disabled,
+}: {
+  label: string
+  hint?: string
+  required?: boolean
+  values: string[]
+  placeholder: string
+  onAdd: (value: string) => void
+  onRemove: (value: string) => void
+  disabled?: boolean
+}) {
+  const [draft, setDraft] = useState('')
+
+  const handleAdd = () => {
+    const value = draft.trim()
+    if (!value) return
+    onAdd(value)
+    setDraft('')
+  }
+
+  return (
+    <div className="min-w-0 rounded-lg border border-gray-200 bg-gray-50/80 p-3 dark:border-gray-600 dark:bg-gray-700/40 sm:p-4">
+      <div className="mb-3">
+        <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+          {label}
+          {required ? <span className="text-red-500"> *</span> : null}
+        </p>
+        {hint ? <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{hint}</p> : null}
+      </div>
+      <div className="flex gap-2">
+        <input
+          type="text"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault()
+              handleAdd()
+            }
+          }}
+          placeholder={placeholder}
+          className={inputClass}
+          disabled={disabled}
+        />
+        <button
+          type="button"
+          onClick={handleAdd}
+          disabled={disabled || !draft.trim()}
+          className="inline-flex shrink-0 items-center gap-1 rounded-md border border-primary-600 bg-primary-600 px-3 py-2 text-sm font-medium text-white hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <Plus className="h-4 w-4" aria-hidden />
+          Add
+        </button>
+      </div>
+      {values.length > 0 ? (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {values.map((value) => (
+            <span
+              key={value}
+              className="inline-flex items-center gap-1 rounded-full border border-gray-300 bg-white px-2.5 py-1 text-sm text-gray-800 dark:border-gray-500 dark:bg-gray-800 dark:text-gray-100"
+            >
+              {value}
+              <button
+                type="button"
+                onClick={() => onRemove(value)}
+                disabled={disabled}
+                className="rounded-full p-0.5 text-gray-500 hover:bg-gray-100 hover:text-gray-800 disabled:opacity-50 dark:hover:bg-gray-700 dark:hover:text-gray-100"
+                aria-label={`Remove ${value}`}
+              >
+                <X className="h-3.5 w-3.5" aria-hidden />
+              </button>
+            </span>
+          ))}
+        </div>
+      ) : (
+        <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">No values yet.</p>
+      )}
+    </div>
+  )
+}
+
+function SizeCheckboxPicker({
+  categoryLabel,
+  sizeLabels,
+  autoSizes,
+  selectedSizes,
+  onSetChecked,
+  disabled,
+}: {
+  categoryLabel: string
+  sizeLabels: string[]
+  autoSizes: string[]
+  selectedSizes: string[]
+  onSetChecked: (size: string, checked: boolean) => void
+  disabled?: boolean
+}) {
+  const autoSet = useMemo(() => new Set(autoSizes.map((s) => s.toUpperCase())), [autoSizes])
+  const selectedSet = useMemo(() => new Set(selectedSizes.map((s) => s.toUpperCase())), [selectedSizes])
+
+  const autoSizeLabels = useMemo(
+    () => sizeLabels.filter((size) => autoSet.has(size.toUpperCase())),
+    [sizeLabels, autoSet]
+  )
+  const manualSizeLabels = useMemo(
+    () => sizeLabels.filter((size) => !autoSet.has(size.toUpperCase())),
+    [sizeLabels, autoSet]
+  )
+
+  const renderSizeCheckbox = (size: string) => (
+    <label
+      key={size}
+      className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-transparent px-1 py-0.5 text-sm text-gray-700 hover:bg-white/60 dark:text-gray-300 dark:hover:bg-gray-800/60"
+    >
+      <input
+        type="checkbox"
+        className={sizeChartCheckboxClass}
+        checked={selectedSet.has(size.toUpperCase())}
+        disabled={disabled}
+        onChange={(e) => onSetChecked(size, e.target.checked)}
+      />
+      <span>{size}</span>
+    </label>
+  )
+
+  return (
+    <div className="min-w-0 rounded-lg border border-gray-200 bg-gray-50/80 p-3 dark:border-gray-600 dark:bg-gray-700/40 sm:p-4">
+      <div className="mb-3">
+        <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">Size</p>
+        <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+          Sizes from Settings → Variants ({categoryLabel}). Auto sizes are pre-selected; tick Manual sizes when needed.
+        </p>
+      </div>
+
+      {sizeLabels.length === 0 ? (
+        <p className="text-xs text-amber-700 dark:text-amber-300">
+          Set Category to Women or Kids on the Details tab to load sizes.
+        </p>
+      ) : (
+        <div className="space-y-3">
+          {autoSizeLabels.length > 0 ? (
+            <div>
+              <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                Auto
+              </p>
+              <div className="flex flex-wrap gap-x-3 gap-y-1.5">
+                {autoSizeLabels.map((size) => renderSizeCheckbox(size))}
+              </div>
+            </div>
+          ) : null}
+
+          {manualSizeLabels.length > 0 ? (
+            <div>
+              <p className="mb-1.5 text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                Manual
+              </p>
+              <div className="flex flex-wrap gap-x-3 gap-y-1.5">
+                {manualSizeLabels.map((size) => renderSizeCheckbox(size))}
+              </div>
+            </div>
+          ) : null}
+        </div>
+      )}
+
+      {selectedSizes.length > 0 ? (
+        <div className="mt-3 border-t border-gray-200 pt-3 dark:border-gray-600">
+          <p className="mb-2 text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
+            Selected ({selectedSizes.length})
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {selectedSizes.map((size) => (
+              <span
+                key={size}
+                className="inline-flex items-center gap-1 rounded-full border border-gray-300 bg-white px-2.5 py-1 text-sm text-gray-800 dark:border-gray-500 dark:bg-gray-800 dark:text-gray-100"
+              >
+                {size}
+                <button
+                  type="button"
+                  onClick={() => onSetChecked(size, false)}
+                  disabled={disabled}
+                  className="rounded-full p-0.5 text-gray-500 hover:bg-gray-100 hover:text-gray-800 disabled:opacity-50 dark:hover:bg-gray-700 dark:hover:text-gray-100"
+                  aria-label={`Remove size ${size}`}
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden />
+                </button>
+              </span>
+            ))}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+export default function ProductVariantsTab({
+  data,
+  onChange,
+  category,
+  defaultSalePrice = '',
+  defaultRetailPrice = '',
+  disabled = false,
+}: ProductVariantsTabProps) {
+  const { sizesForCategory, autoSelectSizesForCategory } = useSizeVariants()
+  const sizeCategory = resolveSizeChartCategory(category)
+  const sizeLabels = sizeCategory ? sizesForCategory(sizeCategory) : []
+  const autoSizes = sizeCategory ? autoSelectSizesForCategory(sizeCategory) : []
+  const categoryLabel = sizeCategory === 'kids' ? 'Kids' : sizeCategory === 'women' ? 'Women' : '—'
+  const autoSizesKey = autoSizes.join('|')
+  const seededCategoryRef = useRef<'women' | 'kids' | null>(null)
+
+  const updateData = (patch: Partial<ProductVariantsData>) => {
+    const next: ProductVariantsData = {
+      colors: patch.colors ?? data.colors,
+      sizes: patch.sizes ?? data.sizes,
+      rows: patch.rows ?? data.rows,
+    }
+    onChange({
+      ...next,
+      rows: syncProductVariantRows(next.colors, next.sizes, next.rows),
+    })
+  }
+
+  const addColor = (value: string) => {
+    const key = value.toLowerCase()
+    if (data.colors.some((c) => c.toLowerCase() === key)) return
+    updateData({ colors: [...data.colors, value] })
+  }
+
+  const removeColor = (value: string) => {
+    updateData({ colors: data.colors.filter((c) => c !== value) })
+  }
+
+  useEffect(() => {
+    if (!sizeCategory || autoSizes.length === 0) return
+    if (data.sizes.length > 0) {
+      seededCategoryRef.current = sizeCategory
+      return
+    }
+    if (seededCategoryRef.current === sizeCategory) return
+    seededCategoryRef.current = sizeCategory
+    updateData({ sizes: [...autoSizes] })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- seed auto sizes once per category
+  }, [sizeCategory, autoSizesKey, data.sizes.length])
+
+  const setSizeChecked = (size: string, checked: boolean) => {
+    const key = size.toUpperCase()
+    const sizes = checked
+      ? sortSizeLabels(
+          [...data.sizes.filter((s) => s.toUpperCase() !== key), size],
+          sizeLabels
+        )
+      : data.sizes.filter((s) => s.toUpperCase() !== key)
+    updateData({ sizes })
+  }
+
+  const updateVariantRow = (index: number, patch: Partial<ProductVariantRow>) => {
+    const rows = data.rows.map((row, i) => (i === index ? { ...row, ...patch } : row))
+    onChange({ ...data, rows })
+  }
+
+  const variantCount = data.rows.length
+
+  return (
+    <div className="space-y-4">
+      <p className="text-xs text-gray-500 dark:text-gray-400">
+        Color is required. Sizes are optional — uncheck all sizes to create color-only variants.
+      </p>
+
+      <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
+        <OptionValueEditor
+          label="Color"
+          required
+          hint="Required — e.g. Red, Blue, Black"
+          values={data.colors}
+          placeholder="Type a color and press Add"
+          onAdd={addColor}
+          onRemove={removeColor}
+          disabled={disabled}
+        />
+        <SizeCheckboxPicker
+          categoryLabel={categoryLabel}
+          sizeLabels={sizeLabels}
+          autoSizes={autoSizes}
+          selectedSizes={data.sizes}
+          onSetChecked={setSizeChecked}
+          disabled={disabled}
+        />
+      </div>
+
+      {variantCount > 0 ? (
+        <div className="min-w-0 overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-600">
+          <table className="min-w-full border-collapse text-sm">
+            <thead>
+              <tr className="bg-gray-50 text-left text-xs font-semibold uppercase tracking-wide text-gray-600 dark:bg-gray-700 dark:text-gray-200">
+                <th className="border-b border-gray-200 px-3 py-2 dark:border-gray-600">Variant</th>
+                <th className="border-b border-gray-200 px-3 py-2 dark:border-gray-600">SKU</th>
+                <th className="border-b border-gray-200 px-3 py-2 dark:border-gray-600">Sale Price</th>
+                <th className="border-b border-gray-200 px-3 py-2 dark:border-gray-600">Retail Price</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-200 dark:divide-gray-600">
+              {data.rows.map((row, index) => (
+                <tr key={`${row.color}-${row.size}`} className="bg-white dark:bg-gray-800">
+                  <td className="whitespace-nowrap px-3 py-2 font-medium text-gray-900 dark:text-gray-100">
+                    {formatVariantLabel(row)}
+                  </td>
+                  <td className="px-3 py-2">
+                    <input
+                      type="text"
+                      value={row.sku}
+                      onChange={(e) => updateVariantRow(index, { sku: e.target.value })}
+                      placeholder="Optional SKU"
+                      className={tableInputClass}
+                      disabled={disabled}
+                    />
+                  </td>
+                  <td className="px-3 py-2">
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      inputMode="decimal"
+                      value={row.sale_price}
+                      onChange={(e) => updateVariantRow(index, { sale_price: e.target.value })}
+                      placeholder={defaultSalePrice || 'Default'}
+                      className={tableInputClass}
+                      disabled={disabled}
+                    />
+                  </td>
+                  <td className="px-3 py-2">
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      inputMode="decimal"
+                      value={row.retail_price}
+                      onChange={(e) => updateVariantRow(index, { retail_price: e.target.value })}
+                      placeholder={defaultRetailPrice || 'Default'}
+                      className={tableInputClass}
+                      disabled={disabled}
+                    />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <div className="rounded-lg border border-dashed border-gray-300 px-4 py-8 text-center text-sm text-gray-500 dark:border-gray-600 dark:text-gray-400">
+          Add at least one color to generate variants. Sizes are optional.
+        </div>
+      )}
+
+      {variantCount > 0 ? (
+        <p className="text-xs text-gray-500 dark:text-gray-400">
+          {variantCount} variant{variantCount === 1 ? '' : 's'} — empty price fields use the product&apos;s default
+          sale/retail price from Details.
+        </p>
+      ) : null}
+    </div>
+  )
+}
