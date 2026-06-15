@@ -1,0 +1,307 @@
+-- =============================================================================
+-- ShaPosh Size Chart System — complete database setup (single file)
+-- =============================================================================
+-- Run once in Supabase → SQL Editor on a new project.
+-- Safe to re-run: uses IF NOT EXISTS, ON CONFLICT, CREATE OR REPLACE.
+--
+-- After this script:
+--   • Log in with admin@admin.com / admin123 (change password in production)
+--   • Configure .env.local with Supabase URL, anon key, service role, JWT_SECRET
+-- =============================================================================
+
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
+-- -----------------------------------------------------------------------------
+-- 1. Authentication & permissions
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.app_users (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  name text NOT NULL,
+  email text UNIQUE NOT NULL,
+  password_hash text NOT NULL,
+  role text NOT NULL CHECK (role IN ('admin', 'editor', 'viewer')),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS public.user_permissions (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES public.app_users(id) ON DELETE CASCADE,
+  page_key text NOT NULL,
+  can_view boolean NOT NULL DEFAULT false,
+  can_edit boolean NOT NULL DEFAULT false,
+  can_delete boolean NOT NULL DEFAULT false,
+  UNIQUE (user_id, page_key)
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_permissions_user_id ON public.user_permissions(user_id);
+
+INSERT INTO public.app_users (name, email, password_hash, role)
+VALUES (
+  'Admin',
+  'admin@admin.com',
+  crypt('admin123', gen_salt('bf')),
+  'admin'
+)
+ON CONFLICT (email) DO NOTHING;
+
+INSERT INTO public.user_permissions (user_id, page_key, can_view, can_edit, can_delete)
+SELECT u.id, p.page_key, true, true, true
+FROM public.app_users u
+CROSS JOIN (
+  VALUES
+    ('dashboard'),
+    ('women-size-chart'),
+    ('kids-size-chart'),
+    ('settings'),
+    ('settings-variants'),
+    ('settings-measurements'),
+    ('settings-users-access')
+) AS p(page_key)
+WHERE u.email = 'admin@admin.com'
+ON CONFLICT (user_id, page_key) DO UPDATE SET
+  can_view = true,
+  can_edit = true,
+  can_delete = true;
+
+-- -----------------------------------------------------------------------------
+-- 2. Business branding (sidebar, login, exports)
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.app_business_profile (
+  id integer PRIMARY KEY CHECK (id = 1),
+  business_name text NOT NULL DEFAULT 'ShaPosh',
+  logo_url text NOT NULL DEFAULT '',
+  updated_by uuid NULL REFERENCES public.app_users(id) ON DELETE SET NULL,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.app_business_profile ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Allow anon read app_business_profile" ON public.app_business_profile;
+CREATE POLICY "Allow anon read app_business_profile"
+  ON public.app_business_profile FOR SELECT TO anon USING (true);
+
+DROP POLICY IF EXISTS "Allow service role all app_business_profile" ON public.app_business_profile;
+CREATE POLICY "Allow service role all app_business_profile"
+  ON public.app_business_profile FOR ALL TO service_role USING (true) WITH CHECK (true);
+
+GRANT SELECT ON public.app_business_profile TO anon;
+GRANT ALL ON public.app_business_profile TO service_role;
+
+INSERT INTO public.app_business_profile (id, business_name, logo_url)
+VALUES (1, 'ShaPosh', '')
+ON CONFLICT (id) DO NOTHING;
+
+CREATE OR REPLACE FUNCTION public.set_app_business_profile_updated_at()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  NEW.updated_at = now();
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_set_app_business_profile_updated_at ON public.app_business_profile;
+CREATE TRIGGER trg_set_app_business_profile_updated_at
+  BEFORE UPDATE ON public.app_business_profile
+  FOR EACH ROW EXECUTE FUNCTION public.set_app_business_profile_updated_at();
+
+-- -----------------------------------------------------------------------------
+-- 3. Size variants (Settings → Variants)
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.women_sizes (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  label text NOT NULL,
+  sort_order integer NOT NULL DEFAULT 0,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT women_sizes_label_unique UNIQUE (label)
+);
+
+CREATE TABLE IF NOT EXISTS public.kids_sizes (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  label text NOT NULL,
+  sort_order integer NOT NULL DEFAULT 0,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT kids_sizes_label_unique UNIQUE (label)
+);
+
+CREATE TABLE IF NOT EXISTS public.garment_types (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  label text NOT NULL,
+  slug text NOT NULL,
+  measurement_profile text NOT NULL DEFAULT 'bottom'
+    CHECK (measurement_profile IN ('shirt', 'bottom')),
+  sort_order integer NOT NULL DEFAULT 0,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT garment_types_label_unique UNIQUE (label),
+  CONSTRAINT garment_types_slug_unique UNIQUE (slug)
+);
+
+CREATE INDEX IF NOT EXISTS idx_women_sizes_sort ON public.women_sizes (sort_order, label);
+CREATE INDEX IF NOT EXISTS idx_kids_sizes_sort ON public.kids_sizes (sort_order, label);
+CREATE INDEX IF NOT EXISTS idx_garment_types_sort ON public.garment_types (sort_order, label);
+
+-- -----------------------------------------------------------------------------
+-- 4. Measurement fields (Settings → Measurements)
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.shirt_measurements (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  label text NOT NULL,
+  field_key text NOT NULL,
+  sort_order integer NOT NULL DEFAULT 0,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT shirt_measurements_label_unique UNIQUE (label),
+  CONSTRAINT shirt_measurements_field_key_unique UNIQUE (field_key)
+);
+
+CREATE TABLE IF NOT EXISTS public.bottom_measurements (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  label text NOT NULL,
+  field_key text NOT NULL,
+  sort_order integer NOT NULL DEFAULT 0,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT bottom_measurements_label_unique UNIQUE (label),
+  CONSTRAINT bottom_measurements_field_key_unique UNIQUE (field_key)
+);
+
+CREATE INDEX IF NOT EXISTS idx_shirt_measurements_sort ON public.shirt_measurements (sort_order, label);
+CREATE INDEX IF NOT EXISTS idx_bottom_measurements_sort ON public.bottom_measurements (sort_order, label);
+
+-- -----------------------------------------------------------------------------
+-- 5. Size charts (Women / Kids lists)
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.size_charts (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  article_code text NOT NULL,
+  category text NOT NULL CHECK (category IN ('women', 'kids')),
+  garment_type text NOT NULL DEFAULT 'shirt',
+  garment_types jsonb NOT NULL DEFAULT '[]'::jsonb,
+  selected_sizes jsonb NOT NULL DEFAULT '{}'::jsonb,
+  measurements jsonb NOT NULL DEFAULT '{}'::jsonb,
+  status text NOT NULL DEFAULT 'Pending' CHECK (status IN ('Pending', 'Updated')),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT size_charts_category_article_unique UNIQUE (category, article_code)
+);
+
+CREATE INDEX IF NOT EXISTS idx_size_charts_category ON public.size_charts (category);
+CREATE INDEX IF NOT EXISTS idx_size_charts_article_code ON public.size_charts (article_code);
+CREATE INDEX IF NOT EXISTS idx_size_charts_status ON public.size_charts (status);
+
+CREATE OR REPLACE FUNCTION public.set_size_charts_updated_at()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  NEW.updated_at = now();
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_size_charts_updated_at ON public.size_charts;
+CREATE TRIGGER trg_size_charts_updated_at
+  BEFORE UPDATE ON public.size_charts
+  FOR EACH ROW EXECUTE FUNCTION public.set_size_charts_updated_at();
+
+-- -----------------------------------------------------------------------------
+-- 6. Row Level Security (anon client — app enforces auth in API/middleware)
+-- -----------------------------------------------------------------------------
+ALTER TABLE public.women_sizes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.kids_sizes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.garment_types ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.shirt_measurements ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.bottom_measurements ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.size_charts ENABLE ROW LEVEL SECURITY;
+
+DO $$
+DECLARE
+  t text;
+  pol text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY[
+    'women_sizes', 'kids_sizes', 'garment_types',
+    'shirt_measurements', 'bottom_measurements', 'size_charts'
+  ]
+  LOOP
+    pol := 'Allow anon read ' || t;
+    EXECUTE format('DROP POLICY IF EXISTS %L ON public.%I', pol, t);
+    EXECUTE format(
+      'CREATE POLICY %I ON public.%I FOR SELECT TO anon USING (true)',
+      pol, t
+    );
+    pol := 'Allow anon insert ' || t;
+    EXECUTE format('DROP POLICY IF EXISTS %L ON public.%I', pol, t);
+    EXECUTE format(
+      'CREATE POLICY %I ON public.%I FOR INSERT TO anon WITH CHECK (true)',
+      pol, t
+    );
+    pol := 'Allow anon update ' || t;
+    EXECUTE format('DROP POLICY IF EXISTS %L ON public.%I', pol, t);
+    EXECUTE format(
+      'CREATE POLICY %I ON public.%I FOR UPDATE TO anon USING (true) WITH CHECK (true)',
+      pol, t
+    );
+    pol := 'Allow anon delete ' || t;
+    EXECUTE format('DROP POLICY IF EXISTS %L ON public.%I', pol, t);
+    EXECUTE format(
+      'CREATE POLICY %I ON public.%I FOR DELETE TO anon USING (true)',
+      pol, t
+    );
+    EXECUTE format('GRANT ALL ON public.%I TO anon', t);
+  END LOOP;
+END $$;
+
+-- -----------------------------------------------------------------------------
+-- 7. Default seed data (only when tables are empty)
+-- -----------------------------------------------------------------------------
+INSERT INTO public.women_sizes (label, sort_order)
+SELECT v.label, v.sort_order
+FROM (VALUES
+  ('XS', 1), ('S', 2), ('M', 3), ('L', 4), ('XL', 5), ('XXL', 6)
+) AS v(label, sort_order)
+WHERE NOT EXISTS (SELECT 1 FROM public.women_sizes LIMIT 1)
+ON CONFLICT (label) DO NOTHING;
+
+INSERT INTO public.kids_sizes (label, sort_order)
+SELECT v.label, v.sort_order
+FROM (VALUES
+  ('XS', 1), ('S', 2), ('M', 3), ('L', 4), ('XL', 5), ('XXL', 6)
+) AS v(label, sort_order)
+WHERE NOT EXISTS (SELECT 1 FROM public.kids_sizes LIMIT 1)
+ON CONFLICT (label) DO NOTHING;
+
+INSERT INTO public.garment_types (label, slug, measurement_profile, sort_order)
+SELECT v.label, v.slug, v.measurement_profile, v.sort_order
+FROM (VALUES
+  ('Shirt', 'shirt', 'shirt', 1),
+  ('Trouser', 'trouser', 'bottom', 2),
+  ('Shalwar', 'shalwar', 'bottom', 3)
+) AS v(label, slug, measurement_profile, sort_order)
+WHERE NOT EXISTS (SELECT 1 FROM public.garment_types LIMIT 1)
+ON CONFLICT (slug) DO NOTHING;
+
+INSERT INTO public.shirt_measurements (label, field_key, sort_order)
+SELECT v.label, v.field_key, v.sort_order
+FROM (VALUES
+  ('LENGTH', 'length', 1),
+  ('SHOULDER', 'shoulder', 2),
+  ('CHEST', 'chest', 3),
+  ('FRONT BORDER', 'front_border', 4),
+  ('ARM HOLE', 'arm_hole', 5),
+  ('SLEEVE LENGTH', 'sleeve_length', 6),
+  ('SLEEVE OPENING', 'sleeve_opening', 7)
+) AS v(label, field_key, sort_order)
+WHERE NOT EXISTS (SELECT 1 FROM public.shirt_measurements LIMIT 1)
+ON CONFLICT (field_key) DO NOTHING;
+
+INSERT INTO public.bottom_measurements (label, field_key, sort_order)
+SELECT v.label, v.field_key, v.sort_order
+FROM (VALUES
+  ('WAIST', 'waist', 1),
+  ('LENGTH', 'length', 2),
+  ('THIGH', 'thigh', 3),
+  ('BOTTOM', 'bottom', 4),
+  ('HIP', 'hip', 5)
+) AS v(label, field_key, sort_order)
+WHERE NOT EXISTS (SELECT 1 FROM public.bottom_measurements LIMIT 1)
+ON CONFLICT (field_key) DO NOTHING;
+
+-- Done.
+-- Default login: admin@admin.com / admin123

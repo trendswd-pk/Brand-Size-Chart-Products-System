@@ -1,0 +1,117 @@
+'use client'
+
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useState,
+} from 'react'
+import {
+  DEFAULT_SIZE_VARIANTS,
+  SIZE_VARIANTS_UPDATED_EVENT,
+  cacheSizeVariants,
+  fetchSizeVariants,
+  readCachedSizeVariants,
+  sizesForCategory,
+  type SizeVariants,
+  type GarmentTypeRow,
+} from '@/lib/sizeVariants'
+import { SIZE_CHART_CATEGORY, type SizeChartCategory } from '@/lib/sizeCharts'
+
+type SizeVariantsContextValue = {
+  variants: SizeVariants
+  loading: boolean
+  refreshVariants: () => Promise<void>
+  sizesForCategory: (category: SizeChartCategory) => string[]
+  garmentTypeRows: GarmentTypeRow[]
+}
+
+const SizeVariantsContext = createContext<SizeVariantsContextValue | null>(null)
+
+export function SizeVariantsProvider({ children }: { children: React.ReactNode }) {
+  const [variants, setVariants] = useState<SizeVariants>(DEFAULT_SIZE_VARIANTS)
+  const [loading, setLoading] = useState(true)
+
+  const applyVariants = useCallback((next: SizeVariants) => {
+    setVariants(next)
+    cacheSizeVariants(next)
+  }, [])
+
+  const refreshVariants = useCallback(async () => {
+    try {
+      const next = await fetchSizeVariants()
+      applyVariants(next)
+    } catch {
+      applyVariants(readCachedSizeVariants())
+    }
+  }, [applyVariants])
+
+  useLayoutEffect(() => {
+    applyVariants(readCachedSizeVariants())
+  }, [applyVariants])
+
+  useEffect(() => {
+    let mounted = true
+    setLoading(true)
+    void (async () => {
+      try {
+        const next = await fetchSizeVariants()
+        if (mounted) applyVariants(next)
+      } catch {
+        if (mounted) applyVariants(readCachedSizeVariants())
+      } finally {
+        if (mounted) setLoading(false)
+      }
+    })()
+    return () => {
+      mounted = false
+    }
+  }, [applyVariants])
+
+  useEffect(() => {
+    const onUpdated = (ev: Event) => {
+      const detail = (ev as CustomEvent<SizeVariants>).detail
+      if (detail) applyVariants(detail)
+    }
+    window.addEventListener(SIZE_VARIANTS_UPDATED_EVENT, onUpdated as EventListener)
+    return () => window.removeEventListener(SIZE_VARIANTS_UPDATED_EVENT, onUpdated as EventListener)
+  }, [applyVariants])
+
+  const getSizesForCategory = useCallback(
+    (category: SizeChartCategory) => sizesForCategory(category, variants),
+    [variants]
+  )
+
+  const value = useMemo(
+    () => ({
+      variants,
+      loading,
+      refreshVariants,
+      sizesForCategory: getSizesForCategory,
+      garmentTypeRows: variants.garmentTypeRows,
+    }),
+    [variants, loading, refreshVariants, getSizesForCategory]
+  )
+
+  return <SizeVariantsContext.Provider value={value}>{children}</SizeVariantsContext.Provider>
+}
+
+export function useSizeVariants(): SizeVariantsContextValue {
+  const ctx = useContext(SizeVariantsContext)
+  if (!ctx) {
+    return {
+      variants: DEFAULT_SIZE_VARIANTS,
+      loading: false,
+      refreshVariants: async () => {},
+      sizesForCategory: (category) =>
+        category === SIZE_CHART_CATEGORY.kids
+          ? DEFAULT_SIZE_VARIANTS.kidsSizes
+          : DEFAULT_SIZE_VARIANTS.womenSizes,
+      garmentTypeRows: DEFAULT_SIZE_VARIANTS.garmentTypeRows,
+    }
+  }
+  return ctx
+}
