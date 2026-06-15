@@ -1,6 +1,7 @@
 /** Page keys used for user_permissions. Must match database/schema.sql and the sidebar. */
 export const PAGE_KEYS = [
   { key: 'dashboard', label: 'Dashboard' },
+  { key: 'products-details', label: 'Products Details' },
   { key: 'women-size-chart', label: 'Women Size Chart' },
   { key: 'kids-size-chart', label: 'Kids Size Chart' },
   { key: 'settings', label: 'Settings' },
@@ -22,6 +23,7 @@ export type PermissionRow = {
 export function getPageKeyFromPath(pathname: string): PageKey | null {
   if (!pathname || pathname === '/') return 'dashboard'
   if (pathname === '/dashboard') return 'dashboard'
+  if (pathname === '/products-details') return 'products-details'
   if (pathname === '/women-size-chart') return 'women-size-chart'
   if (pathname === '/kids-size-chart') return 'kids-size-chart'
   if (pathname === '/settings/users-access') return 'settings-users-access'
@@ -34,6 +36,7 @@ export function getPageKeyFromPath(pathname: string): PageKey | null {
 
 const PAGE_KEY_TO_PATH: Record<PageKey, string> = {
   dashboard: '/',
+  'products-details': '/products-details',
   'women-size-chart': '/women-size-chart',
   'kids-size-chart': '/kids-size-chart',
   settings: '/settings',

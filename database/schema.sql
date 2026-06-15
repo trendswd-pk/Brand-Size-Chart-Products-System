@@ -51,6 +51,7 @@ FROM public.app_users u
 CROSS JOIN (
   VALUES
     ('dashboard'),
+    ('products-details'),
     ('women-size-chart'),
     ('kids-size-chart'),
     ('settings'),
@@ -134,7 +135,7 @@ CREATE TABLE IF NOT EXISTS public.garment_types (
   label text NOT NULL,
   slug text NOT NULL,
   measurement_profile text NOT NULL DEFAULT 'bottom'
-    CHECK (measurement_profile IN ('shirt', 'bottom')),
+    CHECK (measurement_profile IN ('shirt', 'bottom', 'dupatta')),
   sort_order integer NOT NULL DEFAULT 0,
   created_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT garment_types_label_unique UNIQUE (label),
@@ -144,6 +145,10 @@ CREATE TABLE IF NOT EXISTS public.garment_types (
 CREATE INDEX IF NOT EXISTS idx_women_sizes_sort ON public.women_sizes (sort_order, label);
 CREATE INDEX IF NOT EXISTS idx_kids_sizes_sort ON public.kids_sizes (sort_order, label);
 CREATE INDEX IF NOT EXISTS idx_garment_types_sort ON public.garment_types (sort_order, label);
+
+ALTER TABLE public.garment_types DROP CONSTRAINT IF EXISTS garment_types_measurement_profile_check;
+ALTER TABLE public.garment_types ADD CONSTRAINT garment_types_measurement_profile_check
+  CHECK (measurement_profile IN ('shirt', 'bottom', 'dupatta'));
 
 -- -----------------------------------------------------------------------------
 -- 4. Measurement fields (Settings → Measurements)
@@ -173,8 +178,22 @@ CREATE TABLE IF NOT EXISTS public.bottom_measurements (
 ALTER TABLE public.shirt_measurements ADD COLUMN IF NOT EXISTS auto_select boolean NOT NULL DEFAULT false;
 ALTER TABLE public.bottom_measurements ADD COLUMN IF NOT EXISTS auto_select boolean NOT NULL DEFAULT false;
 
+CREATE TABLE IF NOT EXISTS public.dupatta_measurements (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  label text NOT NULL,
+  field_key text NOT NULL,
+  sort_order integer NOT NULL DEFAULT 0,
+  auto_select boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT dupatta_measurements_label_unique UNIQUE (label),
+  CONSTRAINT dupatta_measurements_field_key_unique UNIQUE (field_key)
+);
+
+ALTER TABLE public.dupatta_measurements ADD COLUMN IF NOT EXISTS auto_select boolean NOT NULL DEFAULT false;
+
 CREATE INDEX IF NOT EXISTS idx_shirt_measurements_sort ON public.shirt_measurements (sort_order, label);
 CREATE INDEX IF NOT EXISTS idx_bottom_measurements_sort ON public.bottom_measurements (sort_order, label);
+CREATE INDEX IF NOT EXISTS idx_dupatta_measurements_sort ON public.dupatta_measurements (sort_order, label);
 
 -- -----------------------------------------------------------------------------
 -- 5. Size charts (Women / Kids lists)
@@ -218,6 +237,7 @@ ALTER TABLE public.kids_sizes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.garment_types ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.shirt_measurements ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.bottom_measurements ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.dupatta_measurements ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.size_charts ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "Allow anon read women_sizes" ON public.women_sizes;
@@ -269,6 +289,16 @@ CREATE POLICY "Allow anon update bottom_measurements" ON public.bottom_measureme
 DROP POLICY IF EXISTS "Allow anon delete bottom_measurements" ON public.bottom_measurements;
 CREATE POLICY "Allow anon delete bottom_measurements" ON public.bottom_measurements FOR DELETE TO anon USING (true);
 GRANT ALL ON public.bottom_measurements TO anon;
+
+DROP POLICY IF EXISTS "Allow anon read dupatta_measurements" ON public.dupatta_measurements;
+CREATE POLICY "Allow anon read dupatta_measurements" ON public.dupatta_measurements FOR SELECT TO anon USING (true);
+DROP POLICY IF EXISTS "Allow anon insert dupatta_measurements" ON public.dupatta_measurements;
+CREATE POLICY "Allow anon insert dupatta_measurements" ON public.dupatta_measurements FOR INSERT TO anon WITH CHECK (true);
+DROP POLICY IF EXISTS "Allow anon update dupatta_measurements" ON public.dupatta_measurements;
+CREATE POLICY "Allow anon update dupatta_measurements" ON public.dupatta_measurements FOR UPDATE TO anon USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS "Allow anon delete dupatta_measurements" ON public.dupatta_measurements;
+CREATE POLICY "Allow anon delete dupatta_measurements" ON public.dupatta_measurements FOR DELETE TO anon USING (true);
+GRANT ALL ON public.dupatta_measurements TO anon;
 
 DROP POLICY IF EXISTS "Allow anon read size_charts" ON public.size_charts;
 CREATE POLICY "Allow anon read size_charts" ON public.size_charts FOR SELECT TO anon USING (true);
@@ -334,6 +364,15 @@ FROM (VALUES
   ('HIP', 'hip', 5, true)
 ) AS v(label, field_key, sort_order, auto_select)
 WHERE NOT EXISTS (SELECT 1 FROM public.bottom_measurements LIMIT 1)
+ON CONFLICT (field_key) DO NOTHING;
+
+INSERT INTO public.dupatta_measurements (label, field_key, sort_order, auto_select)
+SELECT v.label, v.field_key, v.sort_order, v.auto_select
+FROM (VALUES
+  ('LENGTH', 'length', 1, true),
+  ('WIDTH', 'width', 2, true)
+) AS v(label, field_key, sort_order, auto_select)
+WHERE NOT EXISTS (SELECT 1 FROM public.dupatta_measurements LIMIT 1)
 ON CONFLICT (field_key) DO NOTHING;
 
 -- Done.

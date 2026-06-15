@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import {
   LayoutDashboard,
+  Package,
   Shirt,
   Baby,
   Settings,
@@ -108,6 +109,12 @@ export default function Sidebar({ open = false, onClose }: SidebarProps) {
         path: '/',
         pageKey: 'dashboard',
         icon: LayoutDashboard,
+      },
+      {
+        name: 'Products Details',
+        path: '/products-details',
+        pageKey: 'products-details',
+        icon: Package,
       },
       {
         name: 'Women Size Chart',

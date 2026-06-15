@@ -15,11 +15,12 @@ export type MeasurementFieldDef = {
   label: string
 }
 
-export type MeasurementFieldTable = 'shirt_measurements' | 'bottom_measurements'
+export type MeasurementFieldTable = 'shirt_measurements' | 'bottom_measurements' | 'dupatta_measurements'
 
 export type MeasurementFieldsCatalog = {
   shirtRows: MeasurementFieldRow[]
   bottomRows: MeasurementFieldRow[]
+  dupattaRows: MeasurementFieldRow[]
 }
 
 const DEFAULT_SHIRT_ROWS: MeasurementFieldRow[] = [
@@ -40,13 +41,25 @@ const DEFAULT_BOTTOM_ROWS: MeasurementFieldRow[] = [
   { id: 'default-bm-5', label: 'HIP', field_key: 'hip', sort_order: 5, auto_select: true, created_at: '' },
 ]
 
+const DEFAULT_DUPATTA_ROWS: MeasurementFieldRow[] = [
+  { id: 'default-dm-1', label: 'LENGTH', field_key: 'length', sort_order: 1, auto_select: true, created_at: '' },
+  { id: 'default-dm-2', label: 'WIDTH', field_key: 'width', sort_order: 2, auto_select: true, created_at: '' },
+]
+
 export const DEFAULT_MEASUREMENT_FIELDS: MeasurementFieldsCatalog = {
   shirtRows: DEFAULT_SHIRT_ROWS,
   bottomRows: DEFAULT_BOTTOM_ROWS,
+  dupattaRows: DEFAULT_DUPATTA_ROWS,
 }
 
-const MEASUREMENT_FIELDS_CACHE_KEY = 'shaposh-measurement-fields-cache-v2'
+const MEASUREMENT_FIELDS_CACHE_KEY = 'shaposh-measurement-fields-cache-v3'
 export const MEASUREMENT_FIELDS_UPDATED_EVENT = 'shaposh-measurement-fields-updated'
+
+const TABLE_SCOPE: Record<MeasurementFieldTable, string> = {
+  shirt_measurements: 'Shirt',
+  bottom_measurements: 'Bottom',
+  dupatta_measurements: 'Dupatta',
+}
 
 export function normalizeMeasurementLabel(raw: string): string {
   return String(raw ?? '').trim().replace(/\s+/g, ' ').toUpperCase()
@@ -76,11 +89,22 @@ function sortRows(rows: MeasurementFieldRow[]): MeasurementFieldRow[] {
   return [...rows].sort((a, b) => a.sort_order - b.sort_order || a.label.localeCompare(b.label))
 }
 
-function buildCatalog(shirtRows: MeasurementFieldRow[], bottomRows: MeasurementFieldRow[]): MeasurementFieldsCatalog {
+function buildCatalog(
+  shirtRows: MeasurementFieldRow[],
+  bottomRows: MeasurementFieldRow[],
+  dupattaRows: MeasurementFieldRow[]
+): MeasurementFieldsCatalog {
   return {
     shirtRows: sortRows(shirtRows),
     bottomRows: sortRows(bottomRows),
+    dupattaRows: sortRows(dupattaRows),
   }
+}
+
+function rowsForProfile(profile: MeasurementProfile, catalog: MeasurementFieldsCatalog): MeasurementFieldRow[] {
+  if (profile === 'shirt') return catalog.shirtRows
+  if (profile === 'dupatta') return catalog.dupattaRows
+  return catalog.bottomRows
 }
 
 export function rowsToFieldDefs(rows: MeasurementFieldRow[]): MeasurementFieldDef[] {
@@ -91,15 +115,14 @@ export function fieldsForProfile(
   profile: MeasurementProfile,
   catalog: MeasurementFieldsCatalog = DEFAULT_MEASUREMENT_FIELDS
 ): MeasurementFieldDef[] {
-  return rowsToFieldDefs(profile === 'shirt' ? catalog.shirtRows : catalog.bottomRows)
+  return rowsToFieldDefs(rowsForProfile(profile, catalog))
 }
 
 export function autoSelectFieldKeysForProfile(
   profile: MeasurementProfile,
   catalog: MeasurementFieldsCatalog = DEFAULT_MEASUREMENT_FIELDS
 ): string[] {
-  const rows = profile === 'shirt' ? catalog.shirtRows : catalog.bottomRows
-  return sortRows(rows.filter((r) => r.auto_select)).map((r) => r.field_key)
+  return sortRows(rowsForProfile(profile, catalog).filter((r) => r.auto_select)).map((r) => r.field_key)
 }
 
 export function readCachedMeasurementFields(): MeasurementFieldsCatalog {
@@ -110,7 +133,10 @@ export function readCachedMeasurementFields(): MeasurementFieldsCatalog {
     const parsed = JSON.parse(raw) as Partial<MeasurementFieldsCatalog>
     const shirtRows = Array.isArray(parsed.shirtRows) ? parsed.shirtRows : DEFAULT_MEASUREMENT_FIELDS.shirtRows
     const bottomRows = Array.isArray(parsed.bottomRows) ? parsed.bottomRows : DEFAULT_MEASUREMENT_FIELDS.bottomRows
-    return buildCatalog(shirtRows, bottomRows)
+    const dupattaRows = Array.isArray(parsed.dupattaRows)
+      ? parsed.dupattaRows
+      : DEFAULT_MEASUREMENT_FIELDS.dupattaRows
+    return buildCatalog(shirtRows, bottomRows, dupattaRows)
   } catch {
     return { ...DEFAULT_MEASUREMENT_FIELDS }
   }
@@ -137,11 +163,12 @@ async function fetchRows(table: MeasurementFieldTable): Promise<MeasurementField
 }
 
 export async function fetchMeasurementFields(): Promise<MeasurementFieldsCatalog> {
-  const [shirtRows, bottomRows] = await Promise.all([
+  const [shirtRows, bottomRows, dupattaRows] = await Promise.all([
     fetchRows('shirt_measurements'),
     fetchRows('bottom_measurements'),
+    fetchRows('dupatta_measurements'),
   ])
-  const catalog = buildCatalog(shirtRows, bottomRows)
+  const catalog = buildCatalog(shirtRows, bottomRows, dupattaRows)
   cacheMeasurementFields(catalog)
   return catalog
 }
@@ -158,7 +185,7 @@ async function nextSortOrder(table: MeasurementFieldTable): Promise<number> {
 }
 
 function duplicateMessage(table: MeasurementFieldTable, label: string, fieldKey: string): string {
-  const scope = table === 'shirt_measurements' ? 'Shirt' : 'Bottom'
+  const scope = TABLE_SCOPE[table]
   return `Measurement "${label}" or key "${fieldKey}" already exists in ${scope} measurements.`
 }
 

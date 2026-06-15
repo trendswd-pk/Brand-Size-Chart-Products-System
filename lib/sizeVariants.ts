@@ -2,7 +2,12 @@ import { supabase } from './supabase'
 
 export const DEFAULT_SIZE_LABELS = ['XS', 'S', 'M', 'L', 'XL', 'XXL'] as const
 
-export type MeasurementProfile = 'shirt' | 'bottom'
+export type MeasurementProfile = 'shirt' | 'bottom' | 'dupatta'
+
+export function normalizeMeasurementProfile(value: unknown): MeasurementProfile {
+  if (value === 'shirt' || value === 'dupatta') return value
+  return 'bottom'
+}
 
 export type SizeVariantRow = {
   id: string
@@ -109,7 +114,7 @@ function rowToSizeVariant(row: Record<string, unknown>): SizeVariantRow {
 }
 
 function rowToGarmentType(row: Record<string, unknown>): GarmentTypeRow {
-  const profile = row.measurement_profile === 'shirt' ? 'shirt' : 'bottom'
+  const profile = normalizeMeasurementProfile(row.measurement_profile)
   const label = normalizeGarmentLabel(String(row.label ?? ''))
   const slug = String(row.slug ?? '').trim() || garmentLabelToSlug(label)
   return {
@@ -286,7 +291,7 @@ export async function addGarmentType(input: GarmentTypeInput): Promise<GarmentTy
   if (!label) throw new Error('Garment type name is required.')
   const slug = garmentLabelToSlug(label)
   if (!slug) throw new Error('Garment type name is required.')
-  const measurement_profile = input.measurement_profile === 'shirt' ? 'shirt' : 'bottom'
+  const measurement_profile = normalizeMeasurementProfile(input.measurement_profile)
   const sort_order = await nextSortOrder('garment_types')
   const { data, error } = await supabase
     .from('garment_types')
@@ -308,7 +313,7 @@ export async function updateGarmentType(
   if (!label) throw new Error('Garment type name is required.')
   const slug = garmentLabelToSlug(label)
   if (!slug) throw new Error('Garment type name is required.')
-  const measurement_profile = input.measurement_profile === 'shirt' ? 'shirt' : 'bottom'
+  const measurement_profile = normalizeMeasurementProfile(input.measurement_profile)
   const { data, error } = await supabase
     .from('garment_types')
     .update({ label, slug, measurement_profile })
@@ -336,5 +341,6 @@ export function measurementProfileForSlug(slug: string, rows: GarmentTypeRow[]):
   const row = rows.find((r) => r.slug === slug)
   if (row) return row.measurement_profile
   if (slug === 'shirt') return 'shirt'
+  if (slug === 'dupatta') return 'dupatta'
   return 'bottom'
 }

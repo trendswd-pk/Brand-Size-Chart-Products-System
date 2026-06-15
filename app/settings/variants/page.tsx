@@ -590,6 +590,7 @@ export default function VariantsSettingsPage() {
                     >
                       <option value="shirt">Shirt (length, shoulder, chest, sleeves…)</option>
                       <option value="bottom">Bottom wear (waist, length, thigh, hip…)</option>
+                      <option value="dupatta">Dupatta (length, width…)</option>
                     </select>
                     <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
                       Chooses which measurement columns appear on the Size Chart form.

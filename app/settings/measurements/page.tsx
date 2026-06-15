@@ -283,26 +283,31 @@ export default function MeasurementsSettingsPage() {
       ? editingId
         ? 'Edit Shirt Measurement'
         : 'Add Shirt Measurement'
-      : editingId
-        ? 'Edit Bottom Measurement'
-        : 'Add Bottom Measurement'
+      : activeTable === 'bottom_measurements'
+        ? editingId
+          ? 'Edit Bottom Measurement'
+          : 'Add Bottom Measurement'
+        : editingId
+          ? 'Edit Dupatta Measurement'
+          : 'Add Dupatta Measurement'
 
   const editingRow =
     editingId && activeTable === 'shirt_measurements'
       ? catalog.shirtRows.find((r) => r.id === editingId)
-      : editingId
+      : editingId && activeTable === 'bottom_measurements'
         ? catalog.bottomRows.find((r) => r.id === editingId)
-        : undefined
+        : editingId
+          ? catalog.dupattaRows.find((r) => r.id === editingId)
+          : undefined
 
   return (
     <div className="p-4 lg:p-8">
       <div className="mb-6">
         <h1 className="text-2xl font-bold text-gray-900 dark:text-white lg:text-3xl">Measurements</h1>
-        <p className="mt-2 max-w-3xl text-sm text-gray-600 dark:text-gray-400">
-          Define measurement rows for Size Chart forms. Garment types with profile <strong>Shirt</strong> use the
-          Shirt table; <strong>Bottom wear</strong> (trouser, shalwar, etc.) use the Bottom table. Set{' '}
-          <strong>Auto</strong> to pre-select a measurement when adding a new chart; <strong>Manual</strong> rows stay
-          available but are not selected by default.
+        <p className="mt-2 max-w-4xl text-sm text-gray-600 dark:text-gray-400">
+          Define measurement rows for Size Chart forms. Garment types use the matching table:{' '}
+          <strong>Shirt</strong>, <strong>Bottom wear</strong>, or <strong>Dupatta</strong> (set under Settings →
+          Variants → Garment Type → Measurement Fields). Set <strong>Auto</strong> to pre-select a row on new charts.
         </p>
       </div>
 
@@ -313,7 +318,7 @@ export default function MeasurementsSettingsPage() {
       ) : null}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
-        <div className="lg:col-span-6">
+        <div className="lg:col-span-4">
           <MeasurementSection
             title="Shirt Measurements"
             description="Used when garment type profile is Shirt (length, shoulder, chest…)."
@@ -328,7 +333,7 @@ export default function MeasurementsSettingsPage() {
             onToggleAuto={(row, auto_select) => void handleToggleAuto('shirt_measurements', row, auto_select)}
           />
         </div>
-        <div className="lg:col-span-6">
+        <div className="lg:col-span-4">
           <MeasurementSection
             title="Bottom Measurements"
             description="Used for trouser, shalwar & other bottom-wear profiles (waist, thigh, hip…)."
@@ -341,6 +346,21 @@ export default function MeasurementsSettingsPage() {
             onEdit={(row) => openEdit('bottom_measurements', row)}
             onDelete={(row) => setDeleteTarget({ table: 'bottom_measurements', row })}
             onToggleAuto={(row, auto_select) => void handleToggleAuto('bottom_measurements', row, auto_select)}
+          />
+        </div>
+        <div className="lg:col-span-4">
+          <MeasurementSection
+            title="Dupatta Measurements"
+            description="Used when garment type profile is Dupatta (length, width…)."
+            rows={catalog.dupattaRows}
+            loading={loading}
+            allowEdit={allowEdit}
+            allowDelete={allowDelete}
+            togglingAutoId={togglingAutoId}
+            onAdd={() => openAdd('dupatta_measurements')}
+            onEdit={(row) => openEdit('dupatta_measurements', row)}
+            onDelete={(row) => setDeleteTarget({ table: 'dupatta_measurements', row })}
+            onToggleAuto={(row, auto_select) => void handleToggleAuto('dupatta_measurements', row, auto_select)}
           />
         </div>
       </div>
