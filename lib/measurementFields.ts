@@ -6,6 +6,7 @@ export type MeasurementFieldRow = {
   label: string
   field_key: string
   sort_order: number
+  auto_select: boolean
   created_at: string
 }
 
@@ -22,21 +23,21 @@ export type MeasurementFieldsCatalog = {
 }
 
 const DEFAULT_SHIRT_ROWS: MeasurementFieldRow[] = [
-  { id: 'default-sm-1', label: 'LENGTH', field_key: 'length', sort_order: 1, created_at: '' },
-  { id: 'default-sm-2', label: 'SHOULDER', field_key: 'shoulder', sort_order: 2, created_at: '' },
-  { id: 'default-sm-3', label: 'CHEST', field_key: 'chest', sort_order: 3, created_at: '' },
-  { id: 'default-sm-4', label: 'FRONT BORDER', field_key: 'front_border', sort_order: 4, created_at: '' },
-  { id: 'default-sm-5', label: 'ARM HOLE', field_key: 'arm_hole', sort_order: 5, created_at: '' },
-  { id: 'default-sm-6', label: 'SLEEVE LENGTH', field_key: 'sleeve_length', sort_order: 6, created_at: '' },
-  { id: 'default-sm-7', label: 'SLEEVE OPENING', field_key: 'sleeve_opening', sort_order: 7, created_at: '' },
+  { id: 'default-sm-1', label: 'LENGTH', field_key: 'length', sort_order: 1, auto_select: true, created_at: '' },
+  { id: 'default-sm-2', label: 'SHOULDER', field_key: 'shoulder', sort_order: 2, auto_select: true, created_at: '' },
+  { id: 'default-sm-3', label: 'CHEST', field_key: 'chest', sort_order: 3, auto_select: true, created_at: '' },
+  { id: 'default-sm-4', label: 'FRONT BORDER', field_key: 'front_border', sort_order: 4, auto_select: true, created_at: '' },
+  { id: 'default-sm-5', label: 'ARM HOLE', field_key: 'arm_hole', sort_order: 5, auto_select: true, created_at: '' },
+  { id: 'default-sm-6', label: 'SLEEVE LENGTH', field_key: 'sleeve_length', sort_order: 6, auto_select: true, created_at: '' },
+  { id: 'default-sm-7', label: 'SLEEVE OPENING', field_key: 'sleeve_opening', sort_order: 7, auto_select: true, created_at: '' },
 ]
 
 const DEFAULT_BOTTOM_ROWS: MeasurementFieldRow[] = [
-  { id: 'default-bm-1', label: 'WAIST', field_key: 'waist', sort_order: 1, created_at: '' },
-  { id: 'default-bm-2', label: 'LENGTH', field_key: 'length', sort_order: 2, created_at: '' },
-  { id: 'default-bm-3', label: 'THIGH', field_key: 'thigh', sort_order: 3, created_at: '' },
-  { id: 'default-bm-4', label: 'BOTTOM', field_key: 'bottom', sort_order: 4, created_at: '' },
-  { id: 'default-bm-5', label: 'HIP', field_key: 'hip', sort_order: 5, created_at: '' },
+  { id: 'default-bm-1', label: 'WAIST', field_key: 'waist', sort_order: 1, auto_select: true, created_at: '' },
+  { id: 'default-bm-2', label: 'LENGTH', field_key: 'length', sort_order: 2, auto_select: true, created_at: '' },
+  { id: 'default-bm-3', label: 'THIGH', field_key: 'thigh', sort_order: 3, auto_select: true, created_at: '' },
+  { id: 'default-bm-4', label: 'BOTTOM', field_key: 'bottom', sort_order: 4, auto_select: true, created_at: '' },
+  { id: 'default-bm-5', label: 'HIP', field_key: 'hip', sort_order: 5, auto_select: true, created_at: '' },
 ]
 
 export const DEFAULT_MEASUREMENT_FIELDS: MeasurementFieldsCatalog = {
@@ -44,7 +45,7 @@ export const DEFAULT_MEASUREMENT_FIELDS: MeasurementFieldsCatalog = {
   bottomRows: DEFAULT_BOTTOM_ROWS,
 }
 
-const MEASUREMENT_FIELDS_CACHE_KEY = 'shaposh-measurement-fields-cache-v1'
+const MEASUREMENT_FIELDS_CACHE_KEY = 'shaposh-measurement-fields-cache-v2'
 export const MEASUREMENT_FIELDS_UPDATED_EVENT = 'shaposh-measurement-fields-updated'
 
 export function normalizeMeasurementLabel(raw: string): string {
@@ -66,6 +67,7 @@ function rowToMeasurementField(row: Record<string, unknown>): MeasurementFieldRo
     label,
     field_key,
     sort_order: Number(row.sort_order) || 0,
+    auto_select: row.auto_select === true,
     created_at: String(row.created_at ?? ''),
   }
 }
@@ -90,6 +92,14 @@ export function fieldsForProfile(
   catalog: MeasurementFieldsCatalog = DEFAULT_MEASUREMENT_FIELDS
 ): MeasurementFieldDef[] {
   return rowsToFieldDefs(profile === 'shirt' ? catalog.shirtRows : catalog.bottomRows)
+}
+
+export function autoSelectFieldKeysForProfile(
+  profile: MeasurementProfile,
+  catalog: MeasurementFieldsCatalog = DEFAULT_MEASUREMENT_FIELDS
+): string[] {
+  const rows = profile === 'shirt' ? catalog.shirtRows : catalog.bottomRows
+  return sortRows(rows.filter((r) => r.auto_select)).map((r) => r.field_key)
 }
 
 export function readCachedMeasurementFields(): MeasurementFieldsCatalog {
@@ -119,7 +129,7 @@ export function cacheMeasurementFields(catalog: MeasurementFieldsCatalog): void 
 async function fetchRows(table: MeasurementFieldTable): Promise<MeasurementFieldRow[]> {
   const { data, error } = await supabase
     .from(table)
-    .select('id, label, field_key, sort_order, created_at')
+    .select('id, label, field_key, sort_order, auto_select, created_at')
     .order('sort_order', { ascending: true })
     .order('label', { ascending: true })
   if (error) throw new Error(error.message)
@@ -163,8 +173,8 @@ export async function addMeasurementField(
   const sort_order = await nextSortOrder(table)
   const { data, error } = await supabase
     .from(table)
-    .insert({ label, field_key, sort_order })
-    .select('id, label, field_key, sort_order, created_at')
+    .insert({ label, field_key, sort_order, auto_select: false })
+    .select('id, label, field_key, sort_order, auto_select, created_at')
     .single()
   if (error) {
     if (error.code === '23505') throw new Error(duplicateMessage(table, label, field_key))
@@ -184,12 +194,27 @@ export async function updateMeasurementField(
     .from(table)
     .update({ label })
     .eq('id', id)
-    .select('id, label, field_key, sort_order, created_at')
+    .select('id, label, field_key, sort_order, auto_select, created_at')
     .single()
   if (error) {
     if (error.code === '23505') throw new Error(duplicateMessage(table, label, ''))
     throw new Error(error.message)
   }
+  return rowToMeasurementField(data as Record<string, unknown>)
+}
+
+export async function updateMeasurementFieldAutoSelect(
+  table: MeasurementFieldTable,
+  id: string,
+  auto_select: boolean
+): Promise<MeasurementFieldRow> {
+  const { data, error } = await supabase
+    .from(table)
+    .update({ auto_select })
+    .eq('id', id)
+    .select('id, label, field_key, sort_order, auto_select, created_at')
+    .single()
+  if (error) throw new Error(error.message)
   return rowToMeasurementField(data as Record<string, unknown>)
 }
 

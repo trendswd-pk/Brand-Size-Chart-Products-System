@@ -13,12 +13,14 @@ import {
   normalizeSizeLabel,
   updateGarmentType,
   updateSizeVariant,
+  updateSizeVariantAutoSelect,
   type GarmentTypeRow,
   type MeasurementProfile,
   type SizeVariantRow,
   type SizeVariantTable,
   type VariantTable,
 } from '@/lib/sizeVariants'
+import { sizeChartCheckboxClass } from '@/components/size-chart/sizeChartStyles'
 import {
   formModalOverlayClass,
   formModalPanelClass,
@@ -160,6 +162,159 @@ function VariantSection({
   )
 }
 
+type SizeLabelsSectionProps = {
+  title: string
+  description: string
+  loading: boolean
+  allowEdit: boolean
+  allowDelete: boolean
+  addButtonLabel: string
+  emptyMessage: string
+  rows: SizeVariantRow[]
+  togglingAutoId: string | null
+  onAdd: () => void
+  onEdit: (row: SizeVariantRow) => void
+  onDelete: (row: SizeVariantRow) => void
+  onToggleAuto: (row: SizeVariantRow, auto_select: boolean) => void
+}
+
+function SizeLabelsSection({
+  title,
+  description,
+  loading,
+  allowEdit,
+  allowDelete,
+  addButtonLabel,
+  emptyMessage,
+  rows,
+  togglingAutoId,
+  onAdd,
+  onEdit,
+  onDelete,
+  onToggleAuto,
+}: SizeLabelsSectionProps) {
+  const headPad =
+    'px-3 py-2.5 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400 xl:px-4'
+  const cellPad = 'px-3 py-2.5 xl:px-4'
+
+  return (
+    <section className="flex h-full min-w-0 flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 px-3 py-3 dark:border-gray-700 xl:px-4">
+        <div className="min-w-0">
+          <h2 className="text-base font-semibold text-gray-900 dark:text-white">{title}</h2>
+          <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{description}</p>
+        </div>
+        {allowEdit ? (
+          <button
+            type="button"
+            onClick={onAdd}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-primary-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 sm:text-sm sm:px-3 sm:py-2"
+          >
+            <Plus className="h-4 w-4" aria-hidden />
+            {addButtonLabel}
+          </button>
+        ) : null}
+      </div>
+
+      {loading ? (
+        <div className="flex flex-1 items-center justify-center gap-2 px-4 py-10 text-gray-500 dark:text-gray-400">
+          <Loader2 className="h-5 w-5 animate-spin" aria-hidden />
+          Loading…
+        </div>
+      ) : rows.length === 0 ? (
+        <div className="flex flex-1 items-center justify-center px-4 py-10 text-center text-sm text-gray-500 dark:text-gray-400">
+          {emptyMessage}
+        </div>
+      ) : (
+        <div className="min-w-0 flex-1 overflow-x-auto">
+          <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-600">
+            <thead className="bg-gray-50 dark:bg-gray-700">
+              <tr>
+                <th className={`w-10 ${headPad}`}>#</th>
+                <th className={headPad}>Size Label</th>
+                <th className={headPad}>Form Default</th>
+                {(allowEdit || allowDelete) && <th className={`text-right ${headPad}`}>Actions</th>}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-200 bg-white dark:divide-gray-600 dark:bg-gray-800">
+              {rows.map((row, idx) => {
+                const toggling = togglingAutoId === row.id
+                return (
+                  <tr key={row.id} className="hover:bg-gray-50 dark:hover:bg-gray-700/40">
+                    <td className={`whitespace-nowrap text-sm text-gray-500 dark:text-gray-400 ${cellPad}`}>
+                      {idx + 1}
+                    </td>
+                    <td className={`min-w-0 ${cellPad}`}>
+                      <span className="inline-flex max-w-full truncate rounded-md border border-primary-200 bg-primary-50 px-2 py-0.5 text-sm font-semibold uppercase tracking-wide text-primary-800 dark:border-primary-700 dark:bg-primary-900/50 dark:text-primary-100">
+                        {row.label}
+                      </span>
+                    </td>
+                    <td className={cellPad}>
+                      <label
+                        className={`inline-flex items-center gap-2 text-xs ${allowEdit ? 'cursor-pointer' : 'cursor-default'}`}
+                      >
+                        <input
+                          type="checkbox"
+                          className={sizeChartCheckboxClass}
+                          checked={row.auto_select}
+                          disabled={!allowEdit || toggling}
+                          onChange={(e) => onToggleAuto(row, e.target.checked)}
+                          aria-label={`${row.label} form default: ${row.auto_select ? 'Auto' : 'Manual'}`}
+                        />
+                        {toggling ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin text-gray-400" aria-hidden />
+                        ) : (
+                          <span
+                            className={
+                              row.auto_select
+                                ? 'font-medium text-emerald-600 dark:text-emerald-400'
+                                : 'text-gray-500 dark:text-gray-400'
+                            }
+                          >
+                            {row.auto_select ? 'Auto' : 'Manual'}
+                          </span>
+                        )}
+                      </label>
+                    </td>
+                    {(allowEdit || allowDelete) && (
+                      <td className={`whitespace-nowrap text-right ${cellPad}`}>
+                        <div className="flex justify-end gap-0.5">
+                          {allowEdit ? (
+                            <button
+                              type="button"
+                              onClick={() => onEdit(row)}
+                              className="rounded-md p-1.5 text-gray-600 hover:bg-primary-50 hover:text-primary-600 dark:text-gray-300 dark:hover:bg-gray-700"
+                              title="Edit"
+                              aria-label={`Edit ${row.label}`}
+                            >
+                              <Pencil className="h-4 w-4" />
+                            </button>
+                          ) : null}
+                          {allowDelete ? (
+                            <button
+                              type="button"
+                              onClick={() => onDelete(row)}
+                              className="rounded-md p-1.5 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30"
+                              title="Delete"
+                              aria-label={`Delete ${row.label}`}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          ) : null}
+                        </div>
+                      </td>
+                    )}
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  )
+}
+
 type ModalKind = VariantTable
 
 type DeleteTarget =
@@ -182,6 +337,7 @@ export default function VariantsSettingsPage() {
   const [measurementProfile, setMeasurementProfile] = useState<MeasurementProfile>('bottom')
 
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null)
+  const [togglingAutoId, setTogglingAutoId] = useState<string | null>(null)
 
   const openAdd = useCallback((kind: ModalKind) => {
     setFormError(null)
@@ -255,6 +411,20 @@ export default function VariantsSettingsPage() {
     }
   }
 
+  const handleToggleAuto = async (table: SizeVariantTable, row: SizeVariantRow, auto_select: boolean) => {
+    if (!allowEdit) return
+    setFormError(null)
+    setTogglingAutoId(row.id)
+    try {
+      await updateSizeVariantAutoSelect(table, row.id, auto_select)
+      await refreshVariants()
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'Failed to update.')
+    } finally {
+      setTogglingAutoId(null)
+    }
+  }
+
   const confirmDelete = async () => {
     if (!deleteTarget || !allowDelete) return
     setSubmitting(true)
@@ -295,16 +465,14 @@ export default function VariantsSettingsPage() {
       'inline-flex max-w-full truncate rounded-md border border-gray-200 bg-gray-50 px-2 py-0.5 text-sm font-medium text-gray-800 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100',
   }))
 
-  const womenRows = variants.womenRows.map((row) => ({ id: row.id, label: row.label, created_at: row.created_at }))
-  const kidsRows = variants.kidsRows.map((row) => ({ id: row.id, label: row.label, created_at: row.created_at }))
-
   return (
     <div className="p-4 lg:p-8">
       <div className="mb-6">
         <h1 className="text-2xl font-bold text-gray-900 dark:text-white lg:text-3xl">Variants</h1>
         <p className="mt-2 max-w-4xl text-sm text-gray-600 dark:text-gray-400">
-          Manage garment types and size labels used on Size Chart forms — Women chart uses Women Sizes; Kids chart
-          uses Kids Sizes.
+          Manage garment types and size labels used on Size Chart forms. Set <strong>Auto</strong> on a size to
+          pre-select it when adding a new chart; <strong>Manual</strong> sizes stay available but are not selected by
+          default.
         </p>
       </div>
 
@@ -339,48 +507,38 @@ export default function VariantsSettingsPage() {
         </div>
 
         <div className="lg:col-span-4">
-          <VariantSection
+          <SizeLabelsSection
             title="Women Sizes"
             description="Size checkboxes on Women Size Chart."
-            labelColumn="Size Label"
             addButtonLabel="Add Size"
             emptyMessage={allowEdit ? 'No sizes yet. Click Add Size.' : 'No sizes yet.'}
-            rows={womenRows}
+            rows={variants.womenRows}
             loading={loading}
             allowEdit={allowEdit}
             allowDelete={allowDelete}
+            togglingAutoId={togglingAutoId}
             onAdd={() => openAdd('women_sizes')}
-            onEdit={(row) => {
-              const full = variants.womenRows.find((r) => r.id === row.id)
-              if (full) openEditSize('women_sizes', full)
-            }}
-            onDelete={(row) => {
-              const full = variants.womenRows.find((r) => r.id === row.id)
-              if (full) setDeleteTarget({ kind: 'women_sizes', row: full })
-            }}
+            onEdit={(row) => openEditSize('women_sizes', row)}
+            onDelete={(row) => setDeleteTarget({ kind: 'women_sizes', row })}
+            onToggleAuto={(row, auto_select) => void handleToggleAuto('women_sizes', row, auto_select)}
           />
         </div>
 
         <div className="lg:col-span-4">
-          <VariantSection
+          <SizeLabelsSection
             title="Kids Sizes"
             description="Size checkboxes on Kids Size Chart."
-            labelColumn="Size Label"
             addButtonLabel="Add Size"
             emptyMessage={allowEdit ? 'No sizes yet. Click Add Size.' : 'No sizes yet.'}
-            rows={kidsRows}
+            rows={variants.kidsRows}
             loading={loading}
             allowEdit={allowEdit}
             allowDelete={allowDelete}
+            togglingAutoId={togglingAutoId}
             onAdd={() => openAdd('kids_sizes')}
-            onEdit={(row) => {
-              const full = variants.kidsRows.find((r) => r.id === row.id)
-              if (full) openEditSize('kids_sizes', full)
-            }}
-            onDelete={(row) => {
-              const full = variants.kidsRows.find((r) => r.id === row.id)
-              if (full) setDeleteTarget({ kind: 'kids_sizes', row: full })
-            }}
+            onEdit={(row) => openEditSize('kids_sizes', row)}
+            onDelete={(row) => setDeleteTarget({ kind: 'kids_sizes', row })}
+            onToggleAuto={(row, auto_select) => void handleToggleAuto('kids_sizes', row, auto_select)}
           />
         </div>
       </div>

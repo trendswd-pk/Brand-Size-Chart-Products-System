@@ -12,12 +12,12 @@ import {
   type GarmentSizeSelection,
   type GarmentType,
   type SizeChart,
+  type SizeChartCategory,
 } from '@/lib/sizeCharts'
-import type { GarmentTypeRow } from '@/lib/sizeVariants'
-import type { MeasurementFieldsCatalog } from '@/lib/measurementFields'
+import { measurementProfileForSlug, type GarmentTypeRow } from '@/lib/sizeVariants'
+import { autoSelectFieldKeysForProfile, type MeasurementFieldsCatalog } from '@/lib/measurementFields'
 import { useMeasurementFields } from '@/context/MeasurementFieldsContext'
 import GarmentSelectionModal, {
-  buildDefaultMeasurementSelection,
   type GarmentMeasurementSelection,
   type GarmentSelectionState,
 } from '@/components/size-chart/GarmentSelectionModal'
@@ -47,6 +47,7 @@ import {
   sizeChartThClass,
   sizeChartTheadRowClass,
 } from '@/components/size-chart/sizeChartStyles'
+import { defaultNewChartGarmentState } from '@/lib/sizeChartFormDefaults'
 
 const articleInputClass = sizeChartFieldInputClass
 const inputClass = sizeChartInputClass
@@ -61,7 +62,9 @@ export type SizeChartFormValues = {
 type SizeChartEntryFormProps = {
   open: boolean
   editing: SizeChart | null
+  category: SizeChartCategory
   sizeLabels: string[]
+  autoSelectSizes: string[]
   garmentTypeOptions: GarmentTypeRow[]
   onClose: () => void
   onSubmit: (values: SizeChartFormValues) => Promise<void>
@@ -69,16 +72,36 @@ type SizeChartEntryFormProps = {
 }
 
 function buildInitialMeasurementSelection(
+  editing: SizeChart,
   garment_types: GarmentType[],
   garmentTypeOptions: GarmentTypeRow[],
   catalog: MeasurementFieldsCatalog
 ): GarmentMeasurementSelection {
-  return buildDefaultMeasurementSelection(garment_types, garmentTypeOptions, catalog)
+  const out: GarmentMeasurementSelection = {}
+  for (const gt of garment_types) {
+    const catalogFields = measurementFieldsForGarment(gt, garmentTypeOptions, catalog)
+    const keyOrder = catalogFields.map((f) => f.key)
+    const used = new Set<string>()
+    const perGarment = editing.measurements[gt] ?? {}
+    for (const size of editing.selected_sizes[gt] ?? []) {
+      const row = perGarment[size] ?? {}
+      for (const key of keyOrder) {
+        if (key in row) used.add(key)
+      }
+    }
+    out[gt] =
+      used.size > 0
+        ? keyOrder.filter((k) => used.has(k))
+        : autoSelectFieldKeysForProfile(measurementProfileForSlug(gt, garmentTypeOptions), catalog)
+  }
+  return out
 }
 
 function buildInitialValues(
   editing: SizeChart | null,
+  category: SizeChartCategory,
   sizeLabels: string[],
+  autoSelectSizes: string[],
   garmentTypeOptions: GarmentTypeRow[],
   measurementCatalog: MeasurementFieldsCatalog
 ): {
@@ -95,6 +118,7 @@ function buildInitialValues(
       selected_sizes[gt] = sortSizeLabels(editing.selected_sizes[gt] ?? [], sizeLabels)
     }
     const selected_measurement_fields = buildInitialMeasurementSelection(
+      editing,
       garment_types,
       garmentTypeOptions,
       measurementCatalog
@@ -124,12 +148,29 @@ function buildInitialValues(
       measurements,
     }
   }
+
+  const defaults = defaultNewChartGarmentState(
+    category,
+    sizeLabels,
+    autoSelectSizes,
+    garmentTypeOptions,
+    measurementCatalog
+  )
+  const measurements = pruneMeasurements(
+    {},
+    defaults.garment_types,
+    defaults.selected_sizes,
+    defaults.selected_measurement_fields,
+    garmentTypeOptions,
+    measurementCatalog
+  )
+
   return {
     article_code: '',
-    garment_types: [],
-    selected_sizes: {},
-    selected_measurement_fields: {},
-    measurements: {},
+    garment_types: defaults.garment_types,
+    selected_sizes: defaults.selected_sizes,
+    selected_measurement_fields: defaults.selected_measurement_fields,
+    measurements,
   }
 }
 
@@ -233,7 +274,9 @@ function findEmptyMeasurementCells(
 export default function SizeChartEntryForm({
   open,
   editing,
+  category,
   sizeLabels,
+  autoSelectSizes,
   garmentTypeOptions,
   onClose,
   onSubmit,
@@ -255,7 +298,14 @@ export default function SizeChartEntryForm({
 
   useEffect(() => {
     if (!open) return
-    const initial = buildInitialValues(editing, sizeLabels, garmentTypeOptions, measurementCatalog)
+    const initial = buildInitialValues(
+      editing,
+      category,
+      sizeLabels,
+      autoSelectSizes,
+      garmentTypeOptions,
+      measurementCatalog
+    )
     setArticleCode(initial.article_code)
     setGarmentTypes(initial.garment_types)
     setSelectedSizes(initial.selected_sizes)
@@ -265,7 +315,7 @@ export default function SizeChartEntryForm({
     setInvalidMeasurementCells(new Set())
     setGarmentModalOpen(false)
     setActiveGarmentTab(initial.garment_types[0] ?? null)
-  }, [open, editing, sizeLabels, garmentTypeOptions, measurementCatalog])
+  }, [open, editing, category, sizeLabels, autoSelectSizes, garmentTypeOptions, measurementCatalog])
 
   const garmentSlugs = useMemo(() => garmentTypeOptions.map((r) => r.slug), [garmentTypeOptions])
 
@@ -702,6 +752,7 @@ export default function SizeChartEntryForm({
         open={garmentModalOpen}
         garmentTypeOptions={garmentTypeOptions}
         sizeLabels={sizeLabels}
+        autoSelectSizes={autoSelectSizes}
         measurementCatalog={measurementCatalog}
         initial={garmentSelectionState}
         disabled={submitting}

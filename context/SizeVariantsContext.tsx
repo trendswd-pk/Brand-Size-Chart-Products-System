@@ -15,6 +15,7 @@ import {
   cacheSizeVariants,
   fetchSizeVariants,
   readCachedSizeVariants,
+  autoSelectSizesForCategory,
   sizesForCategory,
   type SizeVariants,
   type GarmentTypeRow,
@@ -26,6 +27,7 @@ type SizeVariantsContextValue = {
   loading: boolean
   refreshVariants: () => Promise<void>
   sizesForCategory: (category: SizeChartCategory) => string[]
+  autoSelectSizesForCategory: (category: SizeChartCategory) => string[]
   garmentTypeRows: GarmentTypeRow[]
 }
 
@@ -85,15 +87,21 @@ export function SizeVariantsProvider({ children }: { children: React.ReactNode }
     [variants]
   )
 
+  const getAutoSelectSizesForCategory = useCallback(
+    (category: SizeChartCategory) => autoSelectSizesForCategory(category, variants),
+    [variants]
+  )
+
   const value = useMemo(
     () => ({
       variants,
       loading,
       refreshVariants,
       sizesForCategory: getSizesForCategory,
+      autoSelectSizesForCategory: getAutoSelectSizesForCategory,
       garmentTypeRows: variants.garmentTypeRows,
     }),
-    [variants, loading, refreshVariants, getSizesForCategory]
+    [variants, loading, refreshVariants, getSizesForCategory, getAutoSelectSizesForCategory]
   )
 
   return <SizeVariantsContext.Provider value={value}>{children}</SizeVariantsContext.Provider>
@@ -110,6 +118,8 @@ export function useSizeVariants(): SizeVariantsContextValue {
         category === SIZE_CHART_CATEGORY.kids
           ? DEFAULT_SIZE_VARIANTS.kidsSizes
           : DEFAULT_SIZE_VARIANTS.womenSizes,
+      autoSelectSizesForCategory: (category) =>
+        autoSelectSizesForCategory(category, DEFAULT_SIZE_VARIANTS),
       garmentTypeRows: DEFAULT_SIZE_VARIANTS.garmentTypeRows,
     }
   }

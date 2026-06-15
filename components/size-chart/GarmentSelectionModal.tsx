@@ -8,8 +8,8 @@ import {
   type GarmentSizeSelection,
   type GarmentType,
 } from '@/lib/sizeCharts'
-import type { GarmentTypeRow } from '@/lib/sizeVariants'
-import type { MeasurementFieldsCatalog } from '@/lib/measurementFields'
+import { measurementProfileForSlug, type GarmentTypeRow } from '@/lib/sizeVariants'
+import { autoSelectFieldKeysForProfile, type MeasurementFieldsCatalog } from '@/lib/measurementFields'
 import {
   formModalOverlayClass,
   formModalPanelClass,
@@ -33,6 +33,7 @@ type GarmentSelectionModalProps = {
   open: boolean
   garmentTypeOptions: GarmentTypeRow[]
   sizeLabels: string[]
+  autoSelectSizes: string[]
   measurementCatalog: MeasurementFieldsCatalog
   initial: GarmentSelectionState
   disabled?: boolean
@@ -40,12 +41,13 @@ type GarmentSelectionModalProps = {
   onApply: (next: GarmentSelectionState) => void
 }
 
-function allMeasurementKeysForGarment(
+function defaultMeasurementKeysForGarment(
   type: GarmentType,
   garmentTypeOptions: GarmentTypeRow[],
   catalog: MeasurementFieldsCatalog
 ): string[] {
-  return measurementFieldsForGarment(type, garmentTypeOptions, catalog).map((f) => f.key)
+  const profile = measurementProfileForSlug(type, garmentTypeOptions)
+  return autoSelectFieldKeysForProfile(profile, catalog)
 }
 
 function sizesFromOtherGarments(
@@ -69,7 +71,8 @@ export function buildDefaultMeasurementSelection(
 ): GarmentMeasurementSelection {
   const out: GarmentMeasurementSelection = {}
   for (const gt of garmentTypes) {
-    out[gt] = allMeasurementKeysForGarment(gt, garmentTypeOptions, catalog)
+    const profile = measurementProfileForSlug(gt, garmentTypeOptions)
+    out[gt] = autoSelectFieldKeysForProfile(profile, catalog)
   }
   return out
 }
@@ -78,6 +81,7 @@ export default function GarmentSelectionModal({
   open,
   garmentTypeOptions,
   sizeLabels,
+  autoSelectSizes,
   measurementCatalog,
   initial,
   disabled = false,
@@ -113,17 +117,22 @@ export default function GarmentSelectionModal({
 
         if ((selectedSizes[type] ?? []).length === 0) {
           const copied = sizesFromOtherGarments(selectedSizes, prev.garmentTypes, type, sizeLabels)
-          if (copied.length > 0) selectedSizes[type] = copied
+          selectedSizes[type] =
+            copied.length > 0 ? copied : sortSizeLabels([...autoSelectSizes], sizeLabels)
         }
 
         if ((selectedMeasurementFields[type] ?? []).length === 0) {
-          selectedMeasurementFields[type] = allMeasurementKeysForGarment(type, garmentTypeOptions, measurementCatalog)
+          selectedMeasurementFields[type] = defaultMeasurementKeysForGarment(
+            type,
+            garmentTypeOptions,
+            measurementCatalog
+          )
         }
 
         return { garmentTypes, selectedSizes, selectedMeasurementFields }
       })
     },
-    [garmentSlugs, garmentTypeOptions, measurementCatalog, sizeLabels]
+    [garmentSlugs, garmentTypeOptions, measurementCatalog, sizeLabels, autoSelectSizes]
   )
 
   const toggleSize = useCallback((type: GarmentType, size: string, checked: boolean) => {
@@ -142,7 +151,9 @@ export default function GarmentSelectionModal({
   const toggleMeasurement = useCallback((type: GarmentType, fieldKey: string, checked: boolean) => {
     setDraft((prev) => {
       const current = prev.selectedMeasurementFields[type] ?? []
-      const catalogKeys = allMeasurementKeysForGarment(type, garmentTypeOptions, measurementCatalog)
+      const catalogKeys = measurementFieldsForGarment(type, garmentTypeOptions, measurementCatalog).map(
+        (f) => f.key
+      )
       const next = checked
         ? catalogKeys.filter((k) => current.includes(k) || k === fieldKey)
         : current.filter((k) => k !== fieldKey)
@@ -202,7 +213,7 @@ export default function GarmentSelectionModal({
           ) : null}
 
           <p className="text-xs text-gray-500 dark:text-gray-400">
-            Measurements are selected by default — uncheck any row you want to skip on the entry table below.
+            Checking a garment pre-selects Auto sizes and measurements from Settings. Uncheck any row you want to skip.
           </p>
 
           <div className="space-y-4">

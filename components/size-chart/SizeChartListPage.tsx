@@ -82,8 +82,9 @@ export default function SizeChartListPage({
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const { catalog: measurementCatalog } = useMeasurementFields()
-  const { sizesForCategory, garmentTypeRows } = useSizeVariants()
+  const { sizesForCategory, autoSelectSizesForCategory, garmentTypeRows } = useSizeVariants()
   const sizeLabels = sizesForCategory(category)
+  const autoSelectSizes = autoSelectSizesForCategory(category)
   const allowEdit = canEdit(pageKey)
   const allowDelete = canDelete(pageKey)
 
@@ -573,7 +574,9 @@ export default function SizeChartListPage({
       <SizeChartEntryForm
         open={formOpen}
         editing={editing}
+        category={category}
         sizeLabels={sizeLabels}
+        autoSelectSizes={autoSelectSizes}
         garmentTypeOptions={garmentTypeRows}
         onClose={() => {
           if (!submitting) {

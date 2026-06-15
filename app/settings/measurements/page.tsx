@@ -9,9 +9,11 @@ import {
   deleteMeasurementField,
   normalizeMeasurementLabel,
   updateMeasurementField,
+  updateMeasurementFieldAutoSelect,
   type MeasurementFieldRow,
   type MeasurementFieldTable,
 } from '@/lib/measurementFields'
+import { sizeChartCheckboxClass } from '@/components/size-chart/sizeChartStyles'
 import {
   formModalOverlayClass,
   formModalPanelClass,
@@ -35,9 +37,11 @@ function MeasurementSection({
   allowEdit,
   allowDelete,
   rows,
+  togglingAutoId,
   onAdd,
   onEdit,
   onDelete,
+  onToggleAuto,
 }: {
   title: string
   description: string
@@ -45,9 +49,11 @@ function MeasurementSection({
   allowEdit: boolean
   allowDelete: boolean
   rows: MeasurementFieldRow[]
+  togglingAutoId: string | null
   onAdd: () => void
   onEdit: (row: MeasurementFieldRow) => void
   onDelete: (row: MeasurementFieldRow) => void
+  onToggleAuto: (row: MeasurementFieldRow, auto_select: boolean) => void
 }) {
   const headPad =
     'px-3 py-2.5 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400 sm:px-4'
@@ -88,18 +94,48 @@ function MeasurementSection({
               <tr>
                 <th className={`w-10 ${headPad}`}>#</th>
                 <th className={headPad}>Measurement</th>
+                <th className={headPad}>Form Default</th>
                 <th className={`hidden sm:table-cell ${headPad}`}>Field Key</th>
                 {(allowEdit || allowDelete) && <th className={`text-right ${headPad}`}>Actions</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-200 bg-white dark:divide-gray-600 dark:bg-gray-800">
-              {rows.map((row, idx) => (
+              {rows.map((row, idx) => {
+                const toggling = togglingAutoId === row.id
+                return (
                 <tr key={row.id} className="hover:bg-gray-50 dark:hover:bg-gray-700/40">
                   <td className={`whitespace-nowrap text-sm text-gray-500 dark:text-gray-400 ${cellPad}`}>{idx + 1}</td>
                   <td className={cellPad}>
                     <span className="inline-flex rounded-md border border-gray-200 bg-gray-50 px-2 py-0.5 text-sm font-semibold uppercase tracking-wide text-gray-800 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100">
                       {row.label}
                     </span>
+                  </td>
+                  <td className={cellPad}>
+                    <label
+                      className={`inline-flex items-center gap-2 text-xs ${allowEdit ? 'cursor-pointer' : 'cursor-default'}`}
+                    >
+                      <input
+                        type="checkbox"
+                        className={sizeChartCheckboxClass}
+                        checked={row.auto_select}
+                        disabled={!allowEdit || toggling}
+                        onChange={(e) => onToggleAuto(row, e.target.checked)}
+                        aria-label={`${row.label} form default: ${row.auto_select ? 'Auto' : 'Manual'}`}
+                      />
+                      {toggling ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin text-gray-400" aria-hidden />
+                      ) : (
+                        <span
+                          className={
+                            row.auto_select
+                              ? 'font-medium text-emerald-600 dark:text-emerald-400'
+                              : 'text-gray-500 dark:text-gray-400'
+                          }
+                        >
+                          {row.auto_select ? 'Auto' : 'Manual'}
+                        </span>
+                      )}
+                    </label>
                   </td>
                   <td className={`hidden whitespace-nowrap font-mono text-xs text-gray-500 dark:text-gray-400 sm:table-cell ${cellPad}`}>
                     {row.field_key}
@@ -133,7 +169,8 @@ function MeasurementSection({
                     </td>
                   )}
                 </tr>
-              ))}
+                )
+              })}
             </tbody>
           </table>
         </div>
@@ -157,6 +194,7 @@ export default function MeasurementsSettingsPage() {
   const [deleteTarget, setDeleteTarget] = useState<{ table: MeasurementFieldTable; row: MeasurementFieldRow } | null>(
     null
   )
+  const [togglingAutoId, setTogglingAutoId] = useState<string | null>(null)
 
   const openAdd = useCallback((table: MeasurementFieldTable) => {
     setFormError(null)
@@ -207,6 +245,24 @@ export default function MeasurementsSettingsPage() {
     }
   }
 
+  const handleToggleAuto = async (
+    table: MeasurementFieldTable,
+    row: MeasurementFieldRow,
+    auto_select: boolean
+  ) => {
+    if (!allowEdit) return
+    setFormError(null)
+    setTogglingAutoId(row.id)
+    try {
+      await updateMeasurementFieldAutoSelect(table, row.id, auto_select)
+      await refreshMeasurementFields()
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'Failed to update.')
+    } finally {
+      setTogglingAutoId(null)
+    }
+  }
+
   const confirmDelete = async () => {
     if (!deleteTarget || !allowDelete) return
     setSubmitting(true)
@@ -244,8 +300,9 @@ export default function MeasurementsSettingsPage() {
         <h1 className="text-2xl font-bold text-gray-900 dark:text-white lg:text-3xl">Measurements</h1>
         <p className="mt-2 max-w-3xl text-sm text-gray-600 dark:text-gray-400">
           Define measurement rows for Size Chart forms. Garment types with profile <strong>Shirt</strong> use the
-          Shirt table; <strong>Bottom wear</strong> (trouser, shalwar, etc.) use the Bottom table. Add rows here
-          instead of changing code.
+          Shirt table; <strong>Bottom wear</strong> (trouser, shalwar, etc.) use the Bottom table. Set{' '}
+          <strong>Auto</strong> to pre-select a measurement when adding a new chart; <strong>Manual</strong> rows stay
+          available but are not selected by default.
         </p>
       </div>
 
@@ -264,9 +321,11 @@ export default function MeasurementsSettingsPage() {
             loading={loading}
             allowEdit={allowEdit}
             allowDelete={allowDelete}
+            togglingAutoId={togglingAutoId}
             onAdd={() => openAdd('shirt_measurements')}
             onEdit={(row) => openEdit('shirt_measurements', row)}
             onDelete={(row) => setDeleteTarget({ table: 'shirt_measurements', row })}
+            onToggleAuto={(row, auto_select) => void handleToggleAuto('shirt_measurements', row, auto_select)}
           />
         </div>
         <div className="lg:col-span-6">
@@ -277,9 +336,11 @@ export default function MeasurementsSettingsPage() {
             loading={loading}
             allowEdit={allowEdit}
             allowDelete={allowDelete}
+            togglingAutoId={togglingAutoId}
             onAdd={() => openAdd('bottom_measurements')}
             onEdit={(row) => openEdit('bottom_measurements', row)}
             onDelete={(row) => setDeleteTarget({ table: 'bottom_measurements', row })}
+            onToggleAuto={(row, auto_select) => void handleToggleAuto('bottom_measurements', row, auto_select)}
           />
         </div>
       </div>

@@ -8,6 +8,7 @@ export type SizeVariantRow = {
   id: string
   label: string
   sort_order: number
+  auto_select: boolean
   created_at: string
 }
 
@@ -40,12 +41,14 @@ export const DEFAULT_SIZE_VARIANTS: SizeVariants = {
     id: `default-w-${i}`,
     label,
     sort_order: i + 1,
+    auto_select: true,
     created_at: '',
   })),
   kidsRows: DEFAULT_SIZE_LABELS.map((label, i) => ({
     id: `default-k-${i}`,
     label,
     sort_order: i + 1,
+    auto_select: true,
     created_at: '',
   })),
   garmentTypeRows: DEFAULT_GARMENT_TYPE_ROWS,
@@ -54,7 +57,7 @@ export const DEFAULT_SIZE_VARIANTS: SizeVariants = {
   garmentTypeSlugs: DEFAULT_GARMENT_TYPE_ROWS.map((r) => r.slug),
 }
 
-const SIZE_VARIANTS_CACHE_KEY = 'shaposh-size-variants-cache-v3'
+const SIZE_VARIANTS_CACHE_KEY = 'shaposh-size-variants-cache-v4'
 export const SIZE_VARIANTS_UPDATED_EVENT = 'shaposh-size-variants-updated'
 
 export type SizeVariantTable = 'women_sizes' | 'kids_sizes'
@@ -86,11 +89,21 @@ export function sizesForCategory(category: 'women' | 'kids', variants: SizeVaria
   return category === 'kids' ? variants.kidsSizes : variants.womenSizes
 }
 
+export function autoSelectSizesForCategory(category: 'women' | 'kids', variants: SizeVariants): string[] {
+  const rows = category === 'kids' ? variants.kidsRows : variants.womenRows
+  const orderHint = category === 'kids' ? variants.kidsSizes : variants.womenSizes
+  return sortSizeLabels(
+    rows.filter((r) => r.auto_select).map((r) => r.label),
+    orderHint
+  )
+}
+
 function rowToSizeVariant(row: Record<string, unknown>): SizeVariantRow {
   return {
     id: String(row.id ?? ''),
     label: normalizeSizeLabel(String(row.label ?? '')),
     sort_order: Number(row.sort_order) || 0,
+    auto_select: row.auto_select === true,
     created_at: String(row.created_at ?? ''),
   }
 }
@@ -161,7 +174,7 @@ export function cacheSizeVariants(variants: SizeVariants): void {
 async function fetchSizeRows(table: SizeVariantTable): Promise<SizeVariantRow[]> {
   const { data, error } = await supabase
     .from(table)
-    .select('id, label, sort_order, created_at')
+    .select('id, label, sort_order, auto_select, created_at')
     .order('sort_order', { ascending: true })
     .order('label', { ascending: true })
   if (error) throw new Error(error.message)
@@ -213,8 +226,8 @@ export async function addSizeVariant(table: SizeVariantTable, labelRaw: string):
   const sort_order = await nextSortOrder(table)
   const { data, error } = await supabase
     .from(table)
-    .insert({ label, sort_order })
-    .select('id, label, sort_order, created_at')
+    .insert({ label, sort_order, auto_select: false })
+    .select('id, label, sort_order, auto_select, created_at')
     .single()
   if (error) {
     if (error.code === '23505') throw new Error(duplicateLabelMessage(table, label))
@@ -234,12 +247,27 @@ export async function updateSizeVariant(
     .from(table)
     .update({ label })
     .eq('id', id)
-    .select('id, label, sort_order, created_at')
+    .select('id, label, sort_order, auto_select, created_at')
     .single()
   if (error) {
     if (error.code === '23505') throw new Error(duplicateLabelMessage(table, label))
     throw new Error(error.message)
   }
+  return rowToSizeVariant(data as Record<string, unknown>)
+}
+
+export async function updateSizeVariantAutoSelect(
+  table: SizeVariantTable,
+  id: string,
+  auto_select: boolean
+): Promise<SizeVariantRow> {
+  const { data, error } = await supabase
+    .from(table)
+    .update({ auto_select })
+    .eq('id', id)
+    .select('id, label, sort_order, auto_select, created_at')
+    .single()
+  if (error) throw new Error(error.message)
   return rowToSizeVariant(data as Record<string, unknown>)
 }
 

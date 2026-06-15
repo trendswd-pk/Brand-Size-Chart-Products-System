@@ -112,6 +112,7 @@ CREATE TABLE IF NOT EXISTS public.women_sizes (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   label text NOT NULL,
   sort_order integer NOT NULL DEFAULT 0,
+  auto_select boolean NOT NULL DEFAULT false,
   created_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT women_sizes_label_unique UNIQUE (label)
 );
@@ -120,9 +121,13 @@ CREATE TABLE IF NOT EXISTS public.kids_sizes (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   label text NOT NULL,
   sort_order integer NOT NULL DEFAULT 0,
+  auto_select boolean NOT NULL DEFAULT false,
   created_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT kids_sizes_label_unique UNIQUE (label)
 );
+
+ALTER TABLE public.women_sizes ADD COLUMN IF NOT EXISTS auto_select boolean NOT NULL DEFAULT false;
+ALTER TABLE public.kids_sizes ADD COLUMN IF NOT EXISTS auto_select boolean NOT NULL DEFAULT false;
 
 CREATE TABLE IF NOT EXISTS public.garment_types (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -148,6 +153,7 @@ CREATE TABLE IF NOT EXISTS public.shirt_measurements (
   label text NOT NULL,
   field_key text NOT NULL,
   sort_order integer NOT NULL DEFAULT 0,
+  auto_select boolean NOT NULL DEFAULT false,
   created_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT shirt_measurements_label_unique UNIQUE (label),
   CONSTRAINT shirt_measurements_field_key_unique UNIQUE (field_key)
@@ -158,10 +164,14 @@ CREATE TABLE IF NOT EXISTS public.bottom_measurements (
   label text NOT NULL,
   field_key text NOT NULL,
   sort_order integer NOT NULL DEFAULT 0,
+  auto_select boolean NOT NULL DEFAULT false,
   created_at timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT bottom_measurements_label_unique UNIQUE (label),
   CONSTRAINT bottom_measurements_field_key_unique UNIQUE (field_key)
 );
+
+ALTER TABLE public.shirt_measurements ADD COLUMN IF NOT EXISTS auto_select boolean NOT NULL DEFAULT false;
+ALTER TABLE public.bottom_measurements ADD COLUMN IF NOT EXISTS auto_select boolean NOT NULL DEFAULT false;
 
 CREATE INDEX IF NOT EXISTS idx_shirt_measurements_sort ON public.shirt_measurements (sort_order, label);
 CREATE INDEX IF NOT EXISTS idx_bottom_measurements_sort ON public.bottom_measurements (sort_order, label);
@@ -273,19 +283,20 @@ GRANT ALL ON public.size_charts TO anon;
 -- -----------------------------------------------------------------------------
 -- 7. Default seed data (only when tables are empty)
 -- -----------------------------------------------------------------------------
-INSERT INTO public.women_sizes (label, sort_order)
-SELECT v.label, v.sort_order
+INSERT INTO public.women_sizes (label, sort_order, auto_select)
+SELECT v.label, v.sort_order, v.auto_select
 FROM (VALUES
-  ('XS', 1), ('S', 2), ('M', 3), ('L', 4), ('XL', 5), ('XXL', 6)
-) AS v(label, sort_order)
+  ('XS', 1, true), ('S', 2, true), ('M', 3, true), ('L', 4, true), ('XL', 5, true), ('XXL', 6, true)
+) AS v(label, sort_order, auto_select)
 WHERE NOT EXISTS (SELECT 1 FROM public.women_sizes LIMIT 1)
 ON CONFLICT (label) DO NOTHING;
 
-INSERT INTO public.kids_sizes (label, sort_order)
-SELECT v.label, v.sort_order
+INSERT INTO public.kids_sizes (label, sort_order, auto_select)
+SELECT v.label, v.sort_order, v.auto_select
 FROM (VALUES
-  ('20', 1), ('22', 2), ('24', 3), ('26', 4), ('28', 5), ('30', 6), ('32', 7), ('34', 8), ('36', 9), ('38', 10), ('40', 11)
-) AS v(label, sort_order)
+  ('20', 1, true), ('22', 2, true), ('24', 3, true), ('26', 4, true), ('28', 5, true),
+  ('30', 6, true), ('32', 7, true), ('34', 8, true), ('36', 9, true), ('38', 10, true), ('40', 11, true)
+) AS v(label, sort_order, auto_select)
 WHERE NOT EXISTS (SELECT 1 FROM public.kids_sizes LIMIT 1)
 ON CONFLICT (label) DO NOTHING;
 
@@ -299,29 +310,29 @@ FROM (VALUES
 WHERE NOT EXISTS (SELECT 1 FROM public.garment_types LIMIT 1)
 ON CONFLICT (slug) DO NOTHING;
 
-INSERT INTO public.shirt_measurements (label, field_key, sort_order)
-SELECT v.label, v.field_key, v.sort_order
+INSERT INTO public.shirt_measurements (label, field_key, sort_order, auto_select)
+SELECT v.label, v.field_key, v.sort_order, v.auto_select
 FROM (VALUES
-  ('LENGTH', 'length', 1),
-  ('SHOULDER', 'shoulder', 2),
-  ('CHEST', 'chest', 3),
-  ('FRONT BORDER', 'front_border', 4),
-  ('ARM HOLE', 'arm_hole', 5),
-  ('SLEEVE LENGTH', 'sleeve_length', 6),
-  ('SLEEVE OPENING', 'sleeve_opening', 7)
-) AS v(label, field_key, sort_order)
+  ('LENGTH', 'length', 1, true),
+  ('SHOULDER', 'shoulder', 2, true),
+  ('CHEST', 'chest', 3, true),
+  ('FRONT BORDER', 'front_border', 4, true),
+  ('ARM HOLE', 'arm_hole', 5, true),
+  ('SLEEVE LENGTH', 'sleeve_length', 6, true),
+  ('SLEEVE OPENING', 'sleeve_opening', 7, true)
+) AS v(label, field_key, sort_order, auto_select)
 WHERE NOT EXISTS (SELECT 1 FROM public.shirt_measurements LIMIT 1)
 ON CONFLICT (field_key) DO NOTHING;
 
-INSERT INTO public.bottom_measurements (label, field_key, sort_order)
-SELECT v.label, v.field_key, v.sort_order
+INSERT INTO public.bottom_measurements (label, field_key, sort_order, auto_select)
+SELECT v.label, v.field_key, v.sort_order, v.auto_select
 FROM (VALUES
-  ('WAIST', 'waist', 1),
-  ('LENGTH', 'length', 2),
-  ('THIGH', 'thigh', 3),
-  ('BOTTOM', 'bottom', 4),
-  ('HIP', 'hip', 5)
-) AS v(label, field_key, sort_order)
+  ('WAIST', 'waist', 1, true),
+  ('LENGTH', 'length', 2, true),
+  ('THIGH', 'thigh', 3, true),
+  ('BOTTOM', 'bottom', 4, true),
+  ('HIP', 'hip', 5, true)
+) AS v(label, field_key, sort_order, auto_select)
 WHERE NOT EXISTS (SELECT 1 FROM public.bottom_measurements LIMIT 1)
 ON CONFLICT (field_key) DO NOTHING;
 
