@@ -226,7 +226,7 @@ CREATE TABLE IF NOT EXISTS public.product_details (
   stuff text,
   product_type text,
   category text,
-  status text NOT NULL DEFAULT 'Pending' CHECK (status IN ('Pending', 'Updated')),
+  status text NOT NULL DEFAULT 'Pending' CHECK (status IN ('Pending', 'Processing', 'Updated')),
   discount_percent numeric(5, 2),
   sale_price numeric(12, 2),
   retail_price numeric(12, 2),
@@ -249,6 +249,9 @@ ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS variant_grams numeri
 ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS body_html text NOT NULL DEFAULT '';
 ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS description_data jsonb NOT NULL DEFAULT '{}'::jsonb;
 ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS variants_data jsonb NOT NULL DEFAULT '{"colors":[],"color_codes":{},"sizes":[],"rows":[],"price_adjustment":"","discount_percent":""}'::jsonb;
+ALTER TABLE public.product_details DROP CONSTRAINT IF EXISTS product_details_status_check;
+ALTER TABLE public.product_details ADD CONSTRAINT product_details_status_check
+  CHECK (status IN ('Pending', 'Processing', 'Updated'));
 DROP INDEX IF EXISTS idx_product_details_sku_unique;
 
 CREATE INDEX IF NOT EXISTS idx_product_details_title ON public.product_details (title);

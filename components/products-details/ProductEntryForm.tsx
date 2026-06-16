@@ -297,6 +297,7 @@ export default function ProductEntryForm({
                       disabled={submitting}
                     >
                       <option value={PRODUCT_STATUS.pending}>{PRODUCT_STATUS.pending}</option>
+                      <option value={PRODUCT_STATUS.processing}>{PRODUCT_STATUS.processing}</option>
                       <option value={PRODUCT_STATUS.updated}>{PRODUCT_STATUS.updated}</option>
                     </select>
                   </div>

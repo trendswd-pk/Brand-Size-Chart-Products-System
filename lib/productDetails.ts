@@ -7,11 +7,6 @@ import {
 } from './productDescriptionHtml'
 import type { GarmentTypeRow } from './sizeVariants'
 import {
-  SIZE_CHART_STATUS,
-  normalizeSizeChartStatus,
-  type SizeChartStatus,
-} from './sizeCharts'
-import {
   normalizeProductVariantsData,
   normalizeProductCategory,
   withSyncedVariantRows,
@@ -21,14 +16,29 @@ import {
 export type { ProductDescriptionData } from './productDescriptionHtml'
 export type { ProductVariantsData, ProductVariantRow } from './productVariants'
 
-export const PRODUCT_STATUS = SIZE_CHART_STATUS
-export type ProductStatus = SizeChartStatus
-export { normalizeSizeChartStatus as normalizeProductStatus }
+export const PRODUCT_STATUS = {
+  pending: 'Pending',
+  processing: 'Processing',
+  updated: 'Updated',
+} as const
+
+export type ProductStatus = (typeof PRODUCT_STATUS)[keyof typeof PRODUCT_STATUS]
+
+const PRODUCT_STATUS_SET = new Set<string>(Object.values(PRODUCT_STATUS))
+
+export function normalizeProductStatus(raw: unknown): ProductStatus {
+  const s = String(raw ?? '').trim()
+  if (PRODUCT_STATUS_SET.has(s)) return s as ProductStatus
+  return PRODUCT_STATUS.pending
+}
 
 export function productStatusBadgeClass(status: ProductStatus): string {
   const base = 'inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold'
   if (status === PRODUCT_STATUS.updated) {
     return `${base} bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300`
+  }
+  if (status === PRODUCT_STATUS.processing) {
+    return `${base} bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300`
   }
   return `${base} bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300`
 }
@@ -97,7 +107,7 @@ function rowToProductDetail(row: Record<string, unknown>, garmentTypeRows: Garme
     stuff: parseOptionalText(row.stuff),
     product_type: parseOptionalText(row.product_type),
     category: parseOptionalText(row.category),
-    status: normalizeSizeChartStatus(row.status),
+    status: normalizeProductStatus(row.status),
     discount_percent: discount === null || discount === undefined || discount === '' ? null : Number(discount),
     sale_price: sale === null || sale === undefined || sale === '' ? null : Number(sale),
     retail_price: retail === null || retail === undefined || retail === '' ? null : Number(retail),
@@ -129,7 +139,7 @@ function buildPayload(input: ProductDetailInput, garmentTypeRows: GarmentTypeRow
     stuff: parseOptionalText(input.stuff),
     product_type: parseOptionalText(input.product_type),
     category: normalizeProductCategory(parseOptionalText(input.category)),
-    status: normalizeSizeChartStatus(input.status ?? PRODUCT_STATUS.pending),
+    status: normalizeProductStatus(input.status ?? PRODUCT_STATUS.pending),
     discount_percent: parsePrice(input.discount_percent, 'Discount percent'),
     sale_price: parsePrice(input.sale_price, 'Sale price'),
     retail_price: parsePrice(input.retail_price, 'Retail price'),

@@ -20,6 +20,8 @@ import {
 } from '@/lib/productDetails'
 import { downloadProductShopifyCsv } from '@/lib/productShopifyExport'
 import {
+  SIZE_CHART_STICKY_ACTION_WIDTH_PX,
+  SIZE_CHART_STICKY_ARTICLE_WIDTH_PX,
   sizeChartListTableScrollClass,
   sizeChartListTableWrapperClass,
   sizeChartToolbarAddButtonClass,
@@ -36,6 +38,11 @@ import {
 } from '@/components/FormModal'
 
 const PAGE_KEY = 'products-details'
+
+function formatDiscountPercent(value: number | null): string {
+  if (value === null || !Number.isFinite(value)) return '—'
+  return `${formatProductPrice(value)}%`
+}
 
 export default function ProductsDetailsPageClient() {
   const { canEdit, canDelete } = useAuth()
@@ -151,6 +158,16 @@ export default function ProductsDetailsPageClient() {
   }
 
   const showActions = true
+  const tableColSpan = showActions ? 11 : 10
+
+  const stickyItemCodeHeaderClass =
+    'sticky left-0 z-[6] bg-primary-700 px-4 py-4 text-left text-xs font-semibold uppercase tracking-wider truncate shadow-[1px_0_0_rgba(255,255,255,0.18)]'
+  const stickyActionHeaderClass =
+    'sticky right-0 z-[6] bg-primary-600 px-4 py-4 text-right text-xs font-semibold uppercase tracking-wider whitespace-nowrap shadow-[-1px_0_0_rgba(255,255,255,0.18)]'
+  const stickyItemCodeCellClass =
+    'sticky left-0 z-[2] truncate bg-white px-4 py-3 text-sm font-medium text-gray-900 shadow-[1px_0_0_rgba(229,231,235,0.9)] group-hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-100 dark:shadow-[1px_0_0_rgba(75,85,99,0.85)] dark:group-hover:bg-gray-700/40'
+  const stickyActionCellClass =
+    'sticky right-0 z-[2] whitespace-nowrap bg-white px-4 py-3 text-right shadow-[-1px_0_0_rgba(229,231,235,0.9)] group-hover:bg-gray-50 dark:bg-gray-800 dark:shadow-[-1px_0_0_rgba(75,85,99,0.85)] dark:group-hover:bg-gray-700/40'
 
   return (
     <div className="p-4 lg:p-8">
@@ -205,30 +222,53 @@ export default function ProductsDetailsPageClient() {
             <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-600" aria-busy={loading}>
               <thead className="sticky top-0 z-[1] bg-gradient-to-r from-primary-700 to-primary-600 text-white">
                 <tr>
-                  <th className="px-4 py-4 text-left text-xs font-semibold uppercase tracking-wider">Title</th>
-                  <th className="px-4 py-4 text-left text-xs font-semibold uppercase tracking-wider whitespace-nowrap">
+                  <th
+                    className={stickyItemCodeHeaderClass}
+                    style={{
+                      left: 0,
+                      minWidth: SIZE_CHART_STICKY_ARTICLE_WIDTH_PX,
+                      width: SIZE_CHART_STICKY_ARTICLE_WIDTH_PX,
+                      maxWidth: SIZE_CHART_STICKY_ARTICLE_WIDTH_PX,
+                    }}
+                  >
+                    Item Code
+                  </th>
+                  <th className="min-w-[12rem] px-4 py-4 text-left text-xs font-semibold uppercase tracking-wider">
+                    Title
+                  </th>
+                  <th className="min-w-[8rem] px-4 py-4 text-left text-xs font-semibold uppercase tracking-wider whitespace-nowrap">
                     Stuff
                   </th>
-                  <th className="px-4 py-4 text-left text-xs font-semibold uppercase tracking-wider whitespace-nowrap">
-                    Type
-                  </th>
-                  <th className="px-4 py-4 text-left text-xs font-semibold uppercase tracking-wider whitespace-nowrap">
+                  <th className="min-w-[7rem] px-4 py-4 text-left text-xs font-semibold uppercase tracking-wider whitespace-nowrap">
                     Category
                   </th>
-                  <th className="px-4 py-4 text-left text-xs font-semibold uppercase tracking-wider whitespace-nowrap">
-                    Status
+                  <th className="min-w-[7rem] px-4 py-4 text-left text-xs font-semibold uppercase tracking-wider whitespace-nowrap">
+                    Type
                   </th>
-                  <th className="px-4 py-4 text-left text-xs font-semibold uppercase tracking-wider whitespace-nowrap">
-                    Sale Price
-                  </th>
-                  <th className="px-4 py-4 text-left text-xs font-semibold uppercase tracking-wider whitespace-nowrap">
+                  <th className="min-w-[7rem] px-4 py-4 text-left text-xs font-semibold uppercase tracking-wider whitespace-nowrap">
                     Retail Price
                   </th>
-                  <th className="px-4 py-4 text-left text-xs font-semibold uppercase tracking-wider whitespace-nowrap">
+                  <th className="min-w-[7rem] px-4 py-4 text-left text-xs font-semibold uppercase tracking-wider whitespace-nowrap">
+                    Discount %
+                  </th>
+                  <th className="min-w-[7rem] px-4 py-4 text-left text-xs font-semibold uppercase tracking-wider whitespace-nowrap">
+                    Sale Price
+                  </th>
+                  <th className="min-w-[8rem] px-4 py-4 text-left text-xs font-semibold uppercase tracking-wider whitespace-nowrap">
                     Updated
                   </th>
+                  <th className="min-w-[7rem] px-4 py-4 text-left text-xs font-semibold uppercase tracking-wider whitespace-nowrap">
+                    Status
+                  </th>
                   {showActions ? (
-                    <th className="px-4 py-4 text-right text-xs font-semibold uppercase tracking-wider whitespace-nowrap">
+                    <th
+                      className={stickyActionHeaderClass}
+                      style={{
+                        minWidth: SIZE_CHART_STICKY_ACTION_WIDTH_PX,
+                        width: SIZE_CHART_STICKY_ACTION_WIDTH_PX,
+                        maxWidth: SIZE_CHART_STICKY_ACTION_WIDTH_PX,
+                      }}
+                    >
                       Action
                     </th>
                   ) : null}
@@ -237,47 +277,75 @@ export default function ProductsDetailsPageClient() {
               <tbody className="divide-y divide-gray-200 bg-white dark:divide-gray-600 dark:bg-gray-800">
                 {loading && products.length === 0 ? (
                   <tr>
-                    <td colSpan={showActions ? 9 : 8} className="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
+                    <td colSpan={tableColSpan} className="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
                       <Loader2 className="mx-auto mb-2 h-6 w-6 animate-spin" aria-hidden />
                       Loading products…
                     </td>
                   </tr>
                 ) : products.length === 0 ? (
                   <tr>
-                    <td colSpan={showActions ? 9 : 8} className="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
+                    <td colSpan={tableColSpan} className="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
                       No products yet.{allowEdit ? ' Click Add to create one.' : ''}
                     </td>
                   </tr>
                 ) : (
                   products.map((row) => (
-                    <tr key={row.id} className="hover:bg-gray-50 dark:hover:bg-gray-700/40">
-                      <td className="px-4 py-3 text-sm font-medium text-gray-900 dark:text-gray-100">
+                    <tr key={row.id} className="group hover:bg-gray-50 dark:hover:bg-gray-700/40">
+                      <td
+                        className={stickyItemCodeCellClass}
+                        style={{
+                          left: 0,
+                          minWidth: SIZE_CHART_STICKY_ARTICLE_WIDTH_PX,
+                          width: SIZE_CHART_STICKY_ARTICLE_WIDTH_PX,
+                          maxWidth: SIZE_CHART_STICKY_ARTICLE_WIDTH_PX,
+                        }}
+                        title={row.item_code || undefined}
+                      >
                         <button
                           type="button"
                           onClick={() => setDetailProduct(row)}
                           className="block max-w-full truncate rounded text-left font-medium text-primary-600 hover:underline focus:outline-none focus:ring-2 focus:ring-primary-500 dark:text-primary-400"
-                          title={row.title}
                         >
-                          {row.title}
+                          {row.item_code || '—'}
                         </button>
                       </td>
-                      <td className="px-4 py-3 text-sm text-gray-700 dark:text-gray-300">{row.stuff || '—'}</td>
-                      <td className="px-4 py-3 text-sm text-gray-700 dark:text-gray-300">{row.product_type || '—'}</td>
-                      <td className="px-4 py-3 text-sm text-gray-700 dark:text-gray-300">{row.category || '—'}</td>
-                      <td className="whitespace-nowrap px-4 py-3 text-sm">
-                        <span className={productStatusBadgeClass(row.status)}>{row.status}</span>
+                      <td
+                        className="min-w-[12rem] max-w-[20rem] truncate px-4 py-3 text-sm font-medium text-gray-900 dark:text-gray-100"
+                        title={row.title}
+                      >
+                        {row.title}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-sm text-gray-700 dark:text-gray-300">
-                        {formatProductPrice(row.sale_price)}
+                      <td className="min-w-[8rem] px-4 py-3 text-sm text-gray-700 dark:text-gray-300">{row.stuff || '—'}</td>
+                      <td className="min-w-[7rem] whitespace-nowrap px-4 py-3 text-sm text-gray-700 dark:text-gray-300">
+                        {row.category || '—'}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-sm text-gray-700 dark:text-gray-300">
+                      <td className="min-w-[7rem] whitespace-nowrap px-4 py-3 text-sm text-gray-700 dark:text-gray-300">
+                        {row.product_type || '—'}
+                      </td>
+                      <td className="min-w-[7rem] whitespace-nowrap px-4 py-3 text-sm text-gray-700 dark:text-gray-300">
                         {formatProductPrice(row.retail_price)}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-sm text-gray-600 dark:text-gray-400">
+                      <td className="min-w-[7rem] whitespace-nowrap px-4 py-3 text-sm text-gray-700 dark:text-gray-300">
+                        {formatDiscountPercent(row.discount_percent)}
+                      </td>
+                      <td className="min-w-[7rem] whitespace-nowrap px-4 py-3 text-sm text-gray-700 dark:text-gray-300">
+                        {formatProductPrice(row.sale_price)}
+                      </td>
+                      <td className="min-w-[8rem] whitespace-nowrap px-4 py-3 text-sm text-gray-600 dark:text-gray-400">
                         {formatDisplayDate(row.updated_at)}
                       </td>
+                      <td className="min-w-[7rem] whitespace-nowrap px-4 py-3 text-sm">
+                        <span className={productStatusBadgeClass(row.status)}>{row.status}</span>
+                      </td>
                       {showActions ? (
-                        <td className="whitespace-nowrap px-4 py-3 text-right">
+                        <td
+                          className={stickyActionCellClass}
+                          style={{
+                            minWidth: SIZE_CHART_STICKY_ACTION_WIDTH_PX,
+                            width: SIZE_CHART_STICKY_ACTION_WIDTH_PX,
+                            maxWidth: SIZE_CHART_STICKY_ACTION_WIDTH_PX,
+                          }}
+                        >
                           <button
                             type="button"
                             onClick={(e) => openActionMenu(row, e)}
