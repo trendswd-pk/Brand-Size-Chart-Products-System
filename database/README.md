@@ -7,16 +7,17 @@ This project uses a **single SQL file** for fresh Supabase projects.
 1. Create a project at [supabase.com](https://supabase.com).
 2. Open **SQL Editor → New query**.
 3. Paste the full contents of [`schema.sql`](./schema.sql).
-4. Click **Run**.
+4. Click **Run** (single execution — no extra steps).
 
 That creates:
 
-| Area | Tables |
-|------|--------|
+| Area | Tables / assets |
+|------|-----------------|
 | Auth | `app_users`, `user_permissions` |
-| Branding | `app_business_profile` |
-| Settings | `women_sizes`, `kids_sizes`, `garment_types`, `shirt_measurements`, `bottom_measurements` |
+| Branding | `app_business_profile`, Storage bucket `branding-assets` |
+| Settings | `women_sizes`, `kids_sizes`, `garment_types`, `shirt_measurements`, `bottom_measurements`, `dupatta_measurements` |
 | Size charts | `size_charts` |
+| Products | `product_details` |
 
 Default admin account (change after first login):
 
@@ -25,12 +26,17 @@ Default admin account (change after first login):
 
 ## Re-running the script
 
-The file is idempotent (`IF NOT EXISTS`, `ON CONFLICT`). Re-running it will not wipe existing size chart data. It will ensure missing tables, policies, and default seed rows exist.
-
-## Logo uploads
-
-Business logos are stored in Supabase Storage. The app creates a public `branding-assets` bucket automatically on first logo upload (admin only). No extra SQL is required.
+The file is idempotent (`IF NOT EXISTS`, `ON CONFLICT`, `CREATE OR REPLACE`). Re-running will not wipe existing chart or product data. It ensures missing tables, columns, policies, bucket, and default seed rows exist.
 
 ## Environment variables
 
-After the database is ready, configure `.env.local` as described in the root [README.md](../README.md).
+After the database is ready, configure `.env.local`:
+
+```
+NEXT_PUBLIC_SUPABASE_URL=
+NEXT_PUBLIC_SUPABASE_ANON_KEY=
+SUPABASE_SERVICE_ROLE_KEY=
+JWT_SECRET=
+```
+
+See the root [README.md](../README.md) for details.

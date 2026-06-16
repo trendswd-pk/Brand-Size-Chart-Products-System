@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
-import { PAGE_KEYS } from '@/lib/permissions'
+import { PAGE_KEYS, type PermissionRow } from '@/lib/permissions'
 import { Pencil, Trash2, UserPlus } from 'lucide-react'
 import {
   formModalOverlayClass,
@@ -26,13 +26,6 @@ type UserRow = {
   role: string
   created_at: string
   updated_at: string
-}
-
-type PermissionRow = {
-  page_key: string
-  can_view: boolean
-  can_edit: boolean
-  can_delete: boolean
 }
 
 const ROLES = ['Admin', 'Editor', 'Viewer'] as const

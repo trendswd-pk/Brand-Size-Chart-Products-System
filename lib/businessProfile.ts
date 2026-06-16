@@ -1,5 +1,3 @@
-import { recordRequestDeduped } from '@/lib/requestProfiler'
-
 export type BusinessProfile = {
   businessName: string
   logoUrl: string
@@ -101,7 +99,6 @@ export function invalidateBusinessProfileCache(): void {
 
 export async function fetchBusinessProfile(signal?: AbortSignal): Promise<BusinessProfile> {
   if (!signal && businessProfileInflight) {
-    recordRequestDeduped('/api/business-profile')
     return businessProfileInflight
   }
 

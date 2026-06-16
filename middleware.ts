@@ -3,7 +3,7 @@ import type { NextRequest } from 'next/server'
 import { jwtVerify } from 'jose'
 
 const JWT_SECRET = new TextEncoder().encode(
-  process.env.JWT_SECRET || 'courier-dashboard-secret-change-in-production'
+  process.env.JWT_SECRET || 'shaposh-jwt-secret-change-in-production'
 )
 const COOKIE_NAME = 'courier_session'
 

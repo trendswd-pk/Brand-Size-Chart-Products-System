@@ -1,15 +1,22 @@
 -- =============================================================================
 -- ShaPosh Size Chart System — complete database setup (single file)
 -- =============================================================================
--- Run once in Supabase → SQL Editor on a new project.
+-- Run once in Supabase → SQL Editor on a new project (paste all → Run).
 -- Safe to re-run: uses IF NOT EXISTS, ON CONFLICT, CREATE OR REPLACE.
+--
+-- Creates everything the app needs:
+--   • Auth (app_users, user_permissions) + default admin
+--   • Business profile + logo storage bucket
+--   • Settings (sizes, garment types, measurements)
+--   • Size charts (women / kids)
+--   • Product details (Shopify-style products)
+--   • Row Level Security for anon client + service_role access
 --
 -- After this script:
 --   • Log in with admin@admin.com / admin123 (change password in production)
---   • Configure .env.local with Supabase URL, anon key, service role, JWT_SECRET
+--   • Set .env.local: NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY,
+--     SUPABASE_SERVICE_ROLE_KEY, JWT_SECRET
 -- =============================================================================
-
-CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
 -- -----------------------------------------------------------------------------
 -- 1. Authentication & permissions
@@ -35,12 +42,14 @@ CREATE TABLE IF NOT EXISTS public.user_permissions (
 );
 
 CREATE INDEX IF NOT EXISTS idx_user_permissions_user_id ON public.user_permissions(user_id);
+CREATE INDEX IF NOT EXISTS idx_app_users_email ON public.app_users (lower(email));
 
+-- bcrypt hash for password "admin123" (matches bcryptjs in API routes)
 INSERT INTO public.app_users (name, email, password_hash, role)
 VALUES (
   'Admin',
   'admin@admin.com',
-  crypt('admin123', gen_salt('bf')),
+  '$2b$10$S6ON5HNQWWs6fUmmoxKLquuVjRCcBAChEZqQYfhCUiYXNwQhRuqrG',
   'admin'
 )
 ON CONFLICT (email) DO NOTHING;
@@ -61,9 +70,22 @@ CROSS JOIN (
 ) AS p(page_key)
 WHERE u.email = 'admin@admin.com'
 ON CONFLICT (user_id, page_key) DO UPDATE SET
-  can_view = true,
-  can_edit = true,
-  can_delete = true;
+  can_view = EXCLUDED.can_view,
+  can_edit = EXCLUDED.can_edit,
+  can_delete = EXCLUDED.can_delete;
+
+CREATE OR REPLACE FUNCTION public.set_app_users_updated_at()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  NEW.updated_at = now();
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_app_users_updated_at ON public.app_users;
+CREATE TRIGGER trg_app_users_updated_at
+  BEFORE UPDATE ON public.app_users
+  FOR EACH ROW EXECUTE FUNCTION public.set_app_users_updated_at();
 
 -- -----------------------------------------------------------------------------
 -- 2. Business branding (sidebar, login, exports)
@@ -75,19 +97,6 @@ CREATE TABLE IF NOT EXISTS public.app_business_profile (
   updated_by uuid NULL REFERENCES public.app_users(id) ON DELETE SET NULL,
   updated_at timestamptz NOT NULL DEFAULT now()
 );
-
-ALTER TABLE public.app_business_profile ENABLE ROW LEVEL SECURITY;
-
-DROP POLICY IF EXISTS "Allow anon read app_business_profile" ON public.app_business_profile;
-CREATE POLICY "Allow anon read app_business_profile"
-  ON public.app_business_profile FOR SELECT TO anon USING (true);
-
-DROP POLICY IF EXISTS "Allow service role all app_business_profile" ON public.app_business_profile;
-CREATE POLICY "Allow service role all app_business_profile"
-  ON public.app_business_profile FOR ALL TO service_role USING (true) WITH CHECK (true);
-
-GRANT SELECT ON public.app_business_profile TO anon;
-GRANT ALL ON public.app_business_profile TO service_role;
 
 INSERT INTO public.app_business_profile (id, business_name, logo_url)
 VALUES (1, 'ShaPosh', '')
@@ -105,6 +114,16 @@ DROP TRIGGER IF EXISTS trg_set_app_business_profile_updated_at ON public.app_bus
 CREATE TRIGGER trg_set_app_business_profile_updated_at
   BEFORE UPDATE ON public.app_business_profile
   FOR EACH ROW EXECUTE FUNCTION public.set_app_business_profile_updated_at();
+
+ALTER TABLE public.app_business_profile ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Allow anon read app_business_profile" ON public.app_business_profile;
+CREATE POLICY "Allow anon read app_business_profile"
+  ON public.app_business_profile FOR SELECT TO anon USING (true);
+
+DROP POLICY IF EXISTS "Allow service role all app_business_profile" ON public.app_business_profile;
+CREATE POLICY "Allow service role all app_business_profile"
+  ON public.app_business_profile FOR ALL TO service_role USING (true) WITH CHECK (true);
 
 -- -----------------------------------------------------------------------------
 -- 3. Size variants (Settings → Variants)
@@ -127,9 +146,6 @@ CREATE TABLE IF NOT EXISTS public.kids_sizes (
   CONSTRAINT kids_sizes_label_unique UNIQUE (label)
 );
 
-ALTER TABLE public.women_sizes ADD COLUMN IF NOT EXISTS auto_select boolean NOT NULL DEFAULT false;
-ALTER TABLE public.kids_sizes ADD COLUMN IF NOT EXISTS auto_select boolean NOT NULL DEFAULT false;
-
 CREATE TABLE IF NOT EXISTS public.garment_types (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   label text NOT NULL,
@@ -145,10 +161,6 @@ CREATE TABLE IF NOT EXISTS public.garment_types (
 CREATE INDEX IF NOT EXISTS idx_women_sizes_sort ON public.women_sizes (sort_order, label);
 CREATE INDEX IF NOT EXISTS idx_kids_sizes_sort ON public.kids_sizes (sort_order, label);
 CREATE INDEX IF NOT EXISTS idx_garment_types_sort ON public.garment_types (sort_order, label);
-
-ALTER TABLE public.garment_types DROP CONSTRAINT IF EXISTS garment_types_measurement_profile_check;
-ALTER TABLE public.garment_types ADD CONSTRAINT garment_types_measurement_profile_check
-  CHECK (measurement_profile IN ('shirt', 'bottom', 'dupatta'));
 
 -- -----------------------------------------------------------------------------
 -- 4. Measurement fields (Settings → Measurements)
@@ -175,9 +187,6 @@ CREATE TABLE IF NOT EXISTS public.bottom_measurements (
   CONSTRAINT bottom_measurements_field_key_unique UNIQUE (field_key)
 );
 
-ALTER TABLE public.shirt_measurements ADD COLUMN IF NOT EXISTS auto_select boolean NOT NULL DEFAULT false;
-ALTER TABLE public.bottom_measurements ADD COLUMN IF NOT EXISTS auto_select boolean NOT NULL DEFAULT false;
-
 CREATE TABLE IF NOT EXISTS public.dupatta_measurements (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   label text NOT NULL,
@@ -188,8 +197,6 @@ CREATE TABLE IF NOT EXISTS public.dupatta_measurements (
   CONSTRAINT dupatta_measurements_label_unique UNIQUE (label),
   CONSTRAINT dupatta_measurements_field_key_unique UNIQUE (field_key)
 );
-
-ALTER TABLE public.dupatta_measurements ADD COLUMN IF NOT EXISTS auto_select boolean NOT NULL DEFAULT false;
 
 CREATE INDEX IF NOT EXISTS idx_shirt_measurements_sort ON public.shirt_measurements (sort_order, label);
 CREATE INDEX IF NOT EXISTS idx_bottom_measurements_sort ON public.bottom_measurements (sort_order, label);
@@ -215,9 +222,10 @@ CREATE TABLE IF NOT EXISTS public.size_charts (
 CREATE INDEX IF NOT EXISTS idx_size_charts_category ON public.size_charts (category);
 CREATE INDEX IF NOT EXISTS idx_size_charts_article_code ON public.size_charts (article_code);
 CREATE INDEX IF NOT EXISTS idx_size_charts_status ON public.size_charts (status);
+CREATE INDEX IF NOT EXISTS idx_size_charts_updated ON public.size_charts (updated_at DESC);
 
 -- -----------------------------------------------------------------------------
--- 5b. Product details (Products Details page — Shopify-style data)
+-- 6. Product details (Products Details page)
 -- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS public.product_details (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -238,26 +246,15 @@ CREATE TABLE IF NOT EXISTS public.product_details (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 
-ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS stuff text;
-ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS item_code text;
-ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS category text;
-ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'Pending';
-ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS discount_percent numeric(5, 2);
-ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS sale_price numeric(12, 2);
-ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS retail_price numeric(12, 2);
-ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS variant_grams numeric(10, 2);
-ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS body_html text NOT NULL DEFAULT '';
-ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS description_data jsonb NOT NULL DEFAULT '{}'::jsonb;
-ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS variants_data jsonb NOT NULL DEFAULT '{"colors":[],"color_codes":{},"sizes":[],"rows":[],"price_adjustment":"","discount_percent":""}'::jsonb;
-ALTER TABLE public.product_details DROP CONSTRAINT IF EXISTS product_details_status_check;
-ALTER TABLE public.product_details ADD CONSTRAINT product_details_status_check
-  CHECK (status IN ('Pending', 'Processing', 'Updated'));
-DROP INDEX IF EXISTS idx_product_details_sku_unique;
-
 CREATE INDEX IF NOT EXISTS idx_product_details_title ON public.product_details (title);
+CREATE INDEX IF NOT EXISTS idx_product_details_item_code ON public.product_details (item_code);
 CREATE INDEX IF NOT EXISTS idx_product_details_status ON public.product_details (status);
+CREATE INDEX IF NOT EXISTS idx_product_details_category ON public.product_details (category);
 CREATE INDEX IF NOT EXISTS idx_product_details_updated ON public.product_details (updated_at DESC);
 
+-- -----------------------------------------------------------------------------
+-- 7. Updated-at triggers
+-- -----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.set_product_details_updated_at()
 RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
@@ -285,7 +282,38 @@ CREATE TRIGGER trg_size_charts_updated_at
   FOR EACH ROW EXECUTE FUNCTION public.set_size_charts_updated_at();
 
 -- -----------------------------------------------------------------------------
--- 6. Row Level Security (anon client — app enforces auth in API/middleware)
+-- 8. Schema upgrades (safe when re-running on older databases)
+-- -----------------------------------------------------------------------------
+ALTER TABLE public.women_sizes ADD COLUMN IF NOT EXISTS auto_select boolean NOT NULL DEFAULT false;
+ALTER TABLE public.kids_sizes ADD COLUMN IF NOT EXISTS auto_select boolean NOT NULL DEFAULT false;
+ALTER TABLE public.shirt_measurements ADD COLUMN IF NOT EXISTS auto_select boolean NOT NULL DEFAULT false;
+ALTER TABLE public.bottom_measurements ADD COLUMN IF NOT EXISTS auto_select boolean NOT NULL DEFAULT false;
+ALTER TABLE public.dupatta_measurements ADD COLUMN IF NOT EXISTS auto_select boolean NOT NULL DEFAULT false;
+
+ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS item_code text;
+ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS stuff text;
+ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS product_type text;
+ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS category text;
+ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS discount_percent numeric(5, 2);
+ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS sale_price numeric(12, 2);
+ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS retail_price numeric(12, 2);
+ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS variant_grams numeric(10, 2);
+ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS body_html text NOT NULL DEFAULT '';
+ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS description_data jsonb NOT NULL DEFAULT '{}'::jsonb;
+ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS variants_data jsonb NOT NULL DEFAULT '{"colors":[],"color_codes":{},"sizes":[],"rows":[],"price_adjustment":"","discount_percent":""}'::jsonb;
+
+ALTER TABLE public.product_details DROP CONSTRAINT IF EXISTS product_details_status_check;
+ALTER TABLE public.product_details ADD CONSTRAINT product_details_status_check
+  CHECK (status IN ('Pending', 'Processing', 'Updated'));
+
+ALTER TABLE public.garment_types DROP CONSTRAINT IF EXISTS garment_types_measurement_profile_check;
+ALTER TABLE public.garment_types ADD CONSTRAINT garment_types_measurement_profile_check
+  CHECK (measurement_profile IN ('shirt', 'bottom', 'dupatta'));
+
+DROP INDEX IF EXISTS idx_product_details_sku_unique;
+
+-- -----------------------------------------------------------------------------
+-- 9. Row Level Security (anon client — app enforces auth in API/middleware)
 -- -----------------------------------------------------------------------------
 ALTER TABLE public.women_sizes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.kids_sizes ENABLE ROW LEVEL SECURITY;
@@ -304,7 +332,6 @@ DROP POLICY IF EXISTS "Allow anon update women_sizes" ON public.women_sizes;
 CREATE POLICY "Allow anon update women_sizes" ON public.women_sizes FOR UPDATE TO anon USING (true) WITH CHECK (true);
 DROP POLICY IF EXISTS "Allow anon delete women_sizes" ON public.women_sizes;
 CREATE POLICY "Allow anon delete women_sizes" ON public.women_sizes FOR DELETE TO anon USING (true);
-GRANT ALL ON public.women_sizes TO anon;
 
 DROP POLICY IF EXISTS "Allow anon read kids_sizes" ON public.kids_sizes;
 CREATE POLICY "Allow anon read kids_sizes" ON public.kids_sizes FOR SELECT TO anon USING (true);
@@ -314,7 +341,6 @@ DROP POLICY IF EXISTS "Allow anon update kids_sizes" ON public.kids_sizes;
 CREATE POLICY "Allow anon update kids_sizes" ON public.kids_sizes FOR UPDATE TO anon USING (true) WITH CHECK (true);
 DROP POLICY IF EXISTS "Allow anon delete kids_sizes" ON public.kids_sizes;
 CREATE POLICY "Allow anon delete kids_sizes" ON public.kids_sizes FOR DELETE TO anon USING (true);
-GRANT ALL ON public.kids_sizes TO anon;
 
 DROP POLICY IF EXISTS "Allow anon read garment_types" ON public.garment_types;
 CREATE POLICY "Allow anon read garment_types" ON public.garment_types FOR SELECT TO anon USING (true);
@@ -324,7 +350,6 @@ DROP POLICY IF EXISTS "Allow anon update garment_types" ON public.garment_types;
 CREATE POLICY "Allow anon update garment_types" ON public.garment_types FOR UPDATE TO anon USING (true) WITH CHECK (true);
 DROP POLICY IF EXISTS "Allow anon delete garment_types" ON public.garment_types;
 CREATE POLICY "Allow anon delete garment_types" ON public.garment_types FOR DELETE TO anon USING (true);
-GRANT ALL ON public.garment_types TO anon;
 
 DROP POLICY IF EXISTS "Allow anon read shirt_measurements" ON public.shirt_measurements;
 CREATE POLICY "Allow anon read shirt_measurements" ON public.shirt_measurements FOR SELECT TO anon USING (true);
@@ -334,7 +359,6 @@ DROP POLICY IF EXISTS "Allow anon update shirt_measurements" ON public.shirt_mea
 CREATE POLICY "Allow anon update shirt_measurements" ON public.shirt_measurements FOR UPDATE TO anon USING (true) WITH CHECK (true);
 DROP POLICY IF EXISTS "Allow anon delete shirt_measurements" ON public.shirt_measurements;
 CREATE POLICY "Allow anon delete shirt_measurements" ON public.shirt_measurements FOR DELETE TO anon USING (true);
-GRANT ALL ON public.shirt_measurements TO anon;
 
 DROP POLICY IF EXISTS "Allow anon read bottom_measurements" ON public.bottom_measurements;
 CREATE POLICY "Allow anon read bottom_measurements" ON public.bottom_measurements FOR SELECT TO anon USING (true);
@@ -344,7 +368,6 @@ DROP POLICY IF EXISTS "Allow anon update bottom_measurements" ON public.bottom_m
 CREATE POLICY "Allow anon update bottom_measurements" ON public.bottom_measurements FOR UPDATE TO anon USING (true) WITH CHECK (true);
 DROP POLICY IF EXISTS "Allow anon delete bottom_measurements" ON public.bottom_measurements;
 CREATE POLICY "Allow anon delete bottom_measurements" ON public.bottom_measurements FOR DELETE TO anon USING (true);
-GRANT ALL ON public.bottom_measurements TO anon;
 
 DROP POLICY IF EXISTS "Allow anon read dupatta_measurements" ON public.dupatta_measurements;
 CREATE POLICY "Allow anon read dupatta_measurements" ON public.dupatta_measurements FOR SELECT TO anon USING (true);
@@ -354,7 +377,6 @@ DROP POLICY IF EXISTS "Allow anon update dupatta_measurements" ON public.dupatta
 CREATE POLICY "Allow anon update dupatta_measurements" ON public.dupatta_measurements FOR UPDATE TO anon USING (true) WITH CHECK (true);
 DROP POLICY IF EXISTS "Allow anon delete dupatta_measurements" ON public.dupatta_measurements;
 CREATE POLICY "Allow anon delete dupatta_measurements" ON public.dupatta_measurements FOR DELETE TO anon USING (true);
-GRANT ALL ON public.dupatta_measurements TO anon;
 
 DROP POLICY IF EXISTS "Allow anon read product_details" ON public.product_details;
 CREATE POLICY "Allow anon read product_details" ON public.product_details FOR SELECT TO anon USING (true);
@@ -364,7 +386,6 @@ DROP POLICY IF EXISTS "Allow anon update product_details" ON public.product_deta
 CREATE POLICY "Allow anon update product_details" ON public.product_details FOR UPDATE TO anon USING (true) WITH CHECK (true);
 DROP POLICY IF EXISTS "Allow anon delete product_details" ON public.product_details;
 CREATE POLICY "Allow anon delete product_details" ON public.product_details FOR DELETE TO anon USING (true);
-GRANT ALL ON public.product_details TO anon;
 
 DROP POLICY IF EXISTS "Allow anon read size_charts" ON public.size_charts;
 CREATE POLICY "Allow anon read size_charts" ON public.size_charts FOR SELECT TO anon USING (true);
@@ -374,10 +395,56 @@ DROP POLICY IF EXISTS "Allow anon update size_charts" ON public.size_charts;
 CREATE POLICY "Allow anon update size_charts" ON public.size_charts FOR UPDATE TO anon USING (true) WITH CHECK (true);
 DROP POLICY IF EXISTS "Allow anon delete size_charts" ON public.size_charts;
 CREATE POLICY "Allow anon delete size_charts" ON public.size_charts FOR DELETE TO anon USING (true);
-GRANT ALL ON public.size_charts TO anon;
 
 -- -----------------------------------------------------------------------------
--- 7. Default seed data (only when tables are empty)
+-- 10. Table grants
+-- -----------------------------------------------------------------------------
+GRANT SELECT ON public.app_business_profile TO anon;
+GRANT ALL ON public.app_business_profile TO service_role;
+
+GRANT ALL ON public.app_users TO service_role;
+GRANT ALL ON public.user_permissions TO service_role;
+
+GRANT ALL ON public.women_sizes TO anon, service_role;
+GRANT ALL ON public.kids_sizes TO anon, service_role;
+GRANT ALL ON public.garment_types TO anon, service_role;
+GRANT ALL ON public.shirt_measurements TO anon, service_role;
+GRANT ALL ON public.bottom_measurements TO anon, service_role;
+GRANT ALL ON public.dupatta_measurements TO anon, service_role;
+GRANT ALL ON public.product_details TO anon, service_role;
+GRANT ALL ON public.size_charts TO anon, service_role;
+
+-- -----------------------------------------------------------------------------
+-- 11. Storage — business logo uploads (Settings → Business profile)
+-- -----------------------------------------------------------------------------
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES (
+  'branding-assets',
+  'branding-assets',
+  true,
+  2097152,
+  ARRAY['image/png', 'image/jpeg', 'image/jpg', 'image/webp']::text[]
+)
+ON CONFLICT (id) DO UPDATE SET
+  public = EXCLUDED.public,
+  file_size_limit = EXCLUDED.file_size_limit,
+  allowed_mime_types = EXCLUDED.allowed_mime_types;
+
+DROP POLICY IF EXISTS "Public read branding assets" ON storage.objects;
+CREATE POLICY "Public read branding assets"
+  ON storage.objects FOR SELECT
+  TO public
+  USING (bucket_id = 'branding-assets');
+
+DROP POLICY IF EXISTS "Service role manage branding assets" ON storage.objects;
+CREATE POLICY "Service role manage branding assets"
+  ON storage.objects FOR ALL
+  TO service_role
+  USING (bucket_id = 'branding-assets')
+  WITH CHECK (bucket_id = 'branding-assets');
+
+-- -----------------------------------------------------------------------------
+-- 12. Default seed data (only when tables are empty)
 -- -----------------------------------------------------------------------------
 INSERT INTO public.women_sizes (label, sort_order, auto_select)
 SELECT v.label, v.sort_order, v.auto_select
@@ -401,7 +468,8 @@ SELECT v.label, v.slug, v.measurement_profile, v.sort_order
 FROM (VALUES
   ('Shirt', 'shirt', 'shirt', 1),
   ('Trouser', 'trouser', 'bottom', 2),
-  ('Shalwar', 'shalwar', 'bottom', 3)
+  ('Shalwar', 'shalwar', 'bottom', 3),
+  ('Dupatta', 'dupatta', 'dupatta', 4)
 ) AS v(label, slug, measurement_profile, sort_order)
 WHERE NOT EXISTS (SELECT 1 FROM public.garment_types LIMIT 1)
 ON CONFLICT (slug) DO NOTHING;
@@ -441,5 +509,7 @@ FROM (VALUES
 WHERE NOT EXISTS (SELECT 1 FROM public.dupatta_measurements LIMIT 1)
 ON CONFLICT (field_key) DO NOTHING;
 
+-- -----------------------------------------------------------------------------
 -- Done.
 -- Default login: admin@admin.com / admin123
+-- =============================================================================

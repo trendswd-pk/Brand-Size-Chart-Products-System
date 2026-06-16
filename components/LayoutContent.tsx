@@ -5,7 +5,6 @@ import { usePathname, useRouter } from 'next/navigation'
 import { Menu } from 'lucide-react'
 import Sidebar from './Sidebar'
 import BusinessBrandMark from './BusinessBrandMark'
-import RequestProfilerPanel from './RequestProfilerPanel'
 import { useAuth } from '@/context/AuthContext'
 import { useBusinessProfile } from '@/context/BusinessProfileContext'
 import { getPageKeyFromPath, getFirstViewablePath } from '@/lib/permissions'
@@ -38,12 +37,7 @@ export default function LayoutContent({ children }: { children: React.ReactNode 
   }, [pathname, user, loading, canView, router, logout])
 
   if (pathname === '/login') {
-    return (
-      <>
-        {children}
-        <RequestProfilerPanel />
-      </>
-    )
+    return <>{children}</>
   }
   return (
     <div className="flex h-screen flex-col bg-gray-50 dark:bg-gray-900">
@@ -72,7 +66,6 @@ export default function LayoutContent({ children }: { children: React.ReactNode 
         </div>
       </header>
       <main className="flex-1 min-h-0 overflow-y-auto">{children}</main>
-      <RequestProfilerPanel />
     </div>
   )
 }

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { Eye, Filter, Loader2, MoreVertical, Pencil, Plus, Tag, Trash2, Download } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Eye, Filter, Loader2, MoreVertical, Pencil, Plus, Tag, Trash2, Download } from 'lucide-react'
 import { ShipmentsSearchField } from '@/components/ShipmentsSearchField'
 import { useAuth } from '@/context/AuthContext'
 import { useSizeVariants } from '@/context/SizeVariantsContext'
@@ -26,8 +26,11 @@ import {
 } from '@/lib/productDetails'
 import { downloadProductShopifyCsv, downloadProductsShopifyCsv } from '@/lib/productShopifyExport'
 import {
+  DEFAULT_SIZE_CHART_PAGE_SIZE,
   SIZE_CHART_STICKY_ACTION_WIDTH_PX,
   SIZE_CHART_STICKY_ARTICLE_WIDTH_PX,
+  SIZE_CHART_TABLE_PAGE_SIZE_OPTIONS,
+  sizeChartListPaginationBarClass,
   sizeChartListTableScrollClass,
   sizeChartListTableWrapperClass,
   sizeChartToolbarAddButtonClass,
@@ -290,9 +293,12 @@ export default function ProductsDetailsPageClient() {
   const [filters, setFilters] = useState<ProductListFilters>(EMPTY_PRODUCT_FILTERS)
   const [filterOpen, setFilterOpen] = useState(false)
   const [filterPos, setFilterPos] = useState<{ top: number; left: number } | null>(null)
+  const [currentPage, setCurrentPage] = useState(1)
+  const [listPageSize, setListPageSize] = useState(DEFAULT_SIZE_CHART_PAGE_SIZE)
 
   const handleSearchNeedleChange = useCallback((needle: string) => {
     setSearchNeedle(needle)
+    setCurrentPage(1)
   }, [])
 
   useEffect(() => {
@@ -357,6 +363,28 @@ export default function ProductsDetailsPageClient() {
     if (q) rows = rows.filter((row) => productMatchesSearch(row, q))
     return rows
   }, [products, searchNeedle, filters])
+
+  const totalItems = filteredProducts.length
+  const totalPages = Math.max(1, Math.ceil(totalItems / listPageSize) || 1)
+  const page = Math.min(Math.max(1, currentPage), totalPages)
+
+  useEffect(() => {
+    if (currentPage > totalPages) setCurrentPage(totalPages)
+  }, [currentPage, totalPages])
+
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [filters])
+
+  const setPage = useCallback(
+    (p: number) => setCurrentPage(Math.max(1, Math.min(p, totalPages))),
+    [totalPages]
+  )
+
+  const paginatedProducts = useMemo(() => {
+    const start = (page - 1) * listPageSize
+    return filteredProducts.slice(start, start + listPageSize)
+  }, [filteredProducts, page, listPageSize])
 
   const needle = searchNeedle.trim()
   const hasActiveFiltersOrSearch = Boolean(needle) || activeFilterCount > 0
@@ -491,10 +519,86 @@ export default function ProductsDetailsPageClient() {
   const stickyActionCellClass =
     'sticky right-0 z-[2] whitespace-nowrap bg-white px-4 py-3 text-right shadow-[-1px_0_0_rgba(229,231,235,0.9)] group-hover:bg-gray-50 dark:bg-gray-800 dark:shadow-[-1px_0_0_rgba(75,85,99,0.85)] dark:group-hover:bg-gray-700/40'
 
+  const listPaginationBar =
+    totalItems > 0 ? (
+      <div className={sizeChartListPaginationBarClass}>
+        <div className="flex items-center gap-2">
+          <label className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
+            <span className="whitespace-nowrap">Records per page</span>
+            <select
+              value={listPageSize}
+              onChange={(e) => {
+                setListPageSize(Number(e.target.value))
+                setCurrentPage(1)
+              }}
+              className="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-primary-500 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200"
+              aria-label="Records per page"
+            >
+              {SIZE_CHART_TABLE_PAGE_SIZE_OPTIONS.map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <div className="flex flex-wrap items-center justify-center gap-1 sm:justify-end">
+          <span className="mr-2 text-sm tabular-nums text-gray-600 dark:text-gray-400">
+            {(page - 1) * listPageSize + 1}–{Math.min(page * listPageSize, totalItems)} of {totalItems}
+          </span>
+          <button
+            type="button"
+            onClick={() => setPage(page - 1)}
+            disabled={page <= 1}
+            className="rounded-md border border-gray-300 p-2 text-gray-600 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:text-gray-400 dark:hover:bg-gray-700"
+            aria-label="Previous page"
+          >
+            <ChevronLeft className="h-5 w-5" />
+          </button>
+          {Array.from({ length: totalPages }, (_, i) => i + 1)
+            .filter((p) => p === 1 || p === totalPages || (p >= page - 2 && p <= page + 2))
+            .reduce<number[]>((acc, p, i, arr) => {
+              if (i > 0 && p - arr[i - 1] > 1) acc.push(-1)
+              acc.push(p)
+              return acc
+            }, [])
+            .map((p, idx) =>
+              p === -1 ? (
+                <span key={`ellip-${idx}`} className="px-2 text-gray-400">
+                  …
+                </span>
+              ) : (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => setPage(p)}
+                  className={`min-w-[2.25rem] rounded-md px-2 py-1.5 text-sm font-medium transition-colors ${
+                    p === page
+                      ? 'bg-primary-600 text-white'
+                      : 'border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700'
+                  }`}
+                >
+                  {p}
+                </button>
+              )
+            )}
+          <button
+            type="button"
+            onClick={() => setPage(page + 1)}
+            disabled={page >= totalPages}
+            className="rounded-md border border-gray-300 p-2 text-gray-600 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:text-gray-400 dark:hover:bg-gray-700"
+            aria-label="Next page"
+          >
+            <ChevronRight className="h-5 w-5" />
+          </button>
+        </div>
+      </div>
+    ) : null
+
   return (
     <div className="p-4 lg:p-8">
-      <div className="mb-4 flex flex-col gap-3 lg:mb-6">
-        <div className="flex items-center justify-between gap-3">
+      <div className="mb-4 flex flex-col gap-3 lg:mb-6 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
+        <div className="flex items-center justify-between gap-3 lg:min-w-0 lg:shrink-0">
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white lg:text-3xl">Products Details</h1>
           <div className="flex shrink-0 items-center gap-2 lg:hidden">
             <button
@@ -525,7 +629,7 @@ export default function ProductsDetailsPageClient() {
             ) : null}
           </div>
         </div>
-        <div className="flex w-full items-center gap-2 lg:justify-end">
+        <div className="flex w-full items-center gap-2 lg:w-auto lg:justify-end">
           <ShipmentsSearchField
             onNeedleChange={handleSearchNeedleChange}
             placeholder="Search item code, title, stuff…"
@@ -615,7 +719,7 @@ export default function ProductsDetailsPageClient() {
               : `No products yet.${allowEdit ? ' Tap Add to create one.' : ''}`}
           </div>
         ) : (
-          filteredProducts.map((row) => (
+          paginatedProducts.map((row) => (
             <article key={row.id} className={productMobileCardClass}>
               <div className="mb-3 flex items-center justify-between gap-3">
                 <div className="min-w-0 flex-1">
@@ -667,6 +771,7 @@ export default function ProductsDetailsPageClient() {
             </article>
           ))
         )}
+        {listPaginationBar}
       </div>
 
       <div className={`hidden lg:block ${sizeChartListTableWrapperClass}`}>
@@ -744,7 +849,7 @@ export default function ProductsDetailsPageClient() {
                     </td>
                   </tr>
                 ) : (
-                  filteredProducts.map((row) => (
+                  paginatedProducts.map((row) => (
                     <tr key={row.id} className="group hover:bg-gray-50 dark:hover:bg-gray-700/40">
                       <td
                         className={stickyItemCodeCellClass}
@@ -822,6 +927,7 @@ export default function ProductsDetailsPageClient() {
             </table>
           </div>
         </div>
+        {listPaginationBar}
       </div>
 
       <ProductEntryForm

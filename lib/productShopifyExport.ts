@@ -68,11 +68,6 @@ export function productToShopifyHandle(title: string, itemCode: string): string 
   return parts.join('-')
 }
 
-/** @deprecated Use productToShopifyHandle(title, itemCode) */
-export function productTitleToHandle(title: string): string {
-  return productToShopifyHandle(title, '')
-}
-
 function formatShopifyPrice(value: number | string | null | undefined): string {
   if (value === null || value === undefined || value === '') return ''
   const n = typeof value === 'number' ? value : Number(value)

@@ -29,7 +29,6 @@ import {
   sizeChartListTableScrollClass,
   sizeChartListTableWrapperClass,
   sizeChartToolbarAddButtonClass,
-  sizeChartToolbarRowClass,
   sizeChartToolbarSearchClass,
   sizeChartToolbarStatusClass,
 } from '@/components/size-chart/sizeChartStyles'
@@ -61,6 +60,12 @@ function sizeChartStatusBadgeClass(status: SizeChartStatus): string {
   }
   return `${base} bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300`
 }
+
+const sizeChartMobileCardClass =
+  'rounded-xl border border-gray-200 bg-white p-4 shadow-md dark:border-gray-700 dark:bg-gray-800'
+
+const sizeChartMobileFieldLabelClass =
+  'text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400'
 
 export type SizeChartListPageProps = {
   pageKey: string
@@ -295,25 +300,115 @@ export default function SizeChartListPage({
     }
   }
 
+  const listPaginationBar =
+    totalItems > 0 ? (
+      <div className={sizeChartListPaginationBarClass}>
+        <div className="flex items-center gap-2">
+          <label className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
+            <span className="whitespace-nowrap">Records per page</span>
+            <select
+              value={listPageSize}
+              onChange={(e) => {
+                setListPageSize(Number(e.target.value))
+                setCurrentPage(1)
+              }}
+              className="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-primary-500 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200"
+              aria-label="Records per page"
+            >
+              {SIZE_CHART_TABLE_PAGE_SIZE_OPTIONS.map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <div className="flex flex-wrap items-center justify-center gap-1 sm:justify-end">
+          <span className="mr-2 text-sm tabular-nums text-gray-600 dark:text-gray-400">
+            {(page - 1) * listPageSize + 1}–{Math.min(page * listPageSize, totalItems)} of {totalItems}
+          </span>
+          <button
+            type="button"
+            onClick={() => setPage(page - 1)}
+            disabled={page <= 1}
+            className="rounded-md border border-gray-300 p-2 text-gray-600 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:text-gray-400 dark:hover:bg-gray-700"
+            aria-label="Previous page"
+          >
+            <ChevronLeft className="h-5 w-5" />
+          </button>
+          {Array.from({ length: totalPages }, (_, i) => i + 1)
+            .filter((p) => p === 1 || p === totalPages || (p >= page - 2 && p <= page + 2))
+            .reduce<number[]>((acc, p, i, arr) => {
+              if (i > 0 && p - arr[i - 1] > 1) acc.push(-1)
+              acc.push(p)
+              return acc
+            }, [])
+            .map((p, idx) =>
+              p === -1 ? (
+                <span key={`ellip-${idx}`} className="px-2 text-gray-400">
+                  …
+                </span>
+              ) : (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => setPage(p)}
+                  className={`min-w-[2.25rem] rounded-md px-2 py-1.5 text-sm font-medium transition-colors ${
+                    p === page
+                      ? 'bg-primary-600 text-white'
+                      : 'border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700'
+                  }`}
+                >
+                  {p}
+                </button>
+              )
+            )}
+          <button
+            type="button"
+            onClick={() => setPage(page + 1)}
+            disabled={page >= totalPages}
+            className="rounded-md border border-gray-300 p-2 text-gray-600 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:text-gray-400 dark:hover:bg-gray-700"
+            aria-label="Next page"
+          >
+            <ChevronRight className="h-5 w-5" />
+          </button>
+        </div>
+      </div>
+    ) : null
+
   return (
     <div className="p-4 lg:p-8">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 lg:mb-6">
-        <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100">{title}</h1>
-        <div className={sizeChartToolbarRowClass}>
-          {loading ? (
-            <span className="inline-flex h-10 items-center gap-1.5 rounded-md bg-primary-50 px-2.5 text-sm font-medium text-primary-700 dark:bg-primary-900/30 dark:text-primary-300">
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-              Loading…
-            </span>
-          ) : null}
+      <div className="mb-4 flex flex-col gap-3 lg:mb-6 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
+        <div className="flex items-center justify-between gap-3 lg:min-w-0 lg:shrink-0">
+          <h1 className="text-2xl font-bold text-gray-800 dark:text-gray-100 lg:text-3xl">{title}</h1>
+          <div className="flex shrink-0 items-center gap-2 lg:hidden">
+            {loading ? (
+              <span className="inline-flex h-10 w-10 items-center justify-center rounded-md bg-primary-50 text-primary-700 dark:bg-primary-900/30 dark:text-primary-300">
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+              </span>
+            ) : null}
+            {allowEdit ? (
+              <button
+                type="button"
+                onClick={openAdd}
+                className={sizeChartToolbarAddButtonClass}
+                aria-label="Add size chart"
+                title="Add"
+              >
+                <Plus className="h-4 w-4 shrink-0" aria-hidden />
+              </button>
+            ) : null}
+          </div>
+        </div>
+        <div className="flex w-full items-center gap-2 lg:w-auto lg:justify-end">
           <ShipmentsSearchField
             onNeedleChange={handleSearchNeedleChange}
             placeholder="Search article code…"
             aria-label="Search by article code"
-            className={sizeChartToolbarSearchClass}
+            className={`${sizeChartToolbarSearchClass} min-w-0 flex-1 !w-auto !max-w-none lg:!max-w-[280px] lg:flex-none`}
           />
           <select
-            className={sizeChartToolbarStatusClass}
+            className={`${sizeChartToolbarStatusClass} w-auto shrink-0 sm:min-w-[160px]`}
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as SizeChartListStatusFilter)}
             aria-label="Filter by status"
@@ -322,18 +417,26 @@ export default function SizeChartListPage({
             <option value={SIZE_CHART_STATUS.updated}>{SIZE_CHART_STATUS.updated}</option>
             <option value={SIZE_CHART_STATUS.pending}>Not Updated</option>
           </select>
-          {allowEdit ? (
-            <button
-              type="button"
-              onClick={openAdd}
-              className={sizeChartToolbarAddButtonClass}
-              aria-label="Add size chart"
-              title="Add"
-            >
-              <Plus className="h-4 w-4 shrink-0" aria-hidden />
-              <span className="hidden sm:inline">Add</span>
-            </button>
-          ) : null}
+          <div className="hidden items-center gap-2 lg:flex">
+            {loading ? (
+              <span className="inline-flex h-10 items-center gap-1.5 rounded-md bg-primary-50 px-2.5 text-sm font-medium text-primary-700 dark:bg-primary-900/30 dark:text-primary-300">
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                Loading…
+              </span>
+            ) : null}
+            {allowEdit ? (
+              <button
+                type="button"
+                onClick={openAdd}
+                className={sizeChartToolbarAddButtonClass}
+                aria-label="Add size chart"
+                title="Add"
+              >
+                <Plus className="h-4 w-4 shrink-0" aria-hidden />
+                <span>Add</span>
+              </button>
+            ) : null}
+          </div>
         </div>
       </div>
 
@@ -350,7 +453,92 @@ export default function SizeChartListPage({
         </div>
       ) : null}
 
-      <div className={sizeChartListTableWrapperClass}>
+      <div
+        className={`space-y-3 lg:hidden ${loading && charts.length > 0 ? 'pointer-events-none opacity-70' : ''}`}
+        aria-busy={loading}
+      >
+        {loading && charts.length === 0 ? (
+          <div className="rounded-xl border border-gray-200 bg-white px-4 py-12 text-center text-gray-500 shadow-md dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400">
+            <Loader2 className="mx-auto mb-2 h-6 w-6 animate-spin" aria-hidden />
+            Loading size charts…
+          </div>
+        ) : totalItems === 0 ? (
+          <div className="rounded-xl border border-gray-200 bg-white px-4 py-12 text-center text-sm text-gray-500 shadow-md dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400">
+            {searchNeedle.trim() ? 'No size charts match your search.' : 'No size charts yet.'}
+            {allowEdit && !searchNeedle.trim() ? (
+              <button
+                type="button"
+                onClick={openAdd}
+                className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-primary-600 hover:text-primary-700 dark:text-primary-400"
+              >
+                <Plus className="h-4 w-4" aria-hidden />
+                Add your first size chart
+              </button>
+            ) : null}
+          </div>
+        ) : (
+          tableRows.map((chart) => (
+            <article key={chart.id} className={sizeChartMobileCardClass}>
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <p className={sizeChartMobileFieldLabelClass}>Article Code</p>
+                  <button
+                    type="button"
+                    onClick={() => setDetailChart(chart)}
+                    className="mt-0.5 block max-w-full truncate rounded text-left text-sm font-semibold text-primary-600 hover:underline focus:outline-none focus:ring-2 focus:ring-primary-500 dark:text-primary-400"
+                  >
+                    {chart.article_code}
+                  </button>
+                </div>
+                {showActionColumn ? (
+                  <div className="flex shrink-0 items-center gap-2">
+                    <span className={sizeChartStatusBadgeClass(chart.status)}>{chart.status}</span>
+                    <button
+                      type="button"
+                      onClick={(e) => openActionMenu(chart, e)}
+                      className="rounded p-1.5 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-primary-500 dark:hover:bg-gray-700"
+                      aria-label={`Actions for ${chart.article_code}`}
+                    >
+                      <MoreVertical className="h-5 w-5 text-gray-600 dark:text-gray-400" />
+                    </button>
+                  </div>
+                ) : (
+                  <span className={sizeChartStatusBadgeClass(chart.status)}>{chart.status}</span>
+                )}
+              </div>
+              <div className="mb-3 min-w-0">
+                <p className={sizeChartMobileFieldLabelClass}>Garments</p>
+                <p
+                  className="mt-0.5 line-clamp-2 text-sm text-gray-700 dark:text-gray-300"
+                  title={formatGarmentTypesLabel(chart.garment_types, garmentTypeRows)}
+                >
+                  {formatGarmentTypesLabel(chart.garment_types, garmentTypeRows)}
+                </p>
+              </div>
+              <div className="grid grid-cols-2 gap-x-4 gap-y-3">
+                <div className="min-w-0">
+                  <p className={sizeChartMobileFieldLabelClass}>Sizes</p>
+                  <p
+                    className="mt-0.5 truncate text-sm text-gray-700 dark:text-gray-300"
+                    title={allSizesInChart(chart).join(', ') || undefined}
+                  >
+                    {allSizesInChart(chart).join(', ') || '—'}
+                  </p>
+                </div>
+                <div className="min-w-0">
+                  <p className={sizeChartMobileFieldLabelClass}>Updated</p>
+                  <p className="mt-0.5 text-sm text-gray-600 dark:text-gray-400">
+                    {formatDisplayDate(chart.updated_at)}
+                  </p>
+                </div>
+              </div>
+            </article>
+          ))
+        )}
+        {listPaginationBar}
+      </div>
+
+      <div className={`hidden lg:block ${sizeChartListTableWrapperClass}`}>
         <div className={loading && charts.length > 0 ? 'opacity-70 pointer-events-none' : ''}>
           <div className={sizeChartListTableScrollClass}>
             <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-600" aria-busy={loading}>
@@ -487,80 +675,7 @@ export default function SizeChartListPage({
           </div>
         </div>
 
-        {totalItems > 0 ? (
-          <div className={sizeChartListPaginationBarClass}>
-            <div className="flex items-center gap-2">
-              <label className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
-                <span className="whitespace-nowrap">Records per page</span>
-                <select
-                  value={listPageSize}
-                  onChange={(e) => {
-                    setListPageSize(Number(e.target.value))
-                    setCurrentPage(1)
-                  }}
-                  className="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-primary-500 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200"
-                  aria-label="Records per page"
-                >
-                  {SIZE_CHART_TABLE_PAGE_SIZE_OPTIONS.map((n) => (
-                    <option key={n} value={n}>
-                      {n}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-            <div className="flex flex-wrap items-center justify-center gap-1 sm:justify-end">
-              <span className="mr-2 text-sm tabular-nums text-gray-600 dark:text-gray-400">
-                {(page - 1) * listPageSize + 1}–{Math.min(page * listPageSize, totalItems)} of {totalItems}
-              </span>
-              <button
-                type="button"
-                onClick={() => setPage(page - 1)}
-                disabled={page <= 1}
-                className="rounded-md border border-gray-300 p-2 text-gray-600 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:text-gray-400 dark:hover:bg-gray-700"
-                aria-label="Previous page"
-              >
-                <ChevronLeft className="h-5 w-5" />
-              </button>
-              {Array.from({ length: totalPages }, (_, i) => i + 1)
-                .filter((p) => p === 1 || p === totalPages || (p >= page - 2 && p <= page + 2))
-                .reduce<number[]>((acc, p, i, arr) => {
-                  if (i > 0 && p - arr[i - 1] > 1) acc.push(-1)
-                  acc.push(p)
-                  return acc
-                }, [])
-                .map((p, idx) =>
-                  p === -1 ? (
-                    <span key={`ellip-${idx}`} className="px-2 text-gray-400">
-                      …
-                    </span>
-                  ) : (
-                    <button
-                      key={p}
-                      type="button"
-                      onClick={() => setPage(p)}
-                      className={`min-w-[2.25rem] rounded-md px-2 py-1.5 text-sm font-medium transition-colors ${
-                        p === page
-                          ? 'bg-primary-600 text-white'
-                          : 'border border-gray-300 text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700'
-                      }`}
-                    >
-                      {p}
-                    </button>
-                  )
-                )}
-              <button
-                type="button"
-                onClick={() => setPage(page + 1)}
-                disabled={page >= totalPages}
-                className="rounded-md border border-gray-300 p-2 text-gray-600 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:text-gray-400 dark:hover:bg-gray-700"
-                aria-label="Next page"
-              >
-                <ChevronRight className="h-5 w-5" />
-              </button>
-            </div>
-          </div>
-        ) : null}
+        {listPaginationBar}
       </div>
 
       <SizeChartDetailModal

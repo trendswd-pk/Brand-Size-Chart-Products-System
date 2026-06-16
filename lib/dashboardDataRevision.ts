@@ -1,7 +1,7 @@
 'use client'
 
-const REVISION_STORAGE_KEY = 'courier-dashboard-data-revision'
-const REVISION_EVENT_NAME = 'courier-dashboard-data-revision'
+const REVISION_STORAGE_KEY = 'shaposh-dashboard-data-revision'
+const REVISION_EVENT_NAME = 'shaposh-dashboard-data-revision'
 
 let memoryRevision = 0
 

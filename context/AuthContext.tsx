@@ -9,7 +9,6 @@ import {
   useMemo,
   type ReactNode,
 } from 'react'
-import { recordRequestDeduped } from '@/lib/requestProfiler'
 
 type SessionResponse = {
   user?: User | null
@@ -57,7 +56,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refreshSession = useCallback(async () => {
     try {
-      if (authMeInflight) recordRequestDeduped('/api/auth/me')
       const req =
         authMeInflight ??
         (async () => {
