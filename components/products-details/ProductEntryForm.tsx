@@ -39,7 +39,7 @@ const inputClass =
 const textareaClass = `${inputClass} min-h-[88px] resize-y`
 
 /** Single scroll on modal body — avoid nested overflow that squeezes form width. */
-const productFormTabPanelClass = 'min-w-0 w-full pt-4'
+const productFormTabPanelClass = 'min-w-0 w-full pt-4 min-h-[26rem] sm:min-h-[30rem]'
 const productFormBodyClass =
   'flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-x-hidden [scrollbar-gutter:stable]'
 
@@ -61,10 +61,12 @@ export type ProductEntryFormProps = {
 
 const EMPTY_VALUES: ProductDetailInput = {
   title: '',
+  item_code: '',
   stuff: '',
   product_type: '',
   category: '',
   status: PRODUCT_STATUS.pending,
+  discount_percent: '',
   sale_price: '',
   retail_price: '',
 }
@@ -72,6 +74,16 @@ const EMPTY_VALUES: ProductDetailInput = {
 function priceInputValue(value: number | null | undefined): string {
   if (value === null || value === undefined || !Number.isFinite(value)) return ''
   return String(value)
+}
+
+function discountedSalePriceValue(retailRaw: string | number | null | undefined, discountRaw: string | number | null | undefined): string {
+  const retail = Number(retailRaw ?? '')
+  const discount = Number(discountRaw ?? '')
+  if (!Number.isFinite(retail) || retail < 0) return ''
+  const safeDiscount = Number.isFinite(discount) ? Math.min(Math.max(discount, 0), 100) : 0
+  const sale = retail - (retail * safeDiscount) / 100
+  const rounded = Math.round(sale * 100) / 100
+  return rounded.toFixed(2).replace(/\.00$/, '').replace(/(\.\d)0$/, '$1')
 }
 
 export default function ProductEntryForm({
@@ -98,10 +110,12 @@ export default function ProductEntryForm({
     if (editing) {
       setValues({
         title: editing.title,
+        item_code: editing.item_code,
         stuff: editing.stuff,
         product_type: editing.product_type,
         category: editing.category,
         status: editing.status,
+        discount_percent: priceInputValue(editing.discount_percent),
         sale_price: priceInputValue(editing.sale_price),
         retail_price: priceInputValue(editing.retail_price),
       })
@@ -136,6 +150,12 @@ export default function ProductEntryForm({
       }))
     }
   }, [open, values.category])
+
+  useEffect(() => {
+    if (!open) return
+    const nextSale = discountedSalePriceValue(values.retail_price, values.discount_percent)
+    setValues((prev) => (String(prev.sale_price ?? '') === nextSale ? prev : { ...prev, sale_price: nextSale }))
+  }, [open, values.retail_price, values.discount_percent])
 
   const descriptionWithAutoFields = useMemo(
     () => withAutoDescriptionFields(descriptionData, garmentTypeRows),
@@ -234,6 +254,23 @@ export default function ProductEntryForm({
                     />
                   </div>
                   <div className="min-w-0">
+                    <label htmlFor="product-item-code" className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                      Item Code
+                    </label>
+                    <input
+                      id="product-item-code"
+                      type="text"
+                      value={values.item_code ?? ''}
+                      onChange={(e) => setValues((prev) => ({ ...prev, item_code: e.target.value }))}
+                      placeholder="e.g. ITM-1001"
+                      className={inputClass}
+                      disabled={submitting}
+                    />
+                  </div>
+                </div>
+
+                <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div className="min-w-0">
                     <label htmlFor="product-status" className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
                       Status
                     </label>
@@ -252,26 +289,6 @@ export default function ProductEntryForm({
                       <option value={PRODUCT_STATUS.pending}>{PRODUCT_STATUS.pending}</option>
                       <option value={PRODUCT_STATUS.updated}>{PRODUCT_STATUS.updated}</option>
                     </select>
-                  </div>
-                </div>
-                <p className="text-xs text-gray-500 dark:text-gray-400">
-                  Title is used as the bold header line in the Shopify description. New products default to Pending.
-                </p>
-
-                <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div className="min-w-0">
-                    <label htmlFor="product-stuff" className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                      Stuff
-                    </label>
-                    <input
-                      id="product-stuff"
-                      type="text"
-                      value={values.stuff ?? ''}
-                      onChange={(e) => setValues((prev) => ({ ...prev, stuff: e.target.value }))}
-                      placeholder="e.g. Lawn, Cotton"
-                      className={inputClass}
-                      disabled={submitting}
-                    />
                   </div>
                   <div className="min-w-0">
                     <label
@@ -294,48 +311,41 @@ export default function ProductEntryForm({
                         </option>
                       ))}
                     </select>
-                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                      Used for size presets on the Variants tab.
-                    </p>
                   </div>
                 </div>
 
-                <div>
-                  <label htmlFor="product-type" className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                    Type
-                  </label>
-                  <input
-                    id="product-type"
-                    type="text"
-                    value={values.product_type ?? ''}
-                    onChange={(e) => setValues((prev) => ({ ...prev, product_type: e.target.value }))}
-                    placeholder="e.g. 3 Piece"
-                    className={inputClass}
-                    disabled={submitting}
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div>
-                    <label
-                      htmlFor="product-sale-price"
-                      className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300"
-                    >
-                      Sale Price
+                <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div className="min-w-0">
+                    <label htmlFor="product-stuff" className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                      Stuff
                     </label>
                     <input
-                      id="product-sale-price"
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      inputMode="decimal"
-                      value={values.sale_price ?? ''}
-                      onChange={(e) => setValues((prev) => ({ ...prev, sale_price: e.target.value }))}
-                      placeholder="0.00"
+                      id="product-stuff"
+                      type="text"
+                      value={values.stuff ?? ''}
+                      onChange={(e) => setValues((prev) => ({ ...prev, stuff: e.target.value }))}
+                      placeholder="e.g. Lawn, Cotton"
                       className={inputClass}
                       disabled={submitting}
                     />
                   </div>
+                  <div className="min-w-0">
+                    <label htmlFor="product-type" className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                      Type
+                    </label>
+                    <input
+                      id="product-type"
+                      type="text"
+                      value={values.product_type ?? ''}
+                      onChange={(e) => setValues((prev) => ({ ...prev, product_type: e.target.value }))}
+                      placeholder="e.g. 3 Piece"
+                      className={inputClass}
+                      disabled={submitting}
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                   <div>
                     <label
                       htmlFor="product-retail-price"
@@ -356,7 +366,48 @@ export default function ProductEntryForm({
                       disabled={submitting}
                     />
                   </div>
+                  <div>
+                    <label
+                      htmlFor="product-discount-percent"
+                      className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300"
+                    >
+                      Discount %
+                    </label>
+                    <input
+                      id="product-discount-percent"
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      inputMode="decimal"
+                      value={values.discount_percent ?? ''}
+                      onChange={(e) => setValues((prev) => ({ ...prev, discount_percent: e.target.value }))}
+                      placeholder="e.g. 15"
+                      className={inputClass}
+                      disabled={submitting}
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="product-sale-price"
+                      className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300"
+                    >
+                      Sale Price (Auto)
+                    </label>
+                    <input
+                      id="product-sale-price"
+                      type="text"
+                      value={values.sale_price ?? ''}
+                      readOnly
+                      placeholder="Auto from Retail Price - Discount %"
+                      className={`${inputClass} cursor-default bg-gray-50 dark:bg-gray-600/50`}
+                      disabled={submitting}
+                      tabIndex={-1}
+                    />
+                  </div>
                 </div>
+                <p className="text-xs text-gray-500 dark:text-gray-400">
+                  Title is used as the bold header line in Shopify description. Category drives Variants size presets.
+                </p>
               </div>
             ) : null}
 

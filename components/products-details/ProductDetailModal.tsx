@@ -39,10 +39,12 @@ export default function ProductDetailModal({ open, product, onClose }: ProductDe
         <FormModalBody className="space-y-6">
           <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <DetailField label="Title" value={product.title} />
+            <DetailField label="Item Code" value={product.item_code} />
             <DetailField label="Status" value={product.status} />
             <DetailField label="Stuff" value={product.stuff} />
             <DetailField label="Type" value={product.product_type} />
             <DetailField label="Category" value={product.category} />
+            <DetailField label="Discount %" value={formatProductPrice(product.discount_percent)} />
             <DetailField label="Sale Price" value={formatProductPrice(product.sale_price)} />
             <DetailField label="Retail Price" value={formatProductPrice(product.retail_price)} />
             <DetailField label="Variants" value={variantCount > 0 ? String(variantCount) : '—'} />

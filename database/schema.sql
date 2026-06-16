@@ -222,10 +222,12 @@ CREATE INDEX IF NOT EXISTS idx_size_charts_status ON public.size_charts (status)
 CREATE TABLE IF NOT EXISTS public.product_details (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   title text NOT NULL,
+  item_code text,
   stuff text,
   product_type text,
   category text,
   status text NOT NULL DEFAULT 'Pending' CHECK (status IN ('Pending', 'Updated')),
+  discount_percent numeric(5, 2),
   sale_price numeric(12, 2),
   retail_price numeric(12, 2),
   body_html text NOT NULL DEFAULT '',
@@ -236,8 +238,10 @@ CREATE TABLE IF NOT EXISTS public.product_details (
 );
 
 ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS stuff text;
+ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS item_code text;
 ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS category text;
 ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'Pending';
+ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS discount_percent numeric(5, 2);
 ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS sale_price numeric(12, 2);
 ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS retail_price numeric(12, 2);
 ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS body_html text NOT NULL DEFAULT '';

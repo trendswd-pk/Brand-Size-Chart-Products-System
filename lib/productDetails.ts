@@ -36,10 +36,12 @@ export function productStatusBadgeClass(status: ProductStatus): string {
 export type ProductDetail = {
   id: string
   title: string
+  item_code: string
   stuff: string
   product_type: string
   category: string
   status: ProductStatus
+  discount_percent: number | null
   sale_price: number | null
   retail_price: number | null
   body_html: string
@@ -51,10 +53,12 @@ export type ProductDetail = {
 
 export type ProductDetailInput = {
   title: string
+  item_code?: string
   stuff?: string
   product_type?: string
   category?: string
   status?: ProductStatus
+  discount_percent?: string | number | null
   sale_price?: string | number | null
   retail_price?: string | number | null
   description_data?: ProductDescriptionData
@@ -62,7 +66,7 @@ export type ProductDetailInput = {
 }
 
 const PRODUCT_DETAIL_SELECT =
-  'id, title, stuff, product_type, category, status, sale_price, retail_price, body_html, description_data, variants_data, created_at, updated_at'
+  'id, title, item_code, stuff, product_type, category, status, discount_percent, sale_price, retail_price, body_html, description_data, variants_data, created_at, updated_at'
 
 function parseOptionalText(value: unknown): string {
   return String(value ?? '').trim()
@@ -78,6 +82,7 @@ function parsePrice(value: unknown, label: string): number | null {
 }
 
 function rowToProductDetail(row: Record<string, unknown>, garmentTypeRows: GarmentTypeRow[]): ProductDetail {
+  const discount = row.discount_percent
   const sale = row.sale_price
   const retail = row.retail_price
   const description_data = normalizeDescriptionData(row.description_data, garmentTypeRows)
@@ -85,10 +90,12 @@ function rowToProductDetail(row: Record<string, unknown>, garmentTypeRows: Garme
   return {
     id: String(row.id ?? ''),
     title: parseOptionalText(row.title),
+    item_code: parseOptionalText(row.item_code),
     stuff: parseOptionalText(row.stuff),
     product_type: parseOptionalText(row.product_type),
     category: parseOptionalText(row.category),
     status: normalizeSizeChartStatus(row.status),
+    discount_percent: discount === null || discount === undefined || discount === '' ? null : Number(discount),
     sale_price: sale === null || sale === undefined || sale === '' ? null : Number(sale),
     retail_price: retail === null || retail === undefined || retail === '' ? null : Number(retail),
     body_html: String(row.body_html ?? ''),
@@ -114,10 +121,12 @@ function buildPayload(input: ProductDetailInput, garmentTypeRows: GarmentTypeRow
   const body_html = buildShopifyBodyHtml(title, garmentTypeRows, description_data)
   return {
     title,
+    item_code: parseOptionalText(input.item_code),
     stuff: parseOptionalText(input.stuff),
     product_type: parseOptionalText(input.product_type),
     category: normalizeProductCategory(parseOptionalText(input.category)),
     status: normalizeSizeChartStatus(input.status ?? PRODUCT_STATUS.pending),
+    discount_percent: parsePrice(input.discount_percent, 'Discount percent'),
     sale_price: parsePrice(input.sale_price, 'Sale price'),
     retail_price: parsePrice(input.retail_price, 'Retail price'),
     body_html,
