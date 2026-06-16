@@ -31,7 +31,6 @@ import {
   sizeChartListTableScrollClass,
   sizeChartListTableWrapperClass,
   sizeChartToolbarAddButtonClass,
-  sizeChartToolbarRowClass,
   sizeChartToolbarSearchClass,
 } from '@/components/size-chart/sizeChartStyles'
 import {
@@ -123,6 +122,136 @@ function highlightMatch(text: string, query: string): ReactNode {
   )
 }
 
+const productMobileCardClass =
+  'rounded-xl border border-gray-200 bg-white p-4 shadow-md dark:border-gray-700 dark:bg-gray-800'
+
+const productMobileFieldLabelClass =
+  'text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400'
+
+type ProductFilterOptions = {
+  stuff: string[]
+  category: string[]
+  productType: string[]
+  discountPercent: string[]
+}
+
+type ProductFilterFieldsProps = {
+  filters: ProductListFilters
+  setFilters: React.Dispatch<React.SetStateAction<ProductListFilters>>
+  filterOptions: ProductFilterOptions
+  idSuffix?: string
+}
+
+function ProductFilterFields({ filters, setFilters, filterOptions, idSuffix = '' }: ProductFilterFieldsProps) {
+  return (
+    <div className="space-y-3">
+      <div>
+        <label
+          htmlFor={`product-filter-status${idSuffix}`}
+          className="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-300"
+        >
+          Status
+        </label>
+        <select
+          id={`product-filter-status${idSuffix}`}
+          value={filters.status}
+          onChange={(e) => setFilters((prev) => ({ ...prev, status: e.target.value }))}
+          className={productFilterSelectClass}
+        >
+          <option value="">All statuses</option>
+          <option value={PRODUCT_STATUS.pending}>{PRODUCT_STATUS.pending}</option>
+          <option value={PRODUCT_STATUS.processing}>{PRODUCT_STATUS.processing}</option>
+          <option value={PRODUCT_STATUS.updated}>{PRODUCT_STATUS.updated}</option>
+        </select>
+      </div>
+      <div>
+        <label
+          htmlFor={`product-filter-category${idSuffix}`}
+          className="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-300"
+        >
+          Category
+        </label>
+        <select
+          id={`product-filter-category${idSuffix}`}
+          value={filters.category}
+          onChange={(e) => setFilters((prev) => ({ ...prev, category: e.target.value }))}
+          className={productFilterSelectClass}
+        >
+          <option value="">All categories</option>
+          {filterOptions.category.map((value) => (
+            <option key={value} value={value}>
+              {value}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div>
+        <label
+          htmlFor={`product-filter-stuff${idSuffix}`}
+          className="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-300"
+        >
+          Stuff
+        </label>
+        <select
+          id={`product-filter-stuff${idSuffix}`}
+          value={filters.stuff}
+          onChange={(e) => setFilters((prev) => ({ ...prev, stuff: e.target.value }))}
+          className={productFilterSelectClass}
+        >
+          <option value="">All stuff</option>
+          {filterOptions.stuff.map((value) => (
+            <option key={value} value={value}>
+              {value}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div>
+        <label
+          htmlFor={`product-filter-type${idSuffix}`}
+          className="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-300"
+        >
+          Type
+        </label>
+        <select
+          id={`product-filter-type${idSuffix}`}
+          value={filters.productType}
+          onChange={(e) => setFilters((prev) => ({ ...prev, productType: e.target.value }))}
+          className={productFilterSelectClass}
+        >
+          <option value="">All types</option>
+          {filterOptions.productType.map((value) => (
+            <option key={value} value={value}>
+              {value}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div>
+        <label
+          htmlFor={`product-filter-discount${idSuffix}`}
+          className="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-300"
+        >
+          Discount %
+        </label>
+        <select
+          id={`product-filter-discount${idSuffix}`}
+          value={filters.discountPercent}
+          onChange={(e) => setFilters((prev) => ({ ...prev, discountPercent: e.target.value }))}
+          className={productFilterSelectClass}
+        >
+          <option value="">All discounts</option>
+          {filterOptions.discountPercent.map((value) => (
+            <option key={value} value={value}>
+              {formatDiscountPercent(Number(value))}
+            </option>
+          ))}
+        </select>
+      </div>
+    </div>
+  )
+}
+
 function productMatchesSearch(product: ProductDetail, query: string): boolean {
   const q = query.trim().toLowerCase()
   if (!q) return true
@@ -186,12 +315,16 @@ export default function ProductsDetailsPageClient() {
       closeFilterPanel()
       return
     }
-    const rect = e.currentTarget.getBoundingClientRect()
-    const panelWidth = 288
-    setFilterPos({
-      left: Math.max(8, Math.min(rect.left, window.innerWidth - panelWidth - 8)),
-      top: rect.bottom + 4,
-    })
+    if (window.matchMedia('(min-width: 1024px)').matches) {
+      const rect = e.currentTarget.getBoundingClientRect()
+      const panelWidth = 288
+      setFilterPos({
+        left: Math.max(8, Math.min(rect.left, window.innerWidth - panelWidth - 8)),
+        top: rect.bottom + 4,
+      })
+    } else {
+      setFilterPos(null)
+    }
     setFilterOpen(true)
   }, [closeFilterPanel, filterOpen])
 
@@ -360,11 +493,45 @@ export default function ProductsDetailsPageClient() {
 
   return (
     <div className="p-4 lg:p-8">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 lg:mb-6">
-        <div className="min-w-0">
+      <div className="mb-4 flex flex-col gap-3 lg:mb-6">
+        <div className="flex items-center justify-between gap-3">
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white lg:text-3xl">Products Details</h1>
+          <div className="flex shrink-0 items-center gap-2 lg:hidden">
+            <button
+              type="button"
+              onClick={() => downloadProductsShopifyCsv(filteredProducts)}
+              disabled={loading || filteredProducts.length === 0}
+              className="inline-flex box-border h-10 w-10 shrink-0 items-center justify-center rounded-md border border-gray-300 bg-white text-gray-700 shadow-sm transition-colors hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 dark:hover:bg-gray-600"
+              aria-label="Export filtered products to Shopify CSV"
+              title="Export"
+            >
+              <Download className="h-4 w-4" aria-hidden />
+            </button>
+            {loading ? (
+              <span className="inline-flex h-10 w-10 items-center justify-center rounded-md bg-primary-50 text-primary-700 dark:bg-primary-900/30 dark:text-primary-300">
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+              </span>
+            ) : null}
+            {allowEdit ? (
+              <button
+                type="button"
+                onClick={openAdd}
+                className={sizeChartToolbarAddButtonClass}
+                aria-label="Add product"
+                title="Add"
+              >
+                <Plus className="h-4 w-4 shrink-0" aria-hidden />
+              </button>
+            ) : null}
+          </div>
         </div>
-        <div className={sizeChartToolbarRowClass}>
+        <div className="flex w-full items-center gap-2 lg:justify-end">
+          <ShipmentsSearchField
+            onNeedleChange={handleSearchNeedleChange}
+            placeholder="Search item code, title, stuff…"
+            aria-label="Search products by item code, title, stuff, category, type, or status"
+            className={`${sizeChartToolbarSearchClass} min-w-0 flex-1 !w-auto !max-w-none lg:!max-w-[280px] lg:flex-none`}
+          />
           <button
             type="button"
             onClick={openFilterPanel}
@@ -380,40 +547,36 @@ export default function ProductsDetailsPageClient() {
               </span>
             ) : null}
           </button>
-          <button
-            type="button"
-            onClick={() => downloadProductsShopifyCsv(filteredProducts)}
-            disabled={loading || filteredProducts.length === 0}
-            className="inline-flex box-border h-10 w-10 shrink-0 items-center justify-center rounded-md border border-gray-300 bg-white text-gray-700 shadow-sm transition-colors hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 dark:hover:bg-gray-600"
-            aria-label="Export filtered products to Shopify CSV"
-            title="Export"
-          >
-            <Download className="h-4 w-4" aria-hidden />
-          </button>
-          <ShipmentsSearchField
-            onNeedleChange={handleSearchNeedleChange}
-            placeholder="Search item code, title, stuff…"
-            aria-label="Search products by item code, title, stuff, category, type, or status"
-            className={sizeChartToolbarSearchClass}
-          />
-          {loading ? (
-            <span className="inline-flex h-10 items-center gap-1.5 rounded-md bg-primary-50 px-2.5 text-sm font-medium text-primary-700 dark:bg-primary-900/30 dark:text-primary-300">
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-              Loading…
-            </span>
-          ) : null}
-          {allowEdit ? (
+          <div className="hidden items-center gap-2 lg:flex">
             <button
               type="button"
-              onClick={openAdd}
-              className={sizeChartToolbarAddButtonClass}
-              aria-label="Add product"
-              title="Add"
+              onClick={() => downloadProductsShopifyCsv(filteredProducts)}
+              disabled={loading || filteredProducts.length === 0}
+              className="inline-flex box-border h-10 w-10 shrink-0 items-center justify-center rounded-md border border-gray-300 bg-white text-gray-700 shadow-sm transition-colors hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 dark:hover:bg-gray-600"
+              aria-label="Export filtered products to Shopify CSV"
+              title="Export"
             >
-              <Plus className="h-4 w-4 shrink-0" aria-hidden />
-              <span className="hidden sm:inline">Add</span>
+              <Download className="h-4 w-4" aria-hidden />
             </button>
-          ) : null}
+            {loading ? (
+              <span className="inline-flex h-10 items-center gap-1.5 rounded-md bg-primary-50 px-2.5 text-sm font-medium text-primary-700 dark:bg-primary-900/30 dark:text-primary-300">
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                Loading…
+              </span>
+            ) : null}
+            {allowEdit ? (
+              <button
+                type="button"
+                onClick={openAdd}
+                className={sizeChartToolbarAddButtonClass}
+                aria-label="Add product"
+                title="Add"
+              >
+                <Plus className="h-4 w-4 shrink-0" aria-hidden />
+                <span>Add</span>
+              </button>
+            ) : null}
+          </div>
         </div>
       </div>
 
@@ -436,7 +599,77 @@ export default function ProductsDetailsPageClient() {
         </div>
       ) : null}
 
-      <div className={sizeChartListTableWrapperClass}>
+      <div
+        className={`space-y-3 lg:hidden ${loading && filteredProducts.length > 0 ? 'pointer-events-none opacity-70' : ''}`}
+        aria-busy={loading}
+      >
+        {loading && products.length === 0 ? (
+          <div className="rounded-xl border border-gray-200 bg-white px-4 py-12 text-center text-gray-500 shadow-md dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400">
+            <Loader2 className="mx-auto mb-2 h-6 w-6 animate-spin" aria-hidden />
+            Loading products…
+          </div>
+        ) : filteredProducts.length === 0 ? (
+          <div className="rounded-xl border border-gray-200 bg-white px-4 py-12 text-center text-sm text-gray-500 shadow-md dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400">
+            {hasActiveFiltersOrSearch
+              ? 'No products match your search or filters.'
+              : `No products yet.${allowEdit ? ' Tap Add to create one.' : ''}`}
+          </div>
+        ) : (
+          filteredProducts.map((row) => (
+            <article key={row.id} className={productMobileCardClass}>
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <p className={productMobileFieldLabelClass}>Item Code</p>
+                  <button
+                    type="button"
+                    onClick={() => setDetailProduct(row)}
+                    className="mt-0.5 block max-w-full truncate rounded text-left text-sm font-semibold text-primary-600 hover:underline focus:outline-none focus:ring-2 focus:ring-primary-500 dark:text-primary-400"
+                  >
+                    {row.item_code ? highlightMatch(row.item_code, needle) : '—'}
+                  </button>
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  <span className={productStatusBadgeClass(normalizeProductStatus(row.status))}>
+                    {highlightMatch(normalizeProductStatus(row.status), needle)}
+                  </span>
+                  {showActions ? (
+                    <button
+                      type="button"
+                      onClick={(e) => openActionMenu(row, e)}
+                      className="rounded p-1.5 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-primary-500 dark:hover:bg-gray-700"
+                      aria-label={`Actions for ${row.title}`}
+                    >
+                      <MoreVertical className="h-5 w-5 text-gray-600 dark:text-gray-400" />
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+              <div className="mb-3 min-w-0">
+                <p className={productMobileFieldLabelClass}>Title</p>
+                <p className="mt-0.5 break-words text-sm font-medium text-gray-900 dark:text-gray-100">
+                  {highlightMatch(row.title, needle)}
+                </p>
+              </div>
+              <div className="grid grid-cols-2 gap-x-4 gap-y-3">
+                <div className="min-w-0">
+                  <p className={productMobileFieldLabelClass}>Category</p>
+                  <p className="mt-0.5 truncate text-sm text-gray-700 dark:text-gray-300">
+                    {row.category ? highlightMatch(row.category, needle) : '—'}
+                  </p>
+                </div>
+                <div className="min-w-0">
+                  <p className={productMobileFieldLabelClass}>Updated</p>
+                  <p className="mt-0.5 text-sm text-gray-600 dark:text-gray-400">
+                    {formatDisplayDate(row.updated_at)}
+                  </p>
+                </div>
+              </div>
+            </article>
+          ))
+        )}
+      </div>
+
+      <div className={`hidden lg:block ${sizeChartListTableWrapperClass}`}>
         <div className={loading && filteredProducts.length > 0 ? 'pointer-events-none opacity-70' : ''}>
           <div className={sizeChartListTableScrollClass}>
             <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-600" aria-busy={loading}>
@@ -615,122 +848,73 @@ export default function ProductsDetailsPageClient() {
 
       {typeof document !== 'undefined' &&
         filterOpen &&
-        filterPos &&
         createPortal(
           <>
-            <div className="fixed inset-0 z-[100]" onClick={closeFilterPanel} aria-hidden />
             <div
-              className="fixed z-[101] w-72 rounded-lg border border-gray-200 bg-white p-4 shadow-lg dark:border-gray-600 dark:bg-gray-800"
-              style={{ left: filterPos.left, top: filterPos.top }}
+              className={`${formModalOverlayClass} lg:hidden`}
+              onClick={closeFilterPanel}
               role="dialog"
-              aria-label="Product filters"
+              aria-modal="true"
+              aria-labelledby="product-filter-mobile-title"
             >
-              <div className="mb-3 flex items-center justify-between gap-2">
-                <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">Filters</p>
-                {activeFilterCount > 0 ? (
-                  <button
-                    type="button"
-                    onClick={() => setFilters(EMPTY_PRODUCT_FILTERS)}
-                    className="text-xs font-medium text-primary-600 hover:underline dark:text-primary-400"
-                  >
-                    Clear all
-                  </button>
-                ) : null}
-              </div>
-              <div className="space-y-3">
-                <div>
-                  <label htmlFor="product-filter-status" className="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-300">
-                    Status
-                  </label>
-                  <select
-                    id="product-filter-status"
-                    value={filters.status}
-                    onChange={(e) => setFilters((prev) => ({ ...prev, status: e.target.value }))}
-                    className={productFilterSelectClass}
-                  >
-                    <option value="">All statuses</option>
-                    <option value={PRODUCT_STATUS.pending}>{PRODUCT_STATUS.pending}</option>
-                    <option value={PRODUCT_STATUS.processing}>{PRODUCT_STATUS.processing}</option>
-                    <option value={PRODUCT_STATUS.updated}>{PRODUCT_STATUS.updated}</option>
-                  </select>
-                </div>
-                <div>
-                  <label htmlFor="product-filter-category" className="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-300">
-                    Category
-                  </label>
-                  <select
-                    id="product-filter-category"
-                    value={filters.category}
-                    onChange={(e) => setFilters((prev) => ({ ...prev, category: e.target.value }))}
-                    className={productFilterSelectClass}
-                  >
-                    <option value="">All categories</option>
-                    {filterOptions.category.map((value) => (
-                      <option key={value} value={value}>
-                        {value}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label htmlFor="product-filter-stuff" className="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-300">
-                    Stuff
-                  </label>
-                  <select
-                    id="product-filter-stuff"
-                    value={filters.stuff}
-                    onChange={(e) => setFilters((prev) => ({ ...prev, stuff: e.target.value }))}
-                    className={productFilterSelectClass}
-                  >
-                    <option value="">All stuff</option>
-                    {filterOptions.stuff.map((value) => (
-                      <option key={value} value={value}>
-                        {value}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label htmlFor="product-filter-type" className="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-300">
-                    Type
-                  </label>
-                  <select
-                    id="product-filter-type"
-                    value={filters.productType}
-                    onChange={(e) => setFilters((prev) => ({ ...prev, productType: e.target.value }))}
-                    className={productFilterSelectClass}
-                  >
-                    <option value="">All types</option>
-                    {filterOptions.productType.map((value) => (
-                      <option key={value} value={value}>
-                        {value}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label
-                    htmlFor="product-filter-discount"
-                    className="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-300"
-                  >
-                    Discount %
-                  </label>
-                  <select
-                    id="product-filter-discount"
-                    value={filters.discountPercent}
-                    onChange={(e) => setFilters((prev) => ({ ...prev, discountPercent: e.target.value }))}
-                    className={productFilterSelectClass}
-                  >
-                    <option value="">All discounts</option>
-                    {filterOptions.discountPercent.map((value) => (
-                      <option key={value} value={value}>
-                        {formatDiscountPercent(Number(value))}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+              <div className={`${formModalPanelClass} max-w-md`} onClick={(e) => e.stopPropagation()}>
+                <FormModalHeader
+                  title="Filters"
+                  titleId="product-filter-mobile-title"
+                  onClose={closeFilterPanel}
+                  closeAriaLabel="Close filters"
+                />
+                <FormModalBody>
+                  {activeFilterCount > 0 ? (
+                    <div className="mb-3 flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => setFilters(EMPTY_PRODUCT_FILTERS)}
+                        className="text-xs font-medium text-primary-600 hover:underline dark:text-primary-400"
+                      >
+                        Clear all
+                      </button>
+                    </div>
+                  ) : null}
+                  <ProductFilterFields
+                    filters={filters}
+                    setFilters={setFilters}
+                    filterOptions={filterOptions}
+                    idSuffix="-mobile"
+                  />
+                </FormModalBody>
               </div>
             </div>
+            {filterPos ? (
+              <>
+                <div className="fixed inset-0 z-[100] hidden lg:block" onClick={closeFilterPanel} aria-hidden />
+                <div
+                  className="fixed z-[101] hidden w-72 rounded-lg border border-gray-200 bg-white p-4 shadow-lg dark:border-gray-600 dark:bg-gray-800 lg:block"
+                  style={{ left: filterPos.left, top: filterPos.top }}
+                  role="dialog"
+                  aria-label="Product filters"
+                >
+                  <div className="mb-3 flex items-center justify-between gap-2">
+                    <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">Filters</p>
+                    {activeFilterCount > 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => setFilters(EMPTY_PRODUCT_FILTERS)}
+                        className="text-xs font-medium text-primary-600 hover:underline dark:text-primary-400"
+                      >
+                        Clear all
+                      </button>
+                    ) : null}
+                  </div>
+                  <ProductFilterFields
+                    filters={filters}
+                    setFilters={setFilters}
+                    filterOptions={filterOptions}
+                    idSuffix="-desktop"
+                  />
+                </div>
+              </>
+            ) : null}
           </>,
           document.body
         )}
