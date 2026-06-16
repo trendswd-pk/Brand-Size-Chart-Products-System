@@ -10,10 +10,12 @@ export type ProductVariantsData = {
   colors: string[]
   sizes: string[]
   rows: ProductVariantRow[]
+  price_adjustment: string
+  discount_percent: string
 }
 
 export function emptyProductVariantsData(): ProductVariantsData {
-  return { colors: [], sizes: [], rows: [] }
+  return { colors: [], sizes: [], rows: [], price_adjustment: '', discount_percent: '' }
 }
 
 function normalizeOptionValues(raw: unknown): string[] {
@@ -99,6 +101,8 @@ export function normalizeProductVariantsData(raw: unknown): ProductVariantsData 
     colors,
     sizes,
     rows: syncProductVariantRows(colors, sizes, parsedRows),
+    price_adjustment: String(obj.price_adjustment ?? '').trim(),
+    discount_percent: String(obj.discount_percent ?? '').trim(),
   }
 }
 

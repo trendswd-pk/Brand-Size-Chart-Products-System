@@ -28,6 +28,21 @@ type ProductVariantsTabProps = {
   disabled?: boolean
 }
 
+function withDefaultPrices(
+  rows: ProductVariantRow[],
+  defaultSalePrice: string,
+  defaultRetailPrice: string
+): ProductVariantRow[] {
+  const sale = defaultSalePrice.trim()
+  const retail = defaultRetailPrice.trim()
+  if (!sale && !retail) return rows
+  return rows.map((row) => ({
+    ...row,
+    sale_price: row.sale_price.trim() ? row.sale_price : sale,
+    retail_price: row.retail_price.trim() ? row.retail_price : retail,
+  }))
+}
+
 function OptionValueEditor({
   label,
   hint,
@@ -250,10 +265,13 @@ export default function ProductVariantsTab({
       colors: patch.colors ?? data.colors,
       sizes: patch.sizes ?? data.sizes,
       rows: patch.rows ?? data.rows,
+      price_adjustment: patch.price_adjustment ?? data.price_adjustment,
+      discount_percent: patch.discount_percent ?? data.discount_percent,
     }
+    const syncedRows = syncProductVariantRows(next.colors, next.sizes, next.rows)
     onChange({
       ...next,
-      rows: syncProductVariantRows(next.colors, next.sizes, next.rows),
+      rows: withDefaultPrices(syncedRows, defaultSalePrice, defaultRetailPrice),
     })
   }
 
@@ -322,6 +340,49 @@ export default function ProductVariantsTab({
           onSetChecked={setSizeChecked}
           disabled={disabled}
         />
+      </div>
+
+      <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="min-w-0 rounded-lg border border-gray-200 bg-gray-50/80 p-3 dark:border-gray-600 dark:bg-gray-700/40 sm:p-4">
+          <label
+            htmlFor="variant-price-adjustment"
+            className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300"
+          >
+            Price Adjustment
+          </label>
+          <input
+            id="variant-price-adjustment"
+            type="number"
+            min="0"
+            step="0.01"
+            inputMode="decimal"
+            value={data.price_adjustment}
+            onChange={(e) => updateData({ price_adjustment: e.target.value })}
+            placeholder="e.g. 10"
+            className={inputClass}
+            disabled={disabled}
+          />
+        </div>
+        <div className="min-w-0 rounded-lg border border-gray-200 bg-gray-50/80 p-3 dark:border-gray-600 dark:bg-gray-700/40 sm:p-4">
+          <label
+            htmlFor="variant-discount-percent"
+            className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300"
+          >
+            Discount %
+          </label>
+          <input
+            id="variant-discount-percent"
+            type="number"
+            min="0"
+            step="0.01"
+            inputMode="decimal"
+            value={data.discount_percent}
+            onChange={(e) => updateData({ discount_percent: e.target.value })}
+            placeholder="e.g. 15"
+            className={inputClass}
+            disabled={disabled}
+          />
+        </div>
       </div>
 
       {variantCount > 0 ? (

@@ -500,6 +500,7 @@ export default function ProductEntryForm({
                 />
               </div>
             ) : null}
+
           </FormModalBody>
           <FormModalFooter>
             <button type="button" onClick={onClose} disabled={submitting} className={formModalSecondaryButtonClass}>
