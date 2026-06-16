@@ -8,6 +8,7 @@ export type ProductVariantRow = {
 
 export type ProductVariantsData = {
   colors: string[]
+  color_codes: Record<string, string>
   sizes: string[]
   rows: ProductVariantRow[]
   price_adjustment: string
@@ -15,7 +16,7 @@ export type ProductVariantsData = {
 }
 
 export function emptyProductVariantsData(): ProductVariantsData {
-  return { colors: [], sizes: [], rows: [], price_adjustment: '', discount_percent: '' }
+  return { colors: [], color_codes: {}, sizes: [], rows: [], price_adjustment: '', discount_percent: '' }
 }
 
 function normalizeOptionValues(raw: unknown): string[] {
@@ -35,6 +36,10 @@ function normalizeOptionValues(raw: unknown): string[] {
 
 function variantKey(color: string, size: string): string {
   return `${color.trim().toLowerCase()}\0${size.trim().toLowerCase()}`
+}
+
+function colorKey(color: string): string {
+  return color.trim().toLowerCase()
 }
 
 function normalizeVariantRow(raw: unknown): ProductVariantRow | null {
@@ -90,6 +95,14 @@ export function normalizeProductVariantsData(raw: unknown): ProductVariantsData 
   if (!raw || typeof raw !== 'object') return emptyProductVariantsData()
   const obj = raw as Record<string, unknown>
   const colors = normalizeOptionValues(obj.colors)
+  const color_codes: Record<string, string> = {}
+  const rawColorCodes =
+    obj.color_codes && typeof obj.color_codes === 'object'
+      ? (obj.color_codes as Record<string, unknown>)
+      : {}
+  for (const color of colors) {
+    color_codes[colorKey(color)] = String(rawColorCodes[colorKey(color)] ?? '').trim()
+  }
   const sizes = normalizeOptionValues(obj.sizes)
 
   const rawRows = Array.isArray(obj.rows) ? obj.rows : []
@@ -99,6 +112,7 @@ export function normalizeProductVariantsData(raw: unknown): ProductVariantsData 
 
   return {
     colors,
+    color_codes,
     sizes,
     rows: syncProductVariantRows(colors, sizes, parsedRows),
     price_adjustment: String(obj.price_adjustment ?? '').trim(),

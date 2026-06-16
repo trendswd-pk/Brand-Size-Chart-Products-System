@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Plus, X } from 'lucide-react'
 import { useSizeVariants } from '@/context/SizeVariantsContext'
 import { sizeChartCheckboxClass } from '@/components/size-chart/sizeChartStyles'
@@ -25,6 +25,8 @@ type ProductVariantsTabProps = {
   category: string
   defaultSalePrice?: string
   defaultRetailPrice?: string
+  discountPercent?: string
+  onDiscountPercentChange?: (value: string) => void
   disabled?: boolean
 }
 
@@ -43,11 +45,32 @@ function withDefaultPrices(
   }))
 }
 
+function colorCodeKey(color: string): string {
+  return color.trim().toLowerCase()
+}
+
+function formatMoneyInput(value: number): string {
+  if (!Number.isFinite(value)) return ''
+  const rounded = Math.round(value * 100) / 100
+  const fixed = rounded.toFixed(2)
+  return fixed.replace(/\.00$/, '').replace(/(\.\d)0$/, '$1')
+}
+
+function computeSalePriceFromRetail(retailRaw: string, discountRaw: string): string {
+  const retail = Number(retailRaw ?? '')
+  const discount = Number(discountRaw ?? '')
+  if (!Number.isFinite(retail) || retail < 0) return ''
+  const safeDiscount = Number.isFinite(discount) ? Math.min(Math.max(discount, 0), 100) : 0
+  return formatMoneyInput(retail - (retail * safeDiscount) / 100)
+}
+
 function OptionValueEditor({
   label,
   hint,
   required,
   values,
+  footer,
+  hideValueChips = false,
   placeholder,
   onAdd,
   onRemove,
@@ -57,6 +80,8 @@ function OptionValueEditor({
   hint?: string
   required?: boolean
   values: string[]
+  footer?: ReactNode
+  hideValueChips?: boolean
   placeholder: string
   onAdd: (value: string) => void
   onRemove: (value: string) => void
@@ -105,29 +130,32 @@ function OptionValueEditor({
           Add
         </button>
       </div>
-      {values.length > 0 ? (
-        <div className="mt-3 flex flex-wrap gap-2">
-          {values.map((value) => (
-            <span
-              key={value}
-              className="inline-flex items-center gap-1 rounded-full border border-gray-300 bg-white px-2.5 py-1 text-sm text-gray-800 dark:border-gray-500 dark:bg-gray-800 dark:text-gray-100"
-            >
-              {value}
-              <button
-                type="button"
-                onClick={() => onRemove(value)}
-                disabled={disabled}
-                className="rounded-full p-0.5 text-gray-500 hover:bg-gray-100 hover:text-gray-800 disabled:opacity-50 dark:hover:bg-gray-700 dark:hover:text-gray-100"
-                aria-label={`Remove ${value}`}
+      {!hideValueChips ? (
+        values.length > 0 ? (
+          <div className="mt-3 flex flex-wrap gap-2">
+            {values.map((value) => (
+              <span
+                key={value}
+                className="inline-flex items-center gap-1 rounded-full border border-gray-300 bg-white px-2.5 py-1 text-sm text-gray-800 dark:border-gray-500 dark:bg-gray-800 dark:text-gray-100"
               >
-                <X className="h-3.5 w-3.5" aria-hidden />
-              </button>
-            </span>
-          ))}
-        </div>
-      ) : (
-        <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">No values yet.</p>
-      )}
+                {value}
+                <button
+                  type="button"
+                  onClick={() => onRemove(value)}
+                  disabled={disabled}
+                  className="rounded-full p-0.5 text-gray-500 hover:bg-gray-100 hover:text-gray-800 disabled:opacity-50 dark:hover:bg-gray-700 dark:hover:text-gray-100"
+                  aria-label={`Remove ${value}`}
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden />
+                </button>
+              </span>
+            ))}
+          </div>
+        ) : (
+          <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">No values yet.</p>
+        )
+      ) : null}
+      {footer ? <div className="mt-3 border-t border-gray-200 pt-3 dark:border-gray-600">{footer}</div> : null}
     </div>
   )
 }
@@ -250,6 +278,8 @@ export default function ProductVariantsTab({
   category,
   defaultSalePrice = '',
   defaultRetailPrice = '',
+  discountPercent = '',
+  onDiscountPercentChange,
   disabled = false,
 }: ProductVariantsTabProps) {
   const { sizesForCategory, autoSelectSizesForCategory } = useSizeVariants()
@@ -263,6 +293,7 @@ export default function ProductVariantsTab({
   const updateData = (patch: Partial<ProductVariantsData>) => {
     const next: ProductVariantsData = {
       colors: patch.colors ?? data.colors,
+      color_codes: patch.color_codes ?? data.color_codes,
       sizes: patch.sizes ?? data.sizes,
       rows: patch.rows ?? data.rows,
       price_adjustment: patch.price_adjustment ?? data.price_adjustment,
@@ -282,7 +313,19 @@ export default function ProductVariantsTab({
   }
 
   const removeColor = (value: string) => {
-    updateData({ colors: data.colors.filter((c) => c !== value) })
+    const key = colorCodeKey(value)
+    const nextCodes = { ...data.color_codes }
+    delete nextCodes[key]
+    updateData({ colors: data.colors.filter((c) => c !== value), color_codes: nextCodes })
+  }
+
+  const setColorCode = (color: string, code: string) => {
+    updateData({
+      color_codes: {
+        ...data.color_codes,
+        [colorCodeKey(color)]: code.toUpperCase(),
+      },
+    })
   }
 
   useEffect(() => {
@@ -296,6 +339,33 @@ export default function ProductVariantsTab({
     updateData({ sizes: [...autoSizes] })
     // eslint-disable-next-line react-hooks/exhaustive-deps -- seed auto sizes once per category
   }, [sizeCategory, autoSizesKey, data.sizes.length])
+
+  useEffect(() => {
+    const baseRetail = Number(defaultRetailPrice ?? '')
+    const step = Number(data.price_adjustment ?? '')
+    if (!Number.isFinite(baseRetail) || baseRetail < 0) return
+    if (!Number.isFinite(step) || step < 0) return
+    if (data.rows.length === 0) return
+
+    const adjustedRows = data.rows.map((row, index) => ({
+      ...row,
+      retail_price: formatMoneyInput(baseRetail + step * index),
+    }))
+    const same = adjustedRows.every((row, index) => row.retail_price === data.rows[index]?.retail_price)
+    if (same) return
+    onChange({ ...data, rows: adjustedRows })
+  }, [data, defaultRetailPrice, onChange])
+
+  useEffect(() => {
+    if (data.rows.length === 0) return
+    const nextRows = data.rows.map((row) => ({
+      ...row,
+      sale_price: computeSalePriceFromRetail(row.retail_price, discountPercent),
+    }))
+    const same = nextRows.every((row, index) => row.sale_price === data.rows[index]?.sale_price)
+    if (same) return
+    onChange({ ...data, rows: nextRows })
+  }, [data, discountPercent, onChange])
 
   const setSizeChecked = (size: string, checked: boolean) => {
     const key = size.toUpperCase()
@@ -325,8 +395,48 @@ export default function ProductVariantsTab({
         <OptionValueEditor
           label="Color"
           required
+          hideValueChips
           hint="Required — e.g. Red, Blue, Black"
           values={data.colors}
+          footer={
+            data.colors.length > 0 ? (
+              <div>
+                <p className="mb-2 text-sm font-semibold text-gray-900 dark:text-gray-100">Color Codes</p>
+                <div className="space-y-2">
+                  {data.colors.map((color) => (
+                    <div
+                      key={`code-${color}`}
+                      className="grid grid-cols-1 items-center gap-2 sm:grid-cols-[minmax(0,1fr)_140px_auto]"
+                    >
+                      <div className="rounded-md border border-gray-200 bg-white px-3 py-2 text-sm text-gray-800 dark:border-gray-500 dark:bg-gray-800 dark:text-gray-100">
+                        {color}
+                      </div>
+                      <input
+                        type="text"
+                        value={data.color_codes[colorCodeKey(color)] ?? ''}
+                        onChange={(e) => setColorCode(color, e.target.value)}
+                        placeholder="e.g. WHT"
+                        className={inputClass}
+                        disabled={disabled}
+                        maxLength={12}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => removeColor(color)}
+                        disabled={disabled}
+                        className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-gray-300 bg-white text-gray-500 hover:bg-red-50 hover:text-red-600 disabled:opacity-50 dark:border-gray-500 dark:bg-gray-800 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+                        aria-label={`Delete color ${color}`}
+                      >
+                        <X className="h-4 w-4" aria-hidden />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <p className="text-xs text-gray-500 dark:text-gray-400">No colors yet.</p>
+            )
+          }
           placeholder="Type a color and press Add"
           onAdd={addColor}
           onRemove={removeColor}
@@ -376,8 +486,8 @@ export default function ProductVariantsTab({
             min="0"
             step="0.01"
             inputMode="decimal"
-            value={data.discount_percent}
-            onChange={(e) => updateData({ discount_percent: e.target.value })}
+            value={discountPercent}
+            onChange={(e) => onDiscountPercentChange?.(e.target.value)}
             placeholder="e.g. 15"
             className={inputClass}
             disabled={disabled}
@@ -414,15 +524,13 @@ export default function ProductVariantsTab({
                   </td>
                   <td className="px-3 py-2">
                     <input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      inputMode="decimal"
+                      type="text"
                       value={row.sale_price}
-                      onChange={(e) => updateVariantRow(index, { sale_price: e.target.value })}
-                      placeholder={defaultSalePrice || 'Default'}
-                      className={tableInputClass}
+                      readOnly
+                      placeholder={defaultSalePrice || 'Auto from retail - discount'}
+                      className={`${tableInputClass} cursor-default bg-gray-50 dark:bg-gray-600/50`}
                       disabled={disabled}
+                      tabIndex={-1}
                     />
                   </td>
                   <td className="px-3 py-2">

@@ -153,6 +153,14 @@ export default function ProductEntryForm({
 
   useEffect(() => {
     if (!open) return
+    const detailsDiscount = String(values.discount_percent ?? '')
+    setVariantsData((prev) =>
+      prev.discount_percent === detailsDiscount ? prev : { ...prev, discount_percent: detailsDiscount }
+    )
+  }, [open, values.discount_percent])
+
+  useEffect(() => {
+    if (!open) return
     const nextSale = discountedSalePriceValue(values.retail_price, values.discount_percent)
     setValues((prev) => (String(prev.sale_price ?? '') === nextSale ? prev : { ...prev, sale_price: nextSale }))
   }, [open, values.retail_price, values.discount_percent])
@@ -547,6 +555,13 @@ export default function ProductEntryForm({
                   category={values.category ?? ''}
                   defaultSalePrice={String(values.sale_price ?? '')}
                   defaultRetailPrice={String(values.retail_price ?? '')}
+                  discountPercent={String(values.discount_percent ?? '')}
+                  onDiscountPercentChange={(value) =>
+                    setValues((prev) => ({
+                      ...prev,
+                      discount_percent: value,
+                    }))
+                  }
                   disabled={submitting}
                 />
               </div>

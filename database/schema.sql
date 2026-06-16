@@ -232,7 +232,7 @@ CREATE TABLE IF NOT EXISTS public.product_details (
   retail_price numeric(12, 2),
   body_html text NOT NULL DEFAULT '',
   description_data jsonb NOT NULL DEFAULT '{}'::jsonb,
-  variants_data jsonb NOT NULL DEFAULT '{"colors":[],"sizes":[],"rows":[],"price_adjustment":"","discount_percent":""}'::jsonb,
+  variants_data jsonb NOT NULL DEFAULT '{"colors":[],"color_codes":{},"sizes":[],"rows":[],"price_adjustment":"","discount_percent":""}'::jsonb,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
@@ -246,7 +246,7 @@ ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS sale_price numeric(1
 ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS retail_price numeric(12, 2);
 ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS body_html text NOT NULL DEFAULT '';
 ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS description_data jsonb NOT NULL DEFAULT '{}'::jsonb;
-ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS variants_data jsonb NOT NULL DEFAULT '{"colors":[],"sizes":[],"rows":[],"price_adjustment":"","discount_percent":""}'::jsonb;
+ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS variants_data jsonb NOT NULL DEFAULT '{"colors":[],"color_codes":{},"sizes":[],"rows":[],"price_adjustment":"","discount_percent":""}'::jsonb;
 DROP INDEX IF EXISTS idx_product_details_sku_unique;
 
 CREATE INDEX IF NOT EXISTS idx_product_details_title ON public.product_details (title);
