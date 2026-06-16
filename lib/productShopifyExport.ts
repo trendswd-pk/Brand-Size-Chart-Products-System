@@ -205,6 +205,22 @@ export function productToShopifyCsv(product: ProductDetail): string {
   return lines.join('\n')
 }
 
+export function productsToShopifyCsv(products: ProductDetail[]): string {
+  if (products.length === 0) return ''
+
+  const csvs = products.map((p) => productToShopifyCsv(p))
+  const header = csvs[0].split('\n', 1)[0] ?? SHOPIFY_CSV_HEADERS.join(',')
+
+  const outLines: string[] = [header]
+  for (const csv of csvs) {
+    const lines = csv.split('\n')
+    // Drop header for subsequent products to keep one CSV header total.
+    for (let i = 1; i < lines.length; i++) outLines.push(lines[i] ?? '')
+  }
+
+  return outLines.join('\n')
+}
+
 export function downloadProductShopifyCsv(product: ProductDetail): void {
   const csv = `\uFEFF${productToShopifyCsv(product)}`
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
@@ -212,6 +228,19 @@ export function downloadProductShopifyCsv(product: ProductDetail): void {
   const link = document.createElement('a')
   link.href = url
   link.download = `${productToShopifyHandle(product.title, product.item_code)}-shopify.csv`
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  URL.revokeObjectURL(url)
+}
+
+export function downloadProductsShopifyCsv(products: ProductDetail[]): void {
+  const csv = `\uFEFF${productsToShopifyCsv(products)}`
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `shopify-products-export.csv`
   document.body.appendChild(link)
   link.click()
   link.remove()

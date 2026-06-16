@@ -9,7 +9,7 @@ import {
   formModalPrimaryButtonClass,
 } from '@/components/FormModal'
 import { formatDisplayDate } from '@/lib/dateFormat'
-import { formatProductPrice, type ProductDetail } from '@/lib/productDetails'
+import { formatProductPrice, normalizeProductStatus, productStatusBadgeClass, type ProductDetail } from '@/lib/productDetails'
 import { countProductVariants, formatVariantLabel } from '@/lib/productVariants'
 
 type ProductDetailModalProps = {
@@ -40,7 +40,14 @@ export default function ProductDetailModal({ open, product, onClose }: ProductDe
           <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <DetailField label="Title" value={product.title} />
             <DetailField label="Item Code" value={product.item_code} />
-            <DetailField label="Status" value={product.status} />
+            <div className="min-w-0">
+              <dt className="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">Status</dt>
+              <dd className="mt-1 text-sm text-gray-900 dark:text-gray-100 break-words">
+                <span className={productStatusBadgeClass(normalizeProductStatus(product.status))}>
+                  {normalizeProductStatus(product.status)}
+                </span>
+              </dd>
+            </div>
             <DetailField label="Stuff" value={product.stuff} />
             <DetailField label="Type" value={product.product_type} />
             <DetailField label="Category" value={product.category} />

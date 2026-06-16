@@ -103,11 +103,20 @@ export default function ProductEntryForm({
   const [formError, setFormError] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState<ProductFormTabId>('details')
   const categorySeedRef = useRef('')
+  const editingSeedRef = useRef<string | null>(null)
 
   useEffect(() => {
-    if (!open) return
+    if (!open) {
+      categorySeedRef.current = ''
+      editingSeedRef.current = null
+      return
+    }
     setFormError(null)
-    setActiveTab('details')
+
+    const editingKey = editing?.id ?? '__new__'
+    if (editingSeedRef.current === editingKey) return
+    editingSeedRef.current = editingKey
+
     if (editing) {
       setValues({
         title: editing.title,
@@ -129,6 +138,10 @@ export default function ProductEntryForm({
       setVariantsData(emptyProductVariantsData())
     }
   }, [open, editing, garmentTypeRows])
+
+  useEffect(() => {
+    if (open) setActiveTab('details')
+  }, [open])
 
   useEffect(() => {
     if (!open) {
@@ -179,8 +192,7 @@ export default function ProductEntryForm({
 
   if (!open) return null
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
+  const submitForm = async (): Promise<boolean> => {
     setFormError(null)
     try {
       await onSubmit({
@@ -188,9 +200,24 @@ export default function ProductEntryForm({
         description_data: descriptionWithAutoFields,
         variants_data: variantsData,
       })
+      return true
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Failed to save product.')
+      return false
     }
+  }
+
+  const handleFormSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    void (await submitForm())
+  }
+
+  const handleSaveAndClose = async (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.preventDefault()
+    if (submitting) return
+    const ok = await submitForm()
+    if (!ok) return
+    onClose()
   }
 
   const setGarmentMaterial = (slug: string, value: string) => {
@@ -215,7 +242,7 @@ export default function ProductEntryForm({
   return (
     <div className={formModalOverlayClass} role="dialog" aria-modal="true" onClick={onClose}>
       <div className={`${formModalPanelClass} w-full min-w-0 max-w-4xl`} onClick={(e) => e.stopPropagation()}>
-        <form onSubmit={handleSubmit} className="flex min-h-0 min-w-0 w-full flex-1 flex-col">
+        <form onSubmit={handleFormSubmit} className="flex min-h-0 min-w-0 w-full flex-1 flex-col">
           <FormModalHeader
             title={editing ? 'Edit Product' : 'Add Product'}
             onClose={onClose}
@@ -596,12 +623,25 @@ export default function ProductEntryForm({
             ) : null}
 
           </FormModalBody>
-          <FormModalFooter>
-            <button type="button" onClick={onClose} disabled={submitting} className={formModalSecondaryButtonClass}>
+          <FormModalFooter className="justify-end">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={submitting}
+              className={formModalSecondaryButtonClass}
+            >
               Cancel
             </button>
             <button type="submit" disabled={submitting} className={formModalPrimaryButtonClass}>
               {submitting ? 'Saving…' : editing ? 'Save' : 'Add'}
+            </button>
+            <button
+              type="button"
+              onClick={handleSaveAndClose}
+              disabled={submitting}
+              className={formModalPrimaryButtonClass}
+            >
+              {submitting ? 'Saving…' : editing ? 'Save & Close' : 'Add & Close'}
             </button>
           </FormModalFooter>
         </form>

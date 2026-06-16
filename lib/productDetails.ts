@@ -32,13 +32,14 @@ export function normalizeProductStatus(raw: unknown): ProductStatus {
   return PRODUCT_STATUS.pending
 }
 
-export function productStatusBadgeClass(status: ProductStatus): string {
+export function productStatusBadgeClass(status: string | ProductStatus): string {
+  const normalized = normalizeProductStatus(status)
   const base = 'inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold'
-  if (status === PRODUCT_STATUS.updated) {
+  if (normalized === PRODUCT_STATUS.updated) {
     return `${base} bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300`
   }
-  if (status === PRODUCT_STATUS.processing) {
-    return `${base} bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300`
+  if (normalized === PRODUCT_STATUS.processing) {
+    return `${base} bg-primary-100 text-primary-800 dark:bg-primary-900/40 dark:text-primary-300`
   }
   return `${base} bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300`
 }
@@ -188,6 +189,22 @@ export async function updateProductDetail(
   const { data, error } = await supabase
     .from('product_details')
     .update(payload)
+    .eq('id', id)
+    .select(PRODUCT_DETAIL_SELECT)
+    .single()
+  if (error) throw new Error(error.message)
+  return rowToProductDetail(data as Record<string, unknown>, garmentTypeRows)
+}
+
+export async function updateProductDetailStatus(
+  id: string,
+  status: ProductStatus,
+  garmentTypeRows: GarmentTypeRow[]
+): Promise<ProductDetail> {
+  const normalized = normalizeProductStatus(status)
+  const { data, error } = await supabase
+    .from('product_details')
+    .update({ status: normalized })
     .eq('id', id)
     .select(PRODUCT_DETAIL_SELECT)
     .single()

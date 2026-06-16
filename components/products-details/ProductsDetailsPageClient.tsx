@@ -1,24 +1,30 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { Eye, Loader2, MoreVertical, Pencil, Plus, Trash2, Download } from 'lucide-react'
+import { Eye, Filter, Loader2, MoreVertical, Pencil, Plus, Tag, Trash2, Download } from 'lucide-react'
+import { ShipmentsSearchField } from '@/components/ShipmentsSearchField'
 import { useAuth } from '@/context/AuthContext'
 import { useSizeVariants } from '@/context/SizeVariantsContext'
 import ProductEntryForm from '@/components/products-details/ProductEntryForm'
 import ProductDetailModal from '@/components/products-details/ProductDetailModal'
+import ProductStatusModal from '@/components/products-details/ProductStatusModal'
 import { formatDisplayDate } from '@/lib/dateFormat'
 import {
   createProductDetail,
   deleteProductDetail,
   fetchProductDetails,
   formatProductPrice,
+  PRODUCT_STATUS,
+  normalizeProductStatus,
   productStatusBadgeClass,
   updateProductDetail,
+  updateProductDetailStatus,
   type ProductDetail,
   type ProductDetailInput,
+  type ProductStatus,
 } from '@/lib/productDetails'
-import { downloadProductShopifyCsv } from '@/lib/productShopifyExport'
+import { downloadProductShopifyCsv, downloadProductsShopifyCsv } from '@/lib/productShopifyExport'
 import {
   SIZE_CHART_STICKY_ACTION_WIDTH_PX,
   SIZE_CHART_STICKY_ARTICLE_WIDTH_PX,
@@ -26,6 +32,7 @@ import {
   sizeChartListTableWrapperClass,
   sizeChartToolbarAddButtonClass,
   sizeChartToolbarRowClass,
+  sizeChartToolbarSearchClass,
 } from '@/components/size-chart/sizeChartStyles'
 import {
   formModalOverlayClass,
@@ -39,9 +46,95 @@ import {
 
 const PAGE_KEY = 'products-details'
 
+type ProductListFilters = {
+  status: string
+  category: string
+  stuff: string
+  productType: string
+  discountPercent: string
+}
+
+const EMPTY_PRODUCT_FILTERS: ProductListFilters = {
+  status: '',
+  category: '',
+  stuff: '',
+  productType: '',
+  discountPercent: '',
+}
+
+const productFilterSelectClass =
+  'box-border h-9 w-full rounded-md border border-gray-300 bg-white px-2.5 text-sm text-gray-900 shadow-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100'
+
+const productFilterButtonClass =
+  'relative inline-flex box-border h-10 w-10 shrink-0 items-center justify-center rounded-md border border-gray-300 bg-white text-gray-700 shadow-sm transition-colors hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-primary-500 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 dark:hover:bg-gray-600'
+
+function countActiveFilters(filters: ProductListFilters): number {
+  return Object.values(filters).filter(Boolean).length
+}
+
+function uniqueSorted(values: string[]): string[] {
+  return [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b))
+}
+
+function productMatchesFilters(product: ProductDetail, filters: ProductListFilters): boolean {
+  if (filters.status && product.status !== filters.status) return false
+  if (filters.category && product.category !== filters.category) return false
+  if (filters.stuff && product.stuff !== filters.stuff) return false
+  if (filters.productType && product.product_type !== filters.productType) return false
+  if (filters.discountPercent) {
+    if (product.discount_percent === null || !Number.isFinite(product.discount_percent)) return false
+    if (String(product.discount_percent) !== filters.discountPercent) return false
+  }
+  return true
+}
+
 function formatDiscountPercent(value: number | null): string {
   if (value === null || !Number.isFinite(value)) return '—'
   return `${formatProductPrice(value)}%`
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+function highlightMatch(text: string, query: string): ReactNode {
+  const raw = String(text ?? '')
+  const q = query.trim()
+  if (!raw || !q) return raw
+  const re = new RegExp(`(${escapeRegExp(q)})`, 'ig')
+  const parts = raw.split(re)
+  if (parts.length <= 1) return raw
+  return (
+    <>
+      {parts.map((part, idx) => {
+        const isHit = idx % 2 === 1
+        return isHit ? (
+          <mark
+            key={`${part}-${idx}`}
+            className="rounded bg-yellow-200 px-0.5 text-gray-900 dark:bg-yellow-600/60 dark:text-white"
+          >
+            {part}
+          </mark>
+        ) : (
+          <span key={`${part}-${idx}`}>{part}</span>
+        )
+      })}
+    </>
+  )
+}
+
+function productMatchesSearch(product: ProductDetail, query: string): boolean {
+  const q = query.trim().toLowerCase()
+  if (!q) return true
+  const fields = [
+    product.item_code,
+    product.title,
+    product.stuff,
+    product.category,
+    product.product_type,
+    product.status,
+  ]
+  return fields.some((field) => field.trim().toLowerCase().includes(q))
 }
 
 export default function ProductsDetailsPageClient() {
@@ -59,10 +152,80 @@ export default function ProductsDetailsPageClient() {
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<ProductDetail | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<ProductDetail | null>(null)
+  const [statusTarget, setStatusTarget] = useState<ProductDetail | null>(null)
   const [detailProduct, setDetailProduct] = useState<ProductDetail | null>(null)
 
   const [actionRowId, setActionRowId] = useState<string | null>(null)
   const [actionDropdownPos, setActionDropdownPos] = useState<{ top: number; left: number } | null>(null)
+  const [searchNeedle, setSearchNeedle] = useState('')
+  const [filters, setFilters] = useState<ProductListFilters>(EMPTY_PRODUCT_FILTERS)
+  const [filterOpen, setFilterOpen] = useState(false)
+  const [filterPos, setFilterPos] = useState<{ top: number; left: number } | null>(null)
+
+  const handleSearchNeedleChange = useCallback((needle: string) => {
+    setSearchNeedle(needle)
+  }, [])
+
+  const closeFilterPanel = useCallback(() => {
+    setFilterOpen(false)
+    setFilterPos(null)
+  }, [])
+
+  const openFilterPanel = useCallback((e: React.MouseEvent<HTMLButtonElement>) => {
+    if (filterOpen) {
+      closeFilterPanel()
+      return
+    }
+    const rect = e.currentTarget.getBoundingClientRect()
+    const panelWidth = 288
+    setFilterPos({
+      left: Math.max(8, Math.min(rect.left, window.innerWidth - panelWidth - 8)),
+      top: rect.bottom + 4,
+    })
+    setFilterOpen(true)
+  }, [closeFilterPanel, filterOpen])
+
+  const filterOptions = useMemo(() => {
+    const stuff: string[] = []
+    const category: string[] = []
+    const productType: string[] = []
+    const discountPercent: string[] = []
+    for (const product of products) {
+      if (product.stuff.trim()) stuff.push(product.stuff.trim())
+      if (product.category.trim()) category.push(product.category.trim())
+      if (product.product_type.trim()) productType.push(product.product_type.trim())
+      if (product.discount_percent !== null && Number.isFinite(product.discount_percent)) {
+        discountPercent.push(String(product.discount_percent))
+      }
+    }
+    return {
+      stuff: uniqueSorted(stuff),
+      category: uniqueSorted(category),
+      productType: uniqueSorted(productType),
+      discountPercent: uniqueSorted(discountPercent).sort((a, b) => Number(a) - Number(b)),
+    }
+  }, [products])
+
+  const activeFilterCount = countActiveFilters(filters)
+
+  const filteredProducts = useMemo(() => {
+    let rows = products.filter((row) => productMatchesFilters(row, filters))
+    const q = searchNeedle.trim()
+    if (q) rows = rows.filter((row) => productMatchesSearch(row, q))
+    return rows
+  }, [products, searchNeedle, filters])
+
+  const needle = searchNeedle.trim()
+  const hasActiveFiltersOrSearch = Boolean(needle) || activeFilterCount > 0
+
+  useEffect(() => {
+    if (!filterOpen) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeFilterPanel()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [closeFilterPanel, filterOpen])
 
   const closeActionDropdown = useCallback(() => {
     setActionRowId(null)
@@ -78,7 +241,7 @@ export default function ProductsDetailsPageClient() {
       const rect = e.currentTarget.getBoundingClientRect()
       const spaceBelow = window.innerHeight - rect.bottom
       let menuItems = 2
-      if (allowEdit) menuItems += 1
+      if (allowEdit) menuItems += 2
       if (allowDelete) menuItems += 1
       const dropdownH = menuItems * 40 + 12
       const above = spaceBelow < dropdownH + 16
@@ -130,13 +293,29 @@ export default function ProductsDetailsPageClient() {
     setSubmitting(true)
     try {
       if (editing) {
-        await updateProductDetail(editing.id, values, garmentTypeRows)
+        const updated = await updateProductDetail(editing.id, values, garmentTypeRows)
+        setEditing(updated)
       } else {
-        await createProductDetail(values, garmentTypeRows)
+        const created = await createProductDetail(values, garmentTypeRows)
+        setEditing(created)
       }
       await reload()
-      setFormOpen(false)
-      setEditing(null)
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const handleStatusSave = async (status: ProductStatus) => {
+    if (!statusTarget || !allowEdit) return
+    setSubmitting(true)
+    setFormError(null)
+    try {
+      await updateProductDetailStatus(statusTarget.id, status, garmentTypeRows)
+      await reload()
+      setStatusTarget(null)
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'Failed to update status.')
+      throw err
     } finally {
       setSubmitting(false)
     }
@@ -176,6 +355,37 @@ export default function ProductsDetailsPageClient() {
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white lg:text-3xl">Products Details</h1>
         </div>
         <div className={sizeChartToolbarRowClass}>
+          <button
+            type="button"
+            onClick={openFilterPanel}
+            className={`${productFilterButtonClass}${activeFilterCount > 0 ? ' border-primary-500 text-primary-700 dark:border-primary-400 dark:text-primary-300' : ''}`}
+            aria-label="Filter products"
+            aria-expanded={filterOpen}
+            title="Filter"
+          >
+            <Filter className="h-4 w-4" aria-hidden />
+            {activeFilterCount > 0 ? (
+              <span className="absolute -right-1 -top-1 inline-flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-primary-600 px-1 text-[10px] font-semibold text-white">
+                {activeFilterCount}
+              </span>
+            ) : null}
+          </button>
+          <button
+            type="button"
+            onClick={() => downloadProductsShopifyCsv(filteredProducts)}
+            disabled={loading || filteredProducts.length === 0}
+            className="inline-flex box-border h-10 w-10 shrink-0 items-center justify-center rounded-md border border-gray-300 bg-white text-gray-700 shadow-sm transition-colors hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 dark:hover:bg-gray-600"
+            aria-label="Export filtered products to Shopify CSV"
+            title="Export"
+          >
+            <Download className="h-4 w-4" aria-hidden />
+          </button>
+          <ShipmentsSearchField
+            onNeedleChange={handleSearchNeedleChange}
+            placeholder="Search item code, title, stuff…"
+            aria-label="Search products by item code, title, stuff, category, type, or status"
+            className={sizeChartToolbarSearchClass}
+          />
           {loading ? (
             <span className="inline-flex h-10 items-center gap-1.5 rounded-md bg-primary-50 px-2.5 text-sm font-medium text-primary-700 dark:bg-primary-900/30 dark:text-primary-300">
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
@@ -217,7 +427,7 @@ export default function ProductsDetailsPageClient() {
       ) : null}
 
       <div className={sizeChartListTableWrapperClass}>
-        <div className={loading && products.length > 0 ? 'pointer-events-none opacity-70' : ''}>
+        <div className={loading && filteredProducts.length > 0 ? 'pointer-events-none opacity-70' : ''}>
           <div className={sizeChartListTableScrollClass}>
             <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-600" aria-busy={loading}>
               <thead className="sticky top-0 z-[1] bg-gradient-to-r from-primary-700 to-primary-600 text-white">
@@ -282,14 +492,16 @@ export default function ProductsDetailsPageClient() {
                       Loading products…
                     </td>
                   </tr>
-                ) : products.length === 0 ? (
+                ) : filteredProducts.length === 0 ? (
                   <tr>
                     <td colSpan={tableColSpan} className="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
-                      No products yet.{allowEdit ? ' Click Add to create one.' : ''}
+                      {hasActiveFiltersOrSearch
+                        ? 'No products match your search or filters.'
+                        : `No products yet.${allowEdit ? ' Click Add to create one.' : ''}`}
                     </td>
                   </tr>
                 ) : (
-                  products.map((row) => (
+                  filteredProducts.map((row) => (
                     <tr key={row.id} className="group hover:bg-gray-50 dark:hover:bg-gray-700/40">
                       <td
                         className={stickyItemCodeCellClass}
@@ -306,21 +518,23 @@ export default function ProductsDetailsPageClient() {
                           onClick={() => setDetailProduct(row)}
                           className="block max-w-full truncate rounded text-left font-medium text-primary-600 hover:underline focus:outline-none focus:ring-2 focus:ring-primary-500 dark:text-primary-400"
                         >
-                          {row.item_code || '—'}
+                          {row.item_code ? highlightMatch(row.item_code, needle) : '—'}
                         </button>
                       </td>
                       <td
                         className="min-w-[12rem] max-w-[20rem] truncate px-4 py-3 text-sm font-medium text-gray-900 dark:text-gray-100"
                         title={row.title}
                       >
-                        {row.title}
+                        {highlightMatch(row.title, needle)}
                       </td>
-                      <td className="min-w-[8rem] px-4 py-3 text-sm text-gray-700 dark:text-gray-300">{row.stuff || '—'}</td>
-                      <td className="min-w-[7rem] whitespace-nowrap px-4 py-3 text-sm text-gray-700 dark:text-gray-300">
-                        {row.category || '—'}
+                      <td className="min-w-[8rem] px-4 py-3 text-sm text-gray-700 dark:text-gray-300">
+                        {row.stuff ? highlightMatch(row.stuff, needle) : '—'}
                       </td>
                       <td className="min-w-[7rem] whitespace-nowrap px-4 py-3 text-sm text-gray-700 dark:text-gray-300">
-                        {row.product_type || '—'}
+                        {row.category ? highlightMatch(row.category, needle) : '—'}
+                      </td>
+                      <td className="min-w-[7rem] whitespace-nowrap px-4 py-3 text-sm text-gray-700 dark:text-gray-300">
+                        {row.product_type ? highlightMatch(row.product_type, needle) : '—'}
                       </td>
                       <td className="min-w-[7rem] whitespace-nowrap px-4 py-3 text-sm text-gray-700 dark:text-gray-300">
                         {formatProductPrice(row.retail_price)}
@@ -335,7 +549,9 @@ export default function ProductsDetailsPageClient() {
                         {formatDisplayDate(row.updated_at)}
                       </td>
                       <td className="min-w-[7rem] whitespace-nowrap px-4 py-3 text-sm">
-                        <span className={productStatusBadgeClass(row.status)}>{row.status}</span>
+                        <span className={productStatusBadgeClass(normalizeProductStatus(row.status))}>
+                          {highlightMatch(normalizeProductStatus(row.status), needle)}
+                        </span>
                       </td>
                       {showActions ? (
                         <td
@@ -379,6 +595,136 @@ export default function ProductsDetailsPageClient() {
         onClose={() => setDetailProduct(null)}
       />
 
+      <ProductStatusModal
+        open={statusTarget !== null}
+        product={statusTarget}
+        submitting={submitting}
+        onClose={() => !submitting && setStatusTarget(null)}
+        onSave={handleStatusSave}
+      />
+
+      {typeof document !== 'undefined' &&
+        filterOpen &&
+        filterPos &&
+        createPortal(
+          <>
+            <div className="fixed inset-0 z-[100]" onClick={closeFilterPanel} aria-hidden />
+            <div
+              className="fixed z-[101] w-72 rounded-lg border border-gray-200 bg-white p-4 shadow-lg dark:border-gray-600 dark:bg-gray-800"
+              style={{ left: filterPos.left, top: filterPos.top }}
+              role="dialog"
+              aria-label="Product filters"
+            >
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">Filters</p>
+                {activeFilterCount > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => setFilters(EMPTY_PRODUCT_FILTERS)}
+                    className="text-xs font-medium text-primary-600 hover:underline dark:text-primary-400"
+                  >
+                    Clear all
+                  </button>
+                ) : null}
+              </div>
+              <div className="space-y-3">
+                <div>
+                  <label htmlFor="product-filter-status" className="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-300">
+                    Status
+                  </label>
+                  <select
+                    id="product-filter-status"
+                    value={filters.status}
+                    onChange={(e) => setFilters((prev) => ({ ...prev, status: e.target.value }))}
+                    className={productFilterSelectClass}
+                  >
+                    <option value="">All statuses</option>
+                    <option value={PRODUCT_STATUS.pending}>{PRODUCT_STATUS.pending}</option>
+                    <option value={PRODUCT_STATUS.processing}>{PRODUCT_STATUS.processing}</option>
+                    <option value={PRODUCT_STATUS.updated}>{PRODUCT_STATUS.updated}</option>
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="product-filter-category" className="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-300">
+                    Category
+                  </label>
+                  <select
+                    id="product-filter-category"
+                    value={filters.category}
+                    onChange={(e) => setFilters((prev) => ({ ...prev, category: e.target.value }))}
+                    className={productFilterSelectClass}
+                  >
+                    <option value="">All categories</option>
+                    {filterOptions.category.map((value) => (
+                      <option key={value} value={value}>
+                        {value}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="product-filter-stuff" className="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-300">
+                    Stuff
+                  </label>
+                  <select
+                    id="product-filter-stuff"
+                    value={filters.stuff}
+                    onChange={(e) => setFilters((prev) => ({ ...prev, stuff: e.target.value }))}
+                    className={productFilterSelectClass}
+                  >
+                    <option value="">All stuff</option>
+                    {filterOptions.stuff.map((value) => (
+                      <option key={value} value={value}>
+                        {value}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="product-filter-type" className="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-300">
+                    Type
+                  </label>
+                  <select
+                    id="product-filter-type"
+                    value={filters.productType}
+                    onChange={(e) => setFilters((prev) => ({ ...prev, productType: e.target.value }))}
+                    className={productFilterSelectClass}
+                  >
+                    <option value="">All types</option>
+                    {filterOptions.productType.map((value) => (
+                      <option key={value} value={value}>
+                        {value}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label
+                    htmlFor="product-filter-discount"
+                    className="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-300"
+                  >
+                    Discount %
+                  </label>
+                  <select
+                    id="product-filter-discount"
+                    value={filters.discountPercent}
+                    onChange={(e) => setFilters((prev) => ({ ...prev, discountPercent: e.target.value }))}
+                    className={productFilterSelectClass}
+                  >
+                    <option value="">All discounts</option>
+                    {filterOptions.discountPercent.map((value) => (
+                      <option key={value} value={value}>
+                        {formatDiscountPercent(Number(value))}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </div>
+          </>,
+          document.body
+        )}
+
       {typeof document !== 'undefined' &&
         actionRowId &&
         actionDropdownPos &&
@@ -405,17 +751,6 @@ export default function ProductsDetailsPageClient() {
                       <Eye className="h-4 w-4" aria-hidden />
                       View
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        closeActionDropdown()
-                        downloadProductShopifyCsv(row)
-                      }}
-                      className="flex w-full items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700"
-                    >
-                      <Download className="h-4 w-4" aria-hidden />
-                      Export
-                    </button>
                     {allowEdit ? (
                       <button
                         type="button"
@@ -429,6 +764,30 @@ export default function ProductsDetailsPageClient() {
                         Edit
                       </button>
                     ) : null}
+                    {allowEdit ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          closeActionDropdown()
+                          setStatusTarget(row)
+                        }}
+                        className="flex w-full items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700"
+                      >
+                        <Tag className="h-4 w-4" aria-hidden />
+                        Status
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        closeActionDropdown()
+                        downloadProductShopifyCsv(row)
+                      }}
+                      className="flex w-full items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700"
+                    >
+                      <Download className="h-4 w-4" aria-hidden />
+                      Export
+                    </button>
                     {allowDelete ? (
                       <button
                         type="button"
