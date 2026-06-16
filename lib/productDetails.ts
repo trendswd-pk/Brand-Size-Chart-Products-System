@@ -44,6 +44,7 @@ export type ProductDetail = {
   discount_percent: number | null
   sale_price: number | null
   retail_price: number | null
+  variant_grams: number | null
   body_html: string
   description_data: ProductDescriptionData
   variants_data: ProductVariantsData
@@ -61,12 +62,13 @@ export type ProductDetailInput = {
   discount_percent?: string | number | null
   sale_price?: string | number | null
   retail_price?: string | number | null
+  variant_grams?: string | number | null
   description_data?: ProductDescriptionData
   variants_data?: ProductVariantsData
 }
 
 const PRODUCT_DETAIL_SELECT =
-  'id, title, item_code, stuff, product_type, category, status, discount_percent, sale_price, retail_price, body_html, description_data, variants_data, created_at, updated_at'
+  'id, title, item_code, stuff, product_type, category, status, discount_percent, sale_price, retail_price, variant_grams, body_html, description_data, variants_data, created_at, updated_at'
 
 function parseOptionalText(value: unknown): string {
   return String(value ?? '').trim()
@@ -85,6 +87,7 @@ function rowToProductDetail(row: Record<string, unknown>, garmentTypeRows: Garme
   const discount = row.discount_percent
   const sale = row.sale_price
   const retail = row.retail_price
+  const grams = row.variant_grams
   const description_data = normalizeDescriptionData(row.description_data, garmentTypeRows)
   const variants_data = normalizeProductVariantsData(row.variants_data)
   return {
@@ -98,6 +101,7 @@ function rowToProductDetail(row: Record<string, unknown>, garmentTypeRows: Garme
     discount_percent: discount === null || discount === undefined || discount === '' ? null : Number(discount),
     sale_price: sale === null || sale === undefined || sale === '' ? null : Number(sale),
     retail_price: retail === null || retail === undefined || retail === '' ? null : Number(retail),
+    variant_grams: grams === null || grams === undefined || grams === '' ? null : Number(grams),
     body_html: String(row.body_html ?? ''),
     description_data,
     variants_data,
@@ -129,6 +133,7 @@ function buildPayload(input: ProductDetailInput, garmentTypeRows: GarmentTypeRow
     discount_percent: parsePrice(input.discount_percent, 'Discount percent'),
     sale_price: parsePrice(input.sale_price, 'Sale price'),
     retail_price: parsePrice(input.retail_price, 'Retail price'),
+    variant_grams: parsePrice(input.variant_grams, 'Variant grams'),
     body_html,
     description_data,
     variants_data,

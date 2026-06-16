@@ -230,6 +230,7 @@ CREATE TABLE IF NOT EXISTS public.product_details (
   discount_percent numeric(5, 2),
   sale_price numeric(12, 2),
   retail_price numeric(12, 2),
+  variant_grams numeric(10, 2),
   body_html text NOT NULL DEFAULT '',
   description_data jsonb NOT NULL DEFAULT '{}'::jsonb,
   variants_data jsonb NOT NULL DEFAULT '{"colors":[],"color_codes":{},"sizes":[],"rows":[],"price_adjustment":"","discount_percent":""}'::jsonb,
@@ -244,6 +245,7 @@ ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS status text NOT NULL
 ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS discount_percent numeric(5, 2);
 ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS sale_price numeric(12, 2);
 ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS retail_price numeric(12, 2);
+ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS variant_grams numeric(10, 2);
 ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS body_html text NOT NULL DEFAULT '';
 ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS description_data jsonb NOT NULL DEFAULT '{}'::jsonb;
 ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS variants_data jsonb NOT NULL DEFAULT '{"colors":[],"color_codes":{},"sizes":[],"rows":[],"price_adjustment":"","discount_percent":""}'::jsonb;

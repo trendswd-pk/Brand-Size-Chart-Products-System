@@ -6,6 +6,7 @@ import { useSizeVariants } from '@/context/SizeVariantsContext'
 import { sizeChartCheckboxClass } from '@/components/size-chart/sizeChartStyles'
 import { sortSizeLabels } from '@/lib/sizeVariants'
 import {
+  applyVariantSkus,
   formatVariantLabel,
   resolveSizeChartCategory,
   syncProductVariantRows,
@@ -23,6 +24,7 @@ type ProductVariantsTabProps = {
   data: ProductVariantsData
   onChange: (next: ProductVariantsData) => void
   category: string
+  itemCode?: string
   defaultSalePrice?: string
   defaultRetailPrice?: string
   discountPercent?: string
@@ -276,6 +278,7 @@ export default function ProductVariantsTab({
   data,
   onChange,
   category,
+  itemCode = '',
   defaultSalePrice = '',
   defaultRetailPrice = '',
   discountPercent = '',
@@ -341,16 +344,30 @@ export default function ProductVariantsTab({
   }, [sizeCategory, autoSizesKey, data.sizes.length])
 
   useEffect(() => {
+    if (data.rows.length === 0) return
+    const nextRows = applyVariantSkus(data.rows, itemCode, data.color_codes)
+    const same = nextRows.every((row, index) => row.sku === data.rows[index]?.sku)
+    if (same) return
+    onChange({ ...data, rows: nextRows })
+  }, [data, itemCode, onChange])
+
+  useEffect(() => {
     const baseRetail = Number(defaultRetailPrice ?? '')
     const step = Number(data.price_adjustment ?? '')
     if (!Number.isFinite(baseRetail) || baseRetail < 0) return
     if (!Number.isFinite(step) || step < 0) return
     if (data.rows.length === 0) return
 
-    const adjustedRows = data.rows.map((row, index) => ({
-      ...row,
-      retail_price: formatMoneyInput(baseRetail + step * index),
-    }))
+    const colorIndices = new Map<string, number>()
+    const adjustedRows = data.rows.map((row) => {
+      const key = colorCodeKey(row.color)
+      const colorIndex = colorIndices.get(key) ?? 0
+      colorIndices.set(key, colorIndex + 1)
+      return {
+        ...row,
+        retail_price: formatMoneyInput(baseRetail + step * colorIndex),
+      }
+    })
     const same = adjustedRows.every((row, index) => row.retail_price === data.rows[index]?.retail_price)
     if (same) return
     onChange({ ...data, rows: adjustedRows })
@@ -516,10 +533,11 @@ export default function ProductVariantsTab({
                     <input
                       type="text"
                       value={row.sku}
-                      onChange={(e) => updateVariantRow(index, { sku: e.target.value })}
-                      placeholder="Optional SKU"
-                      className={tableInputClass}
+                      readOnly
+                      placeholder={itemCode.trim() ? 'Auto from item code + color + size' : 'Set item code on Details tab'}
+                      className={`${tableInputClass} cursor-default bg-gray-50 dark:bg-gray-600/50`}
                       disabled={disabled}
+                      tabIndex={-1}
                     />
                   </td>
                   <td className="px-3 py-2">

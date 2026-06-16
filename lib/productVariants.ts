@@ -155,6 +155,28 @@ export function formatVariantLabel(row: ProductVariantRow): string {
   return `${row.color} / ${size}`
 }
 
+/** SKU pattern: {Item Code}-{Color Code}-{Size} e.g. 9792-IG-WHT-S */
+export function buildVariantSku(itemCode: string, colorCode: string, size: string): string {
+  const item = itemCode.trim()
+  const code = colorCode.trim().toUpperCase()
+  const sizeLabel = size.trim().toUpperCase()
+  if (!item || !code) return ''
+  const parts = [item, code]
+  if (sizeLabel) parts.push(sizeLabel)
+  return parts.join('-')
+}
+
+export function applyVariantSkus(
+  rows: ProductVariantRow[],
+  itemCode: string,
+  colorCodes: Record<string, string>
+): ProductVariantRow[] {
+  return rows.map((row) => ({
+    ...row,
+    sku: buildVariantSku(itemCode, colorCodes[colorKey(row.color)] ?? '', row.size),
+  }))
+}
+
 export function countProductVariants(data: ProductVariantsData): number {
   return data.rows.length
 }

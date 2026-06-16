@@ -69,6 +69,7 @@ const EMPTY_VALUES: ProductDetailInput = {
   discount_percent: '',
   sale_price: '',
   retail_price: '',
+  variant_grams: '',
 }
 
 function priceInputValue(value: number | null | undefined): string {
@@ -118,6 +119,7 @@ export default function ProductEntryForm({
         discount_percent: priceInputValue(editing.discount_percent),
         sale_price: priceInputValue(editing.sale_price),
         retail_price: priceInputValue(editing.retail_price),
+        variant_grams: priceInputValue(editing.variant_grams),
       })
       setDescriptionData(withAutoDescriptionFields(editing.description_data, garmentTypeRows))
       setVariantsData(editing.variants_data)
@@ -413,6 +415,30 @@ export default function ProductEntryForm({
                     />
                   </div>
                 </div>
+
+                <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div className="min-w-0">
+                    <label
+                      htmlFor="product-variant-grams"
+                      className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300"
+                    >
+                      Variant Grams
+                    </label>
+                    <input
+                      id="product-variant-grams"
+                      type="number"
+                      min="0"
+                      step="1"
+                      inputMode="numeric"
+                      value={values.variant_grams ?? ''}
+                      onChange={(e) => setValues((prev) => ({ ...prev, variant_grams: e.target.value }))}
+                      placeholder="e.g. 450"
+                      className={inputClass}
+                      disabled={submitting}
+                    />
+                  </div>
+                </div>
+
                 <p className="text-xs text-gray-500 dark:text-gray-400">
                   Title is used as the bold header line in Shopify description. Category drives Variants size presets.
                 </p>
@@ -553,6 +579,7 @@ export default function ProductEntryForm({
                   data={variantsData}
                   onChange={setVariantsData}
                   category={values.category ?? ''}
+                  itemCode={values.item_code ?? ''}
                   defaultSalePrice={String(values.sale_price ?? '')}
                   defaultRetailPrice={String(values.retail_price ?? '')}
                   discountPercent={String(values.discount_percent ?? '')}

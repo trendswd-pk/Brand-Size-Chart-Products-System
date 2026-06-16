@@ -47,6 +47,14 @@ export default function ProductDetailModal({ open, product, onClose }: ProductDe
             <DetailField label="Discount %" value={formatProductPrice(product.discount_percent)} />
             <DetailField label="Sale Price" value={formatProductPrice(product.sale_price)} />
             <DetailField label="Retail Price" value={formatProductPrice(product.retail_price)} />
+            <DetailField
+              label="Variant Grams"
+              value={
+                product.variant_grams === null || !Number.isFinite(product.variant_grams)
+                  ? ''
+                  : `${product.variant_grams} g`
+              }
+            />
             <DetailField label="Variants" value={variantCount > 0 ? String(variantCount) : '—'} />
             <DetailField label="Created" value={formatDisplayDate(product.created_at)} />
             <DetailField label="Updated" value={formatDisplayDate(product.updated_at)} />
