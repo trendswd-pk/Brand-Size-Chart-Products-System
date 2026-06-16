@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Eye, Loader2, MoreVertical, Pencil, Plus, Trash2 } from 'lucide-react'
+import { Eye, Loader2, MoreVertical, Pencil, Plus, Trash2, Download } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
 import { useSizeVariants } from '@/context/SizeVariantsContext'
 import ProductEntryForm from '@/components/products-details/ProductEntryForm'
@@ -18,6 +18,7 @@ import {
   type ProductDetail,
   type ProductDetailInput,
 } from '@/lib/productDetails'
+import { downloadProductShopifyCsv } from '@/lib/productShopifyExport'
 import {
   sizeChartListTableScrollClass,
   sizeChartListTableWrapperClass,
@@ -69,7 +70,7 @@ export default function ProductsDetailsPageClient() {
       }
       const rect = e.currentTarget.getBoundingClientRect()
       const spaceBelow = window.innerHeight - rect.bottom
-      let menuItems = 1
+      let menuItems = 2
       if (allowEdit) menuItems += 1
       if (allowDelete) menuItems += 1
       const dropdownH = menuItems * 40 + 12
@@ -335,6 +336,17 @@ export default function ProductsDetailsPageClient() {
                     >
                       <Eye className="h-4 w-4" aria-hidden />
                       View
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        closeActionDropdown()
+                        downloadProductShopifyCsv(row)
+                      }}
+                      className="flex w-full items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700"
+                    >
+                      <Download className="h-4 w-4" aria-hidden />
+                      Export
                     </button>
                     {allowEdit ? (
                       <button

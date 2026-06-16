@@ -1,0 +1,219 @@
+import type { ProductDetail } from '@/lib/productDetails'
+import type { ProductVariantRow } from '@/lib/productVariants'
+
+const SHOPIFY_EXPORT_VENDOR = 'Sha Posh Textile'
+const SHOPIFY_EXPORT_PRODUCT_CATEGORY = 'Apparel & Accessories > Clothing'
+
+/** Shopify product import CSV columns (compatible with standard template). */
+const SHOPIFY_CSV_HEADERS = [
+  'Handle',
+  'Title',
+  'Body (HTML)',
+  'Vendor',
+  'Product Category',
+  'Type',
+  'Tags',
+  'Published',
+  'Option1 Name',
+  'Option1 Value',
+  'Option2 Name',
+  'Option2 Value',
+  'Option3 Name',
+  'Option3 Value',
+  'Variant SKU',
+  'Variant Grams',
+  'Variant Inventory Tracker',
+  'Variant Inventory Qty',
+  'Variant Inventory Policy',
+  'Variant Fulfillment Service',
+  'Variant Price',
+  'Variant Compare At Price',
+  'Variant Requires Shipping',
+  'Variant Taxable',
+  'Image Src',
+  'Gift Card',
+  'Status',
+] as const
+
+const PRODUCT_LEVEL_COLUMNS = new Set<string>([
+  'Title',
+  'Body (HTML)',
+  'Vendor',
+  'Product Category',
+  'Type',
+  'Tags',
+  'Published',
+  'Gift Card',
+  'Status',
+  'Image Src',
+])
+
+function escapeCsvCell(value: string): string {
+  if (/[",\n\r]/.test(value)) return `"${value.replace(/"/g, '""')}"`
+  return value
+}
+
+function slugifyHandlePart(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+}
+
+/** Shopify handle from Details Title + Item Code, e.g. 9792-IG + 9792-IG-S.P.ORZ → 9792-ig-9792-ig-sp-orz */
+export function productToShopifyHandle(title: string, itemCode: string): string {
+  const parts = [itemCode, title].map(slugifyHandlePart).filter(Boolean)
+  if (parts.length === 0) return 'product'
+  return parts.join('-')
+}
+
+/** @deprecated Use productToShopifyHandle(title, itemCode) */
+export function productTitleToHandle(title: string): string {
+  return productToShopifyHandle(title, '')
+}
+
+function formatShopifyPrice(value: number | string | null | undefined): string {
+  if (value === null || value === undefined || value === '') return ''
+  const n = typeof value === 'number' ? value : Number(value)
+  if (!Number.isFinite(n) || n < 0) return ''
+  return (Math.round(n * 100) / 100).toFixed(2)
+}
+
+function formatVariantGrams(value: number | null | undefined): string {
+  if (value === null || value === undefined || !Number.isFinite(value) || value < 0) return ''
+  return String(Math.round(value))
+}
+
+function productUsesSizeOption(rows: ProductVariantRow[], sizes: string[]): boolean {
+  if (sizes.length > 0) return true
+  return rows.some((row) => row.size.trim())
+}
+
+function buildProductLevelFields(product: ProductDetail, handle: string): Record<string, string> {
+  const tags = [product.category, product.stuff].filter(Boolean).join(', ')
+  return {
+    Handle: handle,
+    Title: product.title,
+    'Body (HTML)': product.body_html,
+    Vendor: SHOPIFY_EXPORT_VENDOR,
+    'Product Category': SHOPIFY_EXPORT_PRODUCT_CATEGORY,
+    Type: product.product_type.trim(),
+    Tags: tags,
+    Published: 'TRUE',
+    'Gift Card': 'FALSE',
+    Status: 'active',
+    'Image Src': '',
+  }
+}
+
+function buildVariantLevelFields(
+  product: ProductDetail,
+  variant: ProductVariantRow,
+  hasSizeOption: boolean
+): Record<string, string> {
+  const sale =
+    variant.sale_price.trim() !== ''
+      ? variant.sale_price
+      : product.sale_price !== null
+        ? String(product.sale_price)
+        : ''
+  const retail =
+    variant.retail_price.trim() !== ''
+      ? variant.retail_price
+      : product.retail_price !== null
+        ? String(product.retail_price)
+        : ''
+
+  return {
+    'Option1 Name': 'Color',
+    'Option1 Value': variant.color,
+    'Option2 Name': hasSizeOption ? 'Size' : '',
+    'Option2 Value': hasSizeOption ? variant.size : '',
+    'Option3 Name': '',
+    'Option3 Value': '',
+    'Variant SKU': variant.sku,
+    'Variant Grams': formatVariantGrams(product.variant_grams),
+    'Variant Inventory Tracker': 'shopify',
+    'Variant Inventory Qty': '0',
+    'Variant Inventory Policy': 'deny',
+    'Variant Fulfillment Service': 'manual',
+    'Variant Price': formatShopifyPrice(sale),
+    'Variant Compare At Price': formatShopifyPrice(retail),
+    'Variant Requires Shipping': 'TRUE',
+    'Variant Taxable': 'FALSE',
+  }
+}
+
+function buildDefaultVariantFields(product: ProductDetail): Record<string, string> {
+  return {
+    'Option1 Name': '',
+    'Option1 Value': '',
+    'Option2 Name': '',
+    'Option2 Value': '',
+    'Option3 Name': '',
+    'Option3 Value': '',
+    'Variant SKU': product.item_code,
+    'Variant Grams': formatVariantGrams(product.variant_grams),
+    'Variant Inventory Tracker': 'shopify',
+    'Variant Inventory Qty': '0',
+    'Variant Inventory Policy': 'deny',
+    'Variant Fulfillment Service': 'manual',
+    'Variant Price': formatShopifyPrice(product.sale_price),
+    'Variant Compare At Price': formatShopifyPrice(product.retail_price),
+    'Variant Requires Shipping': 'TRUE',
+    'Variant Taxable': 'FALSE',
+  }
+}
+
+function buildCsvRow(values: Record<string, string>): string {
+  return SHOPIFY_CSV_HEADERS.map((header) => escapeCsvCell(values[header] ?? '')).join(',')
+}
+
+export function productToShopifyCsv(product: ProductDetail): string {
+  const handle = productToShopifyHandle(product.title, product.item_code)
+  const productFields = buildProductLevelFields(product, handle)
+  const variantRows = product.variants_data.rows
+  const hasSizeOption = productUsesSizeOption(variantRows, product.variants_data.sizes)
+
+  const lines = [SHOPIFY_CSV_HEADERS.join(',')]
+
+  if (variantRows.length === 0) {
+    lines.push(buildCsvRow({ ...productFields, ...buildDefaultVariantFields(product) }))
+    return lines.join('\n')
+  }
+
+  variantRows.forEach((variant, index) => {
+    const variantFields = buildVariantLevelFields(product, variant, hasSizeOption)
+    if (index === 0) {
+      lines.push(buildCsvRow({ ...productFields, ...variantFields }))
+      return
+    }
+
+    const followUpRow: Record<string, string> = { Handle: handle }
+    for (const header of SHOPIFY_CSV_HEADERS) {
+      if (header === 'Handle') continue
+      if (PRODUCT_LEVEL_COLUMNS.has(header)) {
+        followUpRow[header] = ''
+        continue
+      }
+      followUpRow[header] = variantFields[header] ?? ''
+    }
+    lines.push(buildCsvRow(followUpRow))
+  })
+
+  return lines.join('\n')
+}
+
+export function downloadProductShopifyCsv(product: ProductDetail): void {
+  const csv = `\uFEFF${productToShopifyCsv(product)}`
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `${productToShopifyHandle(product.title, product.item_code)}-shopify.csv`
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  URL.revokeObjectURL(url)
+}
