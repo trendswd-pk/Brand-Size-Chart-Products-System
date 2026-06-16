@@ -166,6 +166,16 @@ export default function ProductsDetailsPageClient() {
     setSearchNeedle(needle)
   }, [])
 
+  useEffect(() => {
+    const statusParam = new URLSearchParams(window.location.search).get('status')
+    const allowed = new Set(Object.values(PRODUCT_STATUS))
+    if (statusParam && allowed.has(statusParam as ProductStatus)) {
+      setFilters((prev) => ({ ...prev, status: statusParam }))
+      return
+    }
+    setFilters((prev) => ({ ...prev, status: '' }))
+  }, [])
+
   const closeFilterPanel = useCallback(() => {
     setFilterOpen(false)
     setFilterPos(null)
