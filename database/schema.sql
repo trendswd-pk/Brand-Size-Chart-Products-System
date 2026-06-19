@@ -63,6 +63,7 @@ CROSS JOIN (
     ('products-details'),
     ('women-size-chart'),
     ('kids-size-chart'),
+    ('pos-stock'),
     ('settings'),
     ('settings-variants'),
     ('settings-measurements'),
@@ -253,6 +254,33 @@ CREATE INDEX IF NOT EXISTS idx_product_details_category ON public.product_detail
 CREATE INDEX IF NOT EXISTS idx_product_details_updated ON public.product_details (updated_at DESC);
 
 -- -----------------------------------------------------------------------------
+-- 6b. POS stock (POS Stock page)
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.pos_stock (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  name text NOT NULL,
+  sku text,
+  barcode text,
+  category text,
+  product_type text,
+  size text,
+  color text,
+  stuff text,
+  quantity integer NOT NULL DEFAULT 0 CHECK (quantity >= 0),
+  base_price numeric(12, 2),
+  discount_percent numeric(5, 2),
+  sale_price numeric(12, 2),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_pos_stock_name ON public.pos_stock (name);
+CREATE INDEX IF NOT EXISTS idx_pos_stock_sku ON public.pos_stock (sku);
+CREATE INDEX IF NOT EXISTS idx_pos_stock_barcode ON public.pos_stock (barcode);
+CREATE INDEX IF NOT EXISTS idx_pos_stock_category ON public.pos_stock (category);
+CREATE INDEX IF NOT EXISTS idx_pos_stock_updated ON public.pos_stock (updated_at DESC);
+
+-- -----------------------------------------------------------------------------
 -- 7. Updated-at triggers
 -- -----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.set_product_details_updated_at()
@@ -281,6 +309,19 @@ CREATE TRIGGER trg_size_charts_updated_at
   BEFORE UPDATE ON public.size_charts
   FOR EACH ROW EXECUTE FUNCTION public.set_size_charts_updated_at();
 
+CREATE OR REPLACE FUNCTION public.set_pos_stock_updated_at()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  NEW.updated_at = now();
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_pos_stock_updated_at ON public.pos_stock;
+CREATE TRIGGER trg_pos_stock_updated_at
+  BEFORE UPDATE ON public.pos_stock
+  FOR EACH ROW EXECUTE FUNCTION public.set_pos_stock_updated_at();
+
 -- -----------------------------------------------------------------------------
 -- 8. Schema upgrades (safe when re-running on older databases)
 -- -----------------------------------------------------------------------------
@@ -302,6 +343,24 @@ ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS body_html text NOT N
 ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS description_data jsonb NOT NULL DEFAULT '{}'::jsonb;
 ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS variants_data jsonb NOT NULL DEFAULT '{"colors":[],"color_codes":{},"sizes":[],"rows":[],"price_adjustment":"","discount_percent":""}'::jsonb;
 
+CREATE TABLE IF NOT EXISTS public.pos_stock (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  name text NOT NULL,
+  sku text,
+  barcode text,
+  category text,
+  product_type text,
+  size text,
+  color text,
+  stuff text,
+  quantity integer NOT NULL DEFAULT 0 CHECK (quantity >= 0),
+  base_price numeric(12, 2),
+  discount_percent numeric(5, 2),
+  sale_price numeric(12, 2),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
 ALTER TABLE public.product_details DROP CONSTRAINT IF EXISTS product_details_status_check;
 ALTER TABLE public.product_details ADD CONSTRAINT product_details_status_check
   CHECK (status IN ('Pending', 'Processing', 'Updated'));
@@ -322,6 +381,7 @@ ALTER TABLE public.shirt_measurements ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.bottom_measurements ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.dupatta_measurements ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.product_details ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.pos_stock ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.size_charts ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "Allow anon read women_sizes" ON public.women_sizes;
@@ -387,6 +447,15 @@ CREATE POLICY "Allow anon update product_details" ON public.product_details FOR 
 DROP POLICY IF EXISTS "Allow anon delete product_details" ON public.product_details;
 CREATE POLICY "Allow anon delete product_details" ON public.product_details FOR DELETE TO anon USING (true);
 
+DROP POLICY IF EXISTS "Allow anon read pos_stock" ON public.pos_stock;
+CREATE POLICY "Allow anon read pos_stock" ON public.pos_stock FOR SELECT TO anon USING (true);
+DROP POLICY IF EXISTS "Allow anon insert pos_stock" ON public.pos_stock;
+CREATE POLICY "Allow anon insert pos_stock" ON public.pos_stock FOR INSERT TO anon WITH CHECK (true);
+DROP POLICY IF EXISTS "Allow anon update pos_stock" ON public.pos_stock;
+CREATE POLICY "Allow anon update pos_stock" ON public.pos_stock FOR UPDATE TO anon USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS "Allow anon delete pos_stock" ON public.pos_stock;
+CREATE POLICY "Allow anon delete pos_stock" ON public.pos_stock FOR DELETE TO anon USING (true);
+
 DROP POLICY IF EXISTS "Allow anon read size_charts" ON public.size_charts;
 CREATE POLICY "Allow anon read size_charts" ON public.size_charts FOR SELECT TO anon USING (true);
 DROP POLICY IF EXISTS "Allow anon insert size_charts" ON public.size_charts;
@@ -412,6 +481,7 @@ GRANT ALL ON public.shirt_measurements TO anon, service_role;
 GRANT ALL ON public.bottom_measurements TO anon, service_role;
 GRANT ALL ON public.dupatta_measurements TO anon, service_role;
 GRANT ALL ON public.product_details TO anon, service_role;
+GRANT ALL ON public.pos_stock TO anon, service_role;
 GRANT ALL ON public.size_charts TO anon, service_role;
 
 -- -----------------------------------------------------------------------------

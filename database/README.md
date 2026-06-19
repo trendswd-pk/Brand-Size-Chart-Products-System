@@ -18,6 +18,7 @@ That creates:
 | Settings | `women_sizes`, `kids_sizes`, `garment_types`, `shirt_measurements`, `bottom_measurements`, `dupatta_measurements` |
 | Size charts | `size_charts` |
 | Products | `product_details` |
+| POS stock | `pos_stock` |
 
 Default admin account (change after first login):
 

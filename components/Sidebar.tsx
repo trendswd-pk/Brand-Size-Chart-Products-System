@@ -8,6 +8,7 @@ import {
   Package,
   Shirt,
   Baby,
+  Warehouse,
   Settings,
   ChevronDown,
   Sun,
@@ -127,6 +128,12 @@ export default function Sidebar({ open = false, onClose }: SidebarProps) {
         path: '/kids-size-chart',
         pageKey: 'kids-size-chart',
         icon: Baby,
+      },
+      {
+        name: 'POS Stock',
+        path: '/pos-stock',
+        pageKey: 'pos-stock',
+        icon: Warehouse,
       },
       {
         name: 'Settings',
