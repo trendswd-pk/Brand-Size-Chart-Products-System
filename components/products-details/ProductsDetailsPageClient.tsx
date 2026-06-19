@@ -511,9 +511,9 @@ export default function ProductsDetailsPageClient() {
   const tableColSpan = showActions ? 11 : 10
 
   const stickyItemCodeHeaderClass =
-    'sticky left-0 z-[6] bg-primary-700 px-4 py-4 text-left text-xs font-semibold uppercase tracking-wider truncate shadow-[1px_0_0_rgba(255,255,255,0.18)]'
+    'sticky left-0 z-[30] bg-primary-700 px-4 py-4 text-left text-xs font-semibold uppercase tracking-wider truncate shadow-[1px_0_0_rgba(255,255,255,0.18)]'
   const stickyActionHeaderClass =
-    'sticky right-0 z-[6] bg-primary-600 px-4 py-4 text-right text-xs font-semibold uppercase tracking-wider whitespace-nowrap shadow-[-1px_0_0_rgba(255,255,255,0.18)]'
+    'sticky right-0 z-[30] bg-primary-600 px-4 py-4 text-right text-xs font-semibold uppercase tracking-wider whitespace-nowrap shadow-[-1px_0_0_rgba(255,255,255,0.18)]'
   const stickyItemCodeCellClass =
     'sticky left-0 z-[2] truncate bg-white px-4 py-3 text-sm font-medium text-gray-900 shadow-[1px_0_0_rgba(229,231,235,0.9)] group-hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-100 dark:shadow-[1px_0_0_rgba(75,85,99,0.85)] dark:group-hover:bg-gray-700/40'
   const stickyActionCellClass =
@@ -776,9 +776,9 @@ export default function ProductsDetailsPageClient() {
 
       <div className={`hidden lg:block ${sizeChartListTableWrapperClass}`}>
         <div className={loading && filteredProducts.length > 0 ? 'pointer-events-none opacity-70' : ''}>
-          <div className={sizeChartListTableScrollClass}>
+          <div className={`${sizeChartListTableScrollClass} relative`}>
             <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-600" aria-busy={loading}>
-              <thead className="sticky top-0 z-[1] bg-gradient-to-r from-primary-700 to-primary-600 text-white">
+              <thead className="sticky top-0 z-[20] bg-gradient-to-r from-primary-700 to-primary-600 text-white">
                 <tr>
                   <th
                     className={stickyItemCodeHeaderClass}
