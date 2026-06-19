@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronLeft, ChevronRight, Loader2, MoreVertical, Pencil, Plus, Trash2, Upload } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Columns2, Filter, Loader2, MoreVertical, Pencil, Plus, RefreshCw, Trash2, Upload } from 'lucide-react'
 import { ShipmentsSearchField } from '@/components/ShipmentsSearchField'
 import PosStockEntryForm from '@/components/pos-stock/PosStockEntryForm'
 import PosStockImportModal from '@/components/pos-stock/PosStockImportModal'
@@ -24,11 +24,25 @@ import {
   fetchPosStockItems,
   formatPosStockDiscount,
   formatPosStockPrice,
+  patchPosStockCache,
+  readPosStockCache,
   updatePosStockItem,
   type PosStockInput,
   type PosStockItem,
 } from '@/lib/posStock'
 import { readPosStockImportSheet, type PosStockImportSheet } from '@/lib/posStockImport'
+import { formatPosStockShopifyStatus, verifyPosStockWithShopify } from '@/lib/posStockShopify'
+import PosStockColumnHeaderMenu from '@/components/pos-stock/PosStockColumnHeaderMenu'
+import {
+  comparePosStockByColumn,
+  countHiddenPosStockColumns,
+  getDefaultVisiblePosStockColumns,
+  POS_STOCK_TABLE_COLUMNS,
+  posStockColumnFilterMatches,
+  type PosStockColumnFilters,
+  type PosStockColumnKey,
+  type PosStockColumnSort,
+} from '@/lib/posStockTableColumns'
 import {
   DEFAULT_SIZE_CHART_PAGE_SIZE,
   SIZE_CHART_STICKY_ACTION_WIDTH_PX,
@@ -55,6 +69,146 @@ const mobileCardClass =
 const mobileFieldLabelClass =
   'text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400'
 
+type ShopifyStatusFilter = 'all' | 'on_shopify' | 'not_on_shopify' | 'no_sku' | 'unchecked'
+
+type PosStockListFilters = {
+  shopifyStatus: ShopifyStatusFilter
+  hideZeroQuantity: boolean
+}
+
+const EMPTY_POS_STOCK_FILTERS: PosStockListFilters = {
+  shopifyStatus: 'all',
+  hideZeroQuantity: false,
+}
+
+const posStockFilterSelectClass =
+  'box-border h-9 w-full rounded-md border border-gray-300 bg-white px-2.5 text-sm text-gray-900 shadow-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100'
+
+const posStockFilterButtonClass =
+  'relative inline-flex box-border h-10 w-10 shrink-0 items-center justify-center rounded-md border border-gray-300 bg-white text-gray-700 shadow-sm transition-colors hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-primary-500 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 dark:hover:bg-gray-600'
+
+function countActivePosStockFilters(filters: PosStockListFilters): number {
+  let count = 0
+  if (filters.shopifyStatus !== 'all') count += 1
+  if (filters.hideZeroQuantity) count += 1
+  return count
+}
+
+type PosStockFilterFieldsProps = {
+  filters: PosStockListFilters
+  setFilters: React.Dispatch<React.SetStateAction<PosStockListFilters>>
+  idSuffix?: string
+  onFilterChange?: () => void
+}
+
+function PosStockFilterFields({ filters, setFilters, idSuffix = '', onFilterChange }: PosStockFilterFieldsProps) {
+  return (
+    <div className="space-y-3">
+      <div>
+        <label htmlFor={`pos-stock-shopify-status${idSuffix}`} className="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">
+          Shopify status
+        </label>
+        <select
+          id={`pos-stock-shopify-status${idSuffix}`}
+          value={filters.shopifyStatus}
+          onChange={(e) => {
+            setFilters((prev) => ({ ...prev, shopifyStatus: e.target.value as ShopifyStatusFilter }))
+            onFilterChange?.()
+          }}
+          className={posStockFilterSelectClass}
+        >
+          <option value="all">All</option>
+          <option value="on_shopify">On Shopify</option>
+          <option value="not_on_shopify">Not on Shopify</option>
+          <option value="no_sku">No SKU</option>
+          <option value="unchecked">Not checked</option>
+        </select>
+      </div>
+      <div>
+        <label
+          htmlFor={`pos-stock-hide-zero-quantity${idSuffix}`}
+          className="flex cursor-pointer items-center gap-2 rounded-md px-1 py-1 text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700/50"
+        >
+          <input
+            id={`pos-stock-hide-zero-quantity${idSuffix}`}
+            type="checkbox"
+            checked={filters.hideZeroQuantity}
+            onChange={(e) => {
+              setFilters((prev) => ({ ...prev, hideZeroQuantity: e.target.checked }))
+              onFilterChange?.()
+            }}
+            className="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500 dark:border-gray-500 dark:bg-gray-700"
+          />
+          <span>Hide zero quantity</span>
+        </label>
+      </div>
+    </div>
+  )
+}
+
+function matchesShopifyFilter(item: PosStockItem, filter: ShopifyStatusFilter): boolean {
+  if (filter === 'all') return true
+  if (filter === 'unchecked') return !item.shopify_status
+  return item.shopify_status === filter
+}
+
+function ShopifyStatusBadge({ status }: { status: string | null }) {
+  const { label, badgeClass } = formatPosStockShopifyStatus(status)
+  return (
+    <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${badgeClass}`}>{label}</span>
+  )
+}
+
+type PosStockColumnPickerProps = {
+  visibleColumns: Set<PosStockColumnKey>
+  onToggle: (key: PosStockColumnKey) => void
+  onReset: () => void
+  idSuffix?: string
+}
+
+function PosStockColumnPicker({ visibleColumns, onToggle, onReset, idSuffix = '' }: PosStockColumnPickerProps) {
+  const hiddenCount = countHiddenPosStockColumns(visibleColumns)
+  return (
+    <div className="space-y-3">
+      {hiddenCount > 0 ? (
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={onReset}
+            className="text-xs font-medium text-primary-600 hover:underline dark:text-primary-400"
+          >
+            Reset to default
+          </button>
+        </div>
+      ) : null}
+      <div className="space-y-2">
+        {POS_STOCK_TABLE_COLUMNS.map((column) => {
+          const inputId = `pos-stock-column-${column.key}${idSuffix}`
+          return (
+            <label
+              key={column.key}
+              htmlFor={inputId}
+              className={`flex items-center gap-2 rounded-md px-1 py-1 text-sm ${
+                column.key === 'name' ? 'cursor-default text-gray-500 dark:text-gray-400' : 'cursor-pointer text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700/50'
+              }`}
+            >
+              <input
+                id={inputId}
+                type="checkbox"
+                checked={visibleColumns.has(column.key)}
+                disabled={column.key === 'name'}
+                onChange={() => onToggle(column.key)}
+                className="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500 disabled:cursor-not-allowed disabled:opacity-60 dark:border-gray-500 dark:bg-gray-700"
+              />
+              <span>{column.label}</span>
+            </label>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 function itemMatchesSearch(item: PosStockItem, query: string): boolean {
   const q = query.trim().toLowerCase()
   if (!q) return true
@@ -77,8 +231,9 @@ export default function PosStockPageClient() {
   const allowEdit = canEdit(PAGE_KEY)
   const allowDelete = canDelete(PAGE_KEY)
 
-  const [items, setItems] = useState<PosStockItem[]>([])
-  const [loading, setLoading] = useState(true)
+  const [items, setItems] = useState<PosStockItem[]>(() => readPosStockCache() ?? [])
+  const [loading, setLoading] = useState(() => (readPosStockCache()?.length ?? 0) === 0)
+  const [refreshing, setRefreshing] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
@@ -96,39 +251,238 @@ export default function PosStockPageClient() {
   const importFileInputRef = useRef<HTMLInputElement>(null)
 
   const [searchNeedle, setSearchNeedle] = useState('')
+  const [filters, setFilters] = useState<PosStockListFilters>(EMPTY_POS_STOCK_FILTERS)
+  const [filterOpen, setFilterOpen] = useState(false)
+  const [filterPos, setFilterPos] = useState<{ top: number; left: number } | null>(null)
+  const [columnsOpen, setColumnsOpen] = useState(false)
+  const [columnsPos, setColumnsPos] = useState<{ top: number; left: number } | null>(null)
+  const [visibleColumns, setVisibleColumns] = useState<Set<PosStockColumnKey>>(getDefaultVisiblePosStockColumns)
+  const [columnFilters, setColumnFilters] = useState<PosStockColumnFilters>({})
+  const [columnSort, setColumnSort] = useState<PosStockColumnSort | null>(null)
+  const [openColumnMenuKey, setOpenColumnMenuKey] = useState<PosStockColumnKey | null>(null)
+  const [columnMenuPos, setColumnMenuPos] = useState<{ top: number; left: number } | null>(null)
+  const [verifyingShopify, setVerifyingShopify] = useState(false)
+  const [shopifyVerifyMessage, setShopifyVerifyMessage] = useState<string | null>(null)
   const [currentPage, setCurrentPage] = useState(1)
   const [listPageSize, setListPageSize] = useState(DEFAULT_SIZE_CHART_PAGE_SIZE)
 
   const [actionRowId, setActionRowId] = useState<string | null>(null)
   const [actionDropdownPos, setActionDropdownPos] = useState<{ top: number; left: number } | null>(null)
 
-  const reload = useCallback(async () => {
-    setLoading(true)
+  const initialLoadStartedRef = useRef(false)
+
+  const reload = useCallback(async (options?: { silent?: boolean; force?: boolean }) => {
+    const silent = options?.silent ?? false
+    const hasVisibleData = items.length > 0 || (readPosStockCache()?.length ?? 0) > 0
+
+    if (silent) {
+      setRefreshing(true)
+    } else if (!hasVisibleData) {
+      setLoading(true)
+    }
+
     setLoadError(null)
     try {
-      const rows = await fetchPosStockItems()
+      const rows = await fetchPosStockItems({ force: options?.force })
       setItems(rows)
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : 'Failed to load POS stock.')
     } finally {
-      setLoading(false)
+      if (silent) setRefreshing(false)
+      else setLoading(false)
     }
-  }, [])
+  }, [items.length])
 
   useEffect(() => {
+    if (initialLoadStartedRef.current) return
+    initialLoadStartedRef.current = true
+
+    const cached = readPosStockCache()
+    if (cached && cached.length > 0) {
+      setItems(cached)
+      setLoading(false)
+      void reload({ silent: true })
+      return
+    }
+
     void reload()
   }, [reload])
+
+  const applyShopifyStatusUpdates = useCallback(
+    (updates: Array<{ id: string; shopify_status: string; shopify_checked_at: string }>) => {
+      if (updates.length === 0) return
+      const byId = new Map(updates.map((update) => [update.id, update]))
+      setItems((prev) =>
+        prev.map((item) => {
+          const patch = byId.get(item.id)
+          if (!patch) return item
+          return {
+            ...item,
+            shopify_status: patch.shopify_status,
+            shopify_checked_at: patch.shopify_checked_at,
+          }
+        })
+      )
+      patchPosStockCache(
+        updates.map((update) => ({
+          id: update.id,
+          shopify_status: update.shopify_status,
+          shopify_checked_at: update.shopify_checked_at,
+        }))
+      )
+    },
+    []
+  )
 
   const handleSearchNeedleChange = useCallback((needle: string) => {
     setSearchNeedle(needle)
     setCurrentPage(1)
   }, [])
 
+  const handleFilterChange = useCallback(() => {
+    setCurrentPage(1)
+  }, [])
+
+  const closeFilterPanel = useCallback(() => {
+    setFilterOpen(false)
+    setFilterPos(null)
+  }, [])
+
+  const closeColumnsPanel = useCallback(() => {
+    setColumnsOpen(false)
+    setColumnsPos(null)
+  }, [])
+
+  const openFilterPanel = useCallback(
+    (e: React.MouseEvent<HTMLButtonElement>) => {
+      if (filterOpen) {
+        closeFilterPanel()
+        return
+      }
+      closeColumnsPanel()
+      const rect = e.currentTarget.getBoundingClientRect()
+      const panelWidth = 288
+      const left = Math.max(8, Math.min(rect.right - panelWidth, window.innerWidth - panelWidth - 8))
+      setFilterPos({
+        top: rect.bottom + 8,
+        left,
+      })
+      setFilterOpen(true)
+    },
+    [closeColumnsPanel, closeFilterPanel, filterOpen]
+  )
+
+  const openColumnsPanel = useCallback(
+    (e: React.MouseEvent<HTMLButtonElement>) => {
+      if (columnsOpen) {
+        closeColumnsPanel()
+        return
+      }
+      closeFilterPanel()
+      const rect = e.currentTarget.getBoundingClientRect()
+      const panelWidth = 288
+      const left = Math.max(8, Math.min(rect.right - panelWidth, window.innerWidth - panelWidth - 8))
+      setColumnsPos({
+        top: rect.bottom + 8,
+        left,
+      })
+      setColumnsOpen(true)
+    },
+    [closeColumnsPanel, closeFilterPanel, columnsOpen]
+  )
+
+  const toggleVisibleColumn = useCallback((key: PosStockColumnKey) => {
+    if (key === 'name') return
+    setVisibleColumns((prev) => {
+      const next = new Set(prev)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
+  }, [])
+
+  const resetVisibleColumns = useCallback(() => {
+    setVisibleColumns(getDefaultVisiblePosStockColumns())
+  }, [])
+
+  const closeColumnMenu = useCallback(() => {
+    setOpenColumnMenuKey(null)
+    setColumnMenuPos(null)
+  }, [])
+
+  const openColumnMenu = useCallback(
+    (key: PosStockColumnKey, event: React.MouseEvent<HTMLButtonElement>) => {
+      if (openColumnMenuKey === key) {
+        closeColumnMenu()
+        return
+      }
+      closeFilterPanel()
+      closeColumnsPanel()
+      const rect = event.currentTarget.getBoundingClientRect()
+      const panelWidth = 240
+      const left = Math.max(8, Math.min(rect.left, window.innerWidth - panelWidth - 8))
+      setColumnMenuPos({ top: rect.bottom + 4, left })
+      setOpenColumnMenuKey(key)
+    },
+    [closeColumnMenu, closeColumnsPanel, closeFilterPanel, openColumnMenuKey]
+  )
+
+  const handleColumnFilterChange = useCallback(
+    (key: PosStockColumnKey, value: string) => {
+      setColumnFilters((prev) => ({ ...prev, [key]: value }))
+      setCurrentPage(1)
+    },
+    []
+  )
+
+  const handleColumnSort = useCallback((key: PosStockColumnKey, direction: 'asc' | 'desc') => {
+    setColumnSort({ key, direction })
+    setCurrentPage(1)
+    setOpenColumnMenuKey(null)
+    setColumnMenuPos(null)
+  }, [])
+
+  const clearColumnFilter = useCallback((key: PosStockColumnKey) => {
+    setColumnFilters((prev) => {
+      const next = { ...prev }
+      delete next[key]
+      return next
+    })
+    setColumnSort((prev) => (prev?.key === key ? null : prev))
+    setCurrentPage(1)
+    setOpenColumnMenuKey(null)
+    setColumnMenuPos(null)
+  }, [])
+
+  const visibleColumnList = useMemo(
+    () => POS_STOCK_TABLE_COLUMNS.filter((column) => visibleColumns.has(column.key)),
+    [visibleColumns]
+  )
+
+  const hiddenColumnCount = countHiddenPosStockColumns(visibleColumns)
+
   const filteredItems = useMemo(() => {
     const q = searchNeedle.trim()
-    if (!q) return items
-    return items.filter((row) => itemMatchesSearch(row, q))
-  }, [items, searchNeedle])
+    let rows = items.filter((row) => {
+      if (!matchesShopifyFilter(row, filters.shopifyStatus)) return false
+      if (filters.hideZeroQuantity && row.quantity === 0) return false
+      if (q && !itemMatchesSearch(row, q)) return false
+
+      for (const [key, search] of Object.entries(columnFilters) as Array<[PosStockColumnKey, string | undefined]>) {
+        if (!posStockColumnFilterMatches(row, key, search)) return false
+      }
+
+      return true
+    })
+
+    if (columnSort) {
+      rows = [...rows].sort((left, right) => comparePosStockByColumn(left, right, columnSort))
+    }
+
+    return rows
+  }, [items, searchNeedle, filters.shopifyStatus, filters.hideZeroQuantity, columnFilters, columnSort])
+
+  const activeFilterCount = countActivePosStockFilters(filters)
 
   const totalItems = filteredItems.length
   const totalPages = Math.max(1, Math.ceil(totalItems / listPageSize) || 1)
@@ -198,14 +552,14 @@ export default function PosStockPageClient() {
     setSubmitting(true)
     setFormError(null)
     try {
-      if (editing) {
-        await updatePosStockItem(editing.id, values)
-      } else {
-        await createPosStockItem(values)
-      }
+      const saved = editing
+        ? await updatePosStockItem(editing.id, values)
+        : await createPosStockItem(values)
+      setItems((prev) =>
+        editing ? prev.map((row) => (row.id === saved.id ? saved : row)) : [...prev, saved]
+      )
       setFormOpen(false)
       setEditing(null)
-      await reload()
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Failed to save stock item.')
     } finally {
@@ -219,8 +573,8 @@ export default function PosStockPageClient() {
     setFormError(null)
     try {
       await deletePosStockItem(deleteTarget.id)
+      setItems((prev) => prev.filter((row) => row.id !== deleteTarget.id))
       setDeleteTarget(null)
-      await reload()
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Failed to delete stock item.')
     } finally {
@@ -238,9 +592,10 @@ export default function PosStockPageClient() {
     setFormError(null)
     try {
       await deletePosStockItems(ids)
+      const idSet = new Set(ids)
+      setItems((prev) => prev.filter((row) => !idSet.has(row.id)))
       setBulkDeleteOpen(false)
       setCurrentPage(1)
-      await reload()
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Failed to delete stock items.')
     } finally {
@@ -302,7 +657,7 @@ export default function PosStockPageClient() {
       })
       closeImport()
       setCurrentPage(1)
-      await reload()
+      await reload({ silent: true, force: true })
       if (result.skipped > 0) {
         setFormError(
           `Imported ${result.inserted.toLocaleString()} items. ${result.skipped.toLocaleString()} row(s) were skipped.`
@@ -316,14 +671,66 @@ export default function PosStockPageClient() {
     }
   }
 
+  const verifyShopify = async () => {
+    const targetIds = filteredItems.map((row) => row.id)
+    if (targetIds.length === 0) return
+    setVerifyingShopify(true)
+    setShopifyVerifyMessage(null)
+    setFormError(null)
+    try {
+      const verifyAll =
+        !hasActiveSearch && filters.shopifyStatus === 'all' && activeFilterCount === 0 && targetIds.length === items.length
+      const result = await verifyPosStockWithShopify(verifyAll ? undefined : { ids: targetIds })
+      applyShopifyStatusUpdates(result.updates ?? [])
+      setShopifyVerifyMessage(
+        `Verified ${result.checked.toLocaleString()} item(s) against ${result.shopifySkuCount.toLocaleString()} Shopify SKUs — On Shopify: ${result.onShopify.toLocaleString()}, Not on Shopify: ${result.notOnShopify.toLocaleString()}, No SKU: ${result.noSku.toLocaleString()}.`
+      )
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'Shopify verification failed.')
+    } finally {
+      setVerifyingShopify(false)
+    }
+  }
+
   const showActions = allowEdit || allowDelete
-  const tableColSpan = showActions ? 13 : 12
+  const tableColSpan = visibleColumnList.length + (showActions ? 1 : 0)
   const needle = searchNeedle.trim()
   const hasActiveSearch = Boolean(needle)
   const bulkDeleteCount = filteredItems.length
 
   const toolbarImportDeleteButtons = (
     <>
+      <button
+        type="button"
+        onClick={openColumnsPanel}
+        className={`${posStockFilterButtonClass}${hiddenColumnCount > 0 ? ' border-primary-500 text-primary-700 dark:border-primary-400 dark:text-primary-300' : ''}`}
+        aria-label="Show or hide table columns"
+        aria-expanded={columnsOpen}
+        title="Columns"
+      >
+        <Columns2 className="h-4 w-4" aria-hidden />
+        {hiddenColumnCount > 0 ? (
+          <span className="absolute -right-1 -top-1 inline-flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-primary-600 px-1 text-[10px] font-semibold text-white">
+            {hiddenColumnCount}
+          </span>
+        ) : null}
+      </button>
+      {allowEdit ? (
+        <button
+          type="button"
+          onClick={() => void verifyShopify()}
+          disabled={loading || submitting || verifyingShopify || bulkDeleteCount === 0}
+          className={posStockToolbarIconButtonClass}
+          aria-label="Verify SKUs on Shopify"
+          title="Verify Shopify"
+        >
+          {verifyingShopify ? (
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+          ) : (
+            <RefreshCw className="h-4 w-4" aria-hidden />
+          )}
+        </button>
+      ) : null}
       {allowEdit ? (
         <button
           type="button"
@@ -352,13 +759,195 @@ export default function PosStockPageClient() {
   )
 
   const stickyNameHeaderClass =
-    'sticky left-0 z-[30] bg-primary-700 px-4 py-4 text-left text-xs font-semibold uppercase tracking-wider truncate shadow-[1px_0_0_rgba(255,255,255,0.18)]'
+    'sticky left-0 z-[30] bg-primary-700 px-4 py-4 text-left text-xs font-semibold uppercase tracking-wider truncate shadow-[2px_0_6px_-2px_rgba(0,0,0,0.2)]'
   const stickyActionHeaderClass =
-    'sticky right-0 z-[30] bg-primary-600 px-4 py-4 text-right text-xs font-semibold uppercase tracking-wider whitespace-nowrap shadow-[-1px_0_0_rgba(255,255,255,0.18)]'
+    'sticky right-0 z-[30] bg-primary-600 px-4 py-4 text-right text-xs font-semibold uppercase tracking-wider whitespace-nowrap shadow-[-2px_0_6px_-2px_rgba(0,0,0,0.2)]'
   const stickyNameCellClass =
-    'sticky left-0 z-[2] truncate bg-white px-4 py-3 text-sm font-medium text-gray-900 shadow-[1px_0_0_rgba(229,231,235,0.9)] group-hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-100 dark:shadow-[1px_0_0_rgba(75,85,99,0.85)] dark:group-hover:bg-gray-700/40'
+    'sticky left-0 z-[10] isolate truncate bg-white px-4 py-3 text-sm font-medium text-gray-900 shadow-[2px_0_6px_-2px_rgba(0,0,0,0.08)] group-hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-100 dark:shadow-[2px_0_6px_-2px_rgba(0,0,0,0.35)] dark:group-hover:bg-gray-700'
   const stickyActionCellClass =
-    'sticky right-0 z-[2] whitespace-nowrap bg-white px-4 py-3 text-right shadow-[-1px_0_0_rgba(229,231,235,0.9)] group-hover:bg-gray-50 dark:bg-gray-800 dark:shadow-[-1px_0_0_rgba(75,85,99,0.85)] dark:group-hover:bg-gray-700/40'
+    'sticky right-0 z-[10] isolate whitespace-nowrap bg-white px-4 py-3 text-right shadow-[-2px_0_6px_-2px_rgba(0,0,0,0.08)] group-hover:bg-gray-50 dark:bg-gray-800 dark:shadow-[-2px_0_6px_-2px_rgba(0,0,0,0.35)] dark:group-hover:bg-gray-700'
+
+  const columnWidthClass = (key: PosStockColumnKey): string => {
+    switch (key) {
+      case 'sku':
+      case 'barcode':
+      case 'shopify':
+        return 'min-w-[8rem]'
+      case 'category':
+      case 'product_type':
+      case 'stuff':
+      case 'base_price':
+      case 'discount_percent':
+      case 'sale_price':
+        return 'min-w-[7rem]'
+      default:
+        return 'min-w-[6rem]'
+    }
+  }
+
+  const renderColumnHeader = (column: (typeof POS_STOCK_TABLE_COLUMNS)[number]) => {
+    const isNameColumn = column.key === 'name'
+    const headerClassName = isNameColumn
+      ? stickyNameHeaderClass
+      : `${columnWidthClass(column.key)} px-4 py-4 text-left text-xs font-semibold uppercase tracking-wider whitespace-nowrap`
+    const headerStyle = isNameColumn
+      ? {
+          left: 0,
+          minWidth: SIZE_CHART_STICKY_ARTICLE_WIDTH_PX,
+          width: SIZE_CHART_STICKY_ARTICLE_WIDTH_PX,
+          maxWidth: SIZE_CHART_STICKY_ARTICLE_WIDTH_PX,
+        }
+      : undefined
+
+    return (
+      <PosStockColumnHeaderMenu
+        key={column.key}
+        columnKey={column.key}
+        columnLabel={column.label}
+        headerClassName={headerClassName}
+        headerStyle={headerStyle}
+        filterValue={columnFilters[column.key] ?? ''}
+        sortDirection={columnSort?.key === column.key ? columnSort.direction : null}
+        isOpen={openColumnMenuKey === column.key}
+        menuPos={openColumnMenuKey === column.key ? columnMenuPos : null}
+        onOpen={(event) => openColumnMenu(column.key, event)}
+        onClose={closeColumnMenu}
+        onFilterChange={(value) => handleColumnFilterChange(column.key, value)}
+        onSort={(direction) => handleColumnSort(column.key, direction)}
+        onClear={() => clearColumnFilter(column.key)}
+      />
+    )
+  }
+
+  const renderColumnCell = (row: PosStockItem, key: PosStockColumnKey) => {
+    switch (key) {
+      case 'name':
+        return (
+          <td
+            key={key}
+            className={stickyNameCellClass}
+            style={{
+              left: 0,
+              minWidth: SIZE_CHART_STICKY_ARTICLE_WIDTH_PX,
+              width: SIZE_CHART_STICKY_ARTICLE_WIDTH_PX,
+              maxWidth: SIZE_CHART_STICKY_ARTICLE_WIDTH_PX,
+            }}
+            title={row.name}
+          >
+            <span className="relative z-10 block max-w-full truncate bg-inherit font-medium text-gray-900 dark:text-gray-100">
+              {row.name}
+            </span>
+          </td>
+        )
+      case 'sku':
+        return (
+          <td key={key} className={`${columnWidthClass(key)} whitespace-nowrap px-4 py-3 text-sm text-gray-700 dark:text-gray-300`}>
+            {row.sku || '—'}
+          </td>
+        )
+      case 'barcode':
+        return (
+          <td key={key} className={`${columnWidthClass(key)} whitespace-nowrap px-4 py-3 text-sm text-gray-700 dark:text-gray-300`}>
+            {row.barcode || '—'}
+          </td>
+        )
+      case 'category':
+        return (
+          <td key={key} className={`${columnWidthClass(key)} whitespace-nowrap px-4 py-3 text-sm text-gray-700 dark:text-gray-300`}>
+            {row.category || '—'}
+          </td>
+        )
+      case 'product_type':
+        return (
+          <td key={key} className={`${columnWidthClass(key)} whitespace-nowrap px-4 py-3 text-sm text-gray-700 dark:text-gray-300`}>
+            {row.product_type || '—'}
+          </td>
+        )
+      case 'size':
+        return (
+          <td key={key} className={`${columnWidthClass(key)} whitespace-nowrap px-4 py-3 text-sm text-gray-700 dark:text-gray-300`}>
+            {row.size || '—'}
+          </td>
+        )
+      case 'color':
+        return (
+          <td key={key} className={`${columnWidthClass(key)} whitespace-nowrap px-4 py-3 text-sm text-gray-700 dark:text-gray-300`}>
+            {row.color || '—'}
+          </td>
+        )
+      case 'stuff':
+        return (
+          <td key={key} className={`${columnWidthClass(key)} whitespace-nowrap px-4 py-3 text-sm text-gray-700 dark:text-gray-300`}>
+            {row.stuff || '—'}
+          </td>
+        )
+      case 'quantity':
+        return (
+          <td key={key} className={`${columnWidthClass(key)} whitespace-nowrap px-4 py-3 text-sm text-gray-700 dark:text-gray-300`}>
+            {row.quantity}
+          </td>
+        )
+      case 'base_price':
+        return (
+          <td key={key} className={`${columnWidthClass(key)} whitespace-nowrap px-4 py-3 text-sm text-gray-700 dark:text-gray-300`}>
+            {formatPosStockPrice(row.base_price)}
+          </td>
+        )
+      case 'discount_percent':
+        return (
+          <td key={key} className={`${columnWidthClass(key)} whitespace-nowrap px-4 py-3 text-sm text-gray-700 dark:text-gray-300`}>
+            {formatPosStockDiscount(row.discount_percent)}
+          </td>
+        )
+      case 'sale_price':
+        return (
+          <td key={key} className={`${columnWidthClass(key)} whitespace-nowrap px-4 py-3 text-sm text-gray-700 dark:text-gray-300`}>
+            {formatPosStockPrice(row.sale_price)}
+          </td>
+        )
+      case 'shopify':
+        return (
+          <td key={key} className={`${columnWidthClass(key)} whitespace-nowrap px-4 py-3 text-sm`}>
+            <ShopifyStatusBadge status={row.shopify_status} />
+          </td>
+        )
+      default:
+        return null
+    }
+  }
+
+  const renderMobileColumnValue = (row: PosStockItem, key: PosStockColumnKey) => {
+    switch (key) {
+      case 'name':
+        return row.name
+      case 'sku':
+        return row.sku || '—'
+      case 'barcode':
+        return row.barcode || '—'
+      case 'category':
+        return row.category || '—'
+      case 'product_type':
+        return row.product_type || '—'
+      case 'size':
+        return row.size || '—'
+      case 'color':
+        return row.color || '—'
+      case 'stuff':
+        return row.stuff || '—'
+      case 'quantity':
+        return row.quantity
+      case 'base_price':
+        return formatPosStockPrice(row.base_price)
+      case 'discount_percent':
+        return formatPosStockDiscount(row.discount_percent)
+      case 'sale_price':
+        return formatPosStockPrice(row.sale_price)
+      case 'shopify':
+        return <ShopifyStatusBadge status={row.shopify_status} />
+      default:
+        return '—'
+    }
+  }
 
   const listPaginationBar =
     totalItems > 0 ? (
@@ -469,11 +1058,31 @@ export default function PosStockPageClient() {
             aria-label="Search POS stock"
             className={`${sizeChartToolbarSearchClass} min-w-0 flex-1 !w-auto !max-w-none lg:!max-w-[280px] lg:flex-none`}
           />
+          <button
+            type="button"
+            onClick={openFilterPanel}
+            className={`${posStockFilterButtonClass}${activeFilterCount > 0 ? ' border-primary-500 text-primary-700 dark:border-primary-400 dark:text-primary-300' : ''}`}
+            aria-label="Filter POS stock"
+            aria-expanded={filterOpen}
+            title="Filter"
+          >
+            <Filter className="h-4 w-4" aria-hidden />
+            {activeFilterCount > 0 ? (
+              <span className="absolute -right-1 -top-1 inline-flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-primary-600 px-1 text-[10px] font-semibold text-white">
+                {activeFilterCount}
+              </span>
+            ) : null}
+          </button>
           <div className="hidden items-center gap-2 lg:flex">
             {loading ? (
               <span className="inline-flex h-10 items-center gap-1.5 rounded-md bg-primary-50 px-2.5 text-sm font-medium text-primary-700 dark:bg-primary-900/30 dark:text-primary-300">
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
                 Loading…
+              </span>
+            ) : refreshing ? (
+              <span className="inline-flex h-10 items-center gap-1.5 rounded-md bg-gray-100 px-2.5 text-sm font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300">
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                Refreshing…
               </span>
             ) : null}
             {allowEdit ? (
@@ -485,6 +1094,12 @@ export default function PosStockPageClient() {
           </div>
         </div>
       </div>
+
+      {shopifyVerifyMessage ? (
+        <div className="mb-4 rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">
+          {shopifyVerifyMessage}
+        </div>
+      ) : null}
 
       {formError && !formOpen && !deleteTarget && !bulkDeleteOpen && !importOpen ? (
         <div className="mb-4 rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300">
@@ -505,10 +1120,7 @@ export default function PosStockPageClient() {
         </div>
       ) : null}
 
-      <div
-        className={`space-y-3 lg:hidden ${loading && items.length > 0 ? 'pointer-events-none opacity-70' : ''}`}
-        aria-busy={loading}
-      >
+      <div className="space-y-3 lg:hidden" aria-busy={loading || refreshing}>
         {loading && items.length === 0 ? (
           <div className="rounded-xl border border-gray-200 bg-white px-4 py-12 text-center text-gray-500 shadow-md dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400">
             <Loader2 className="mx-auto mb-2 h-6 w-6 animate-spin" aria-hidden />
@@ -516,7 +1128,7 @@ export default function PosStockPageClient() {
           </div>
         ) : totalItems === 0 ? (
           <div className="rounded-xl border border-gray-200 bg-white px-4 py-12 text-center text-sm text-gray-500 shadow-md dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400">
-            {needle ? 'No stock items match your search.' : `No stock items yet.${allowEdit ? ' Tap Add to create one.' : ''}`}
+            {needle || activeFilterCount > 0 ? 'No stock items match your search or filters.' : `No stock items yet.${allowEdit ? ' Tap Add to create one.' : ''}`}
           </div>
         ) : (
           paginatedItems.map((row) => (
@@ -538,22 +1150,16 @@ export default function PosStockPageClient() {
                 ) : null}
               </div>
               <div className="grid grid-cols-2 gap-x-4 gap-y-3">
-                <div className="min-w-0">
-                  <p className={mobileFieldLabelClass}>SKU</p>
-                  <p className="mt-0.5 truncate text-sm text-gray-700 dark:text-gray-300">{row.sku || '—'}</p>
-                </div>
-                <div className="min-w-0">
-                  <p className={mobileFieldLabelClass}>Quantity</p>
-                  <p className="mt-0.5 text-sm text-gray-700 dark:text-gray-300">{row.quantity}</p>
-                </div>
-                <div className="min-w-0">
-                  <p className={mobileFieldLabelClass}>Sale Price</p>
-                  <p className="mt-0.5 text-sm text-gray-700 dark:text-gray-300">{formatPosStockPrice(row.sale_price)}</p>
-                </div>
-                <div className="min-w-0">
-                  <p className={mobileFieldLabelClass}>Category</p>
-                  <p className="mt-0.5 truncate text-sm text-gray-700 dark:text-gray-300">{row.category || '—'}</p>
-                </div>
+                {visibleColumnList
+                  .filter((column) => column.key !== 'name')
+                  .map((column) => (
+                    <div key={column.key} className="min-w-0">
+                      <p className={mobileFieldLabelClass}>{column.label}</p>
+                      <div className="mt-0.5 truncate text-sm text-gray-700 dark:text-gray-300">
+                        {renderMobileColumnValue(row, column.key)}
+                      </div>
+                    </div>
+                  ))}
               </div>
             </article>
           ))
@@ -562,33 +1168,12 @@ export default function PosStockPageClient() {
       </div>
 
       <div className={`hidden lg:block ${sizeChartListTableWrapperClass}`}>
-        <div className={loading && items.length > 0 ? 'pointer-events-none opacity-70' : ''}>
+        <div>
           <div className={`${sizeChartListTableScrollClass} relative`}>
-            <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-600" aria-busy={loading}>
+            <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-600" aria-busy={loading || refreshing}>
               <thead className="sticky top-0 z-[20] bg-gradient-to-r from-primary-700 to-primary-600 text-white">
                 <tr>
-                  <th
-                    className={stickyNameHeaderClass}
-                    style={{
-                      left: 0,
-                      minWidth: SIZE_CHART_STICKY_ARTICLE_WIDTH_PX,
-                      width: SIZE_CHART_STICKY_ARTICLE_WIDTH_PX,
-                      maxWidth: SIZE_CHART_STICKY_ARTICLE_WIDTH_PX,
-                    }}
-                  >
-                    Name
-                  </th>
-                  <th className="min-w-[8rem] px-4 py-4 text-left text-xs font-semibold uppercase tracking-wider whitespace-nowrap">SKU</th>
-                  <th className="min-w-[8rem] px-4 py-4 text-left text-xs font-semibold uppercase tracking-wider whitespace-nowrap">Barcode</th>
-                  <th className="min-w-[7rem] px-4 py-4 text-left text-xs font-semibold uppercase tracking-wider whitespace-nowrap">Category</th>
-                  <th className="min-w-[7rem] px-4 py-4 text-left text-xs font-semibold uppercase tracking-wider whitespace-nowrap">Type</th>
-                  <th className="min-w-[6rem] px-4 py-4 text-left text-xs font-semibold uppercase tracking-wider whitespace-nowrap">Size</th>
-                  <th className="min-w-[6rem] px-4 py-4 text-left text-xs font-semibold uppercase tracking-wider whitespace-nowrap">Color</th>
-                  <th className="min-w-[7rem] px-4 py-4 text-left text-xs font-semibold uppercase tracking-wider whitespace-nowrap">Stuff</th>
-                  <th className="min-w-[6rem] px-4 py-4 text-left text-xs font-semibold uppercase tracking-wider whitespace-nowrap">Quantity</th>
-                  <th className="min-w-[7rem] px-4 py-4 text-left text-xs font-semibold uppercase tracking-wider whitespace-nowrap">Base Price</th>
-                  <th className="min-w-[7rem] px-4 py-4 text-left text-xs font-semibold uppercase tracking-wider whitespace-nowrap">Discount %</th>
-                  <th className="min-w-[7rem] px-4 py-4 text-left text-xs font-semibold uppercase tracking-wider whitespace-nowrap">Sale Price</th>
+                  {visibleColumnList.map((column) => renderColumnHeader(column))}
                   {showActions ? (
                     <th
                       className={stickyActionHeaderClass}
@@ -614,35 +1199,13 @@ export default function PosStockPageClient() {
                 ) : totalItems === 0 ? (
                   <tr>
                     <td colSpan={tableColSpan} className="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
-                      {needle ? 'No stock items match your search.' : `No stock items yet.${allowEdit ? ' Click Add to create one.' : ''}`}
+                      {needle || activeFilterCount > 0 ? 'No stock items match your search or filters.' : `No stock items yet.${allowEdit ? ' Click Add to create one.' : ''}`}
                     </td>
                   </tr>
                 ) : (
                   paginatedItems.map((row) => (
                     <tr key={row.id} className="group hover:bg-gray-50 dark:hover:bg-gray-700/40">
-                      <td
-                        className={stickyNameCellClass}
-                        style={{
-                          left: 0,
-                          minWidth: SIZE_CHART_STICKY_ARTICLE_WIDTH_PX,
-                          width: SIZE_CHART_STICKY_ARTICLE_WIDTH_PX,
-                          maxWidth: SIZE_CHART_STICKY_ARTICLE_WIDTH_PX,
-                        }}
-                        title={row.name}
-                      >
-                        <span className="block max-w-full truncate font-medium text-gray-900 dark:text-gray-100">{row.name}</span>
-                      </td>
-                      <td className="min-w-[8rem] whitespace-nowrap px-4 py-3 text-sm text-gray-700 dark:text-gray-300">{row.sku || '—'}</td>
-                      <td className="min-w-[8rem] whitespace-nowrap px-4 py-3 text-sm text-gray-700 dark:text-gray-300">{row.barcode || '—'}</td>
-                      <td className="min-w-[7rem] whitespace-nowrap px-4 py-3 text-sm text-gray-700 dark:text-gray-300">{row.category || '—'}</td>
-                      <td className="min-w-[7rem] whitespace-nowrap px-4 py-3 text-sm text-gray-700 dark:text-gray-300">{row.product_type || '—'}</td>
-                      <td className="min-w-[6rem] whitespace-nowrap px-4 py-3 text-sm text-gray-700 dark:text-gray-300">{row.size || '—'}</td>
-                      <td className="min-w-[6rem] whitespace-nowrap px-4 py-3 text-sm text-gray-700 dark:text-gray-300">{row.color || '—'}</td>
-                      <td className="min-w-[7rem] whitespace-nowrap px-4 py-3 text-sm text-gray-700 dark:text-gray-300">{row.stuff || '—'}</td>
-                      <td className="min-w-[6rem] whitespace-nowrap px-4 py-3 text-sm text-gray-700 dark:text-gray-300">{row.quantity}</td>
-                      <td className="min-w-[7rem] whitespace-nowrap px-4 py-3 text-sm text-gray-700 dark:text-gray-300">{formatPosStockPrice(row.base_price)}</td>
-                      <td className="min-w-[7rem] whitespace-nowrap px-4 py-3 text-sm text-gray-700 dark:text-gray-300">{formatPosStockDiscount(row.discount_percent)}</td>
-                      <td className="min-w-[7rem] whitespace-nowrap px-4 py-3 text-sm text-gray-700 dark:text-gray-300">{formatPosStockPrice(row.sale_price)}</td>
+                      {visibleColumnList.map((column) => renderColumnCell(row, column.key))}
                       {showActions ? (
                         <td
                           className={stickyActionCellClass}
@@ -673,6 +1236,136 @@ export default function PosStockPageClient() {
       </div>
 
       <PosStockEntryForm open={formOpen} editing={editing} submitting={submitting} onClose={closeForm} onSubmit={handleSubmit} />
+
+      {typeof document !== 'undefined' &&
+        columnsOpen &&
+        createPortal(
+          <>
+            <div
+              className={`${formModalOverlayClass} lg:hidden`}
+              onClick={closeColumnsPanel}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="pos-stock-columns-mobile-title"
+            >
+              <div className={`${formModalPanelClass} max-w-md`} onClick={(e) => e.stopPropagation()}>
+                <FormModalHeader
+                  title="Table columns"
+                  titleId="pos-stock-columns-mobile-title"
+                  onClose={closeColumnsPanel}
+                  closeAriaLabel="Close columns"
+                />
+                <FormModalBody>
+                  <PosStockColumnPicker
+                    visibleColumns={visibleColumns}
+                    onToggle={toggleVisibleColumn}
+                    onReset={resetVisibleColumns}
+                    idSuffix="-mobile"
+                  />
+                </FormModalBody>
+              </div>
+            </div>
+            {columnsPos ? (
+              <>
+                <div className="fixed inset-0 z-[100] hidden lg:block" onClick={closeColumnsPanel} aria-hidden />
+                <div
+                  className="fixed z-[101] hidden w-72 rounded-lg border border-gray-200 bg-white p-4 shadow-lg dark:border-gray-600 dark:bg-gray-800 lg:block"
+                  style={{ left: columnsPos.left, top: columnsPos.top }}
+                  role="dialog"
+                  aria-label="POS stock table columns"
+                >
+                  <p className="mb-3 text-sm font-semibold text-gray-900 dark:text-gray-100">Table columns</p>
+                  <PosStockColumnPicker
+                    visibleColumns={visibleColumns}
+                    onToggle={toggleVisibleColumn}
+                    onReset={resetVisibleColumns}
+                    idSuffix="-desktop"
+                  />
+                </div>
+              </>
+            ) : null}
+          </>,
+          document.body
+        )}
+
+      {typeof document !== 'undefined' &&
+        filterOpen &&
+        createPortal(
+          <>
+            <div
+              className={`${formModalOverlayClass} lg:hidden`}
+              onClick={closeFilterPanel}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="pos-stock-filter-mobile-title"
+            >
+              <div className={`${formModalPanelClass} max-w-md`} onClick={(e) => e.stopPropagation()}>
+                <FormModalHeader
+                  title="Filters"
+                  titleId="pos-stock-filter-mobile-title"
+                  onClose={closeFilterPanel}
+                  closeAriaLabel="Close filters"
+                />
+                <FormModalBody>
+                  {activeFilterCount > 0 ? (
+                    <div className="mb-3 flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFilters(EMPTY_POS_STOCK_FILTERS)
+                          handleFilterChange()
+                        }}
+                        className="text-xs font-medium text-primary-600 hover:underline dark:text-primary-400"
+                      >
+                        Clear all
+                      </button>
+                    </div>
+                  ) : null}
+                  <PosStockFilterFields
+                    filters={filters}
+                    setFilters={setFilters}
+                    idSuffix="-mobile"
+                    onFilterChange={handleFilterChange}
+                  />
+                </FormModalBody>
+              </div>
+            </div>
+            {filterPos ? (
+              <>
+                <div className="fixed inset-0 z-[100] hidden lg:block" onClick={closeFilterPanel} aria-hidden />
+                <div
+                  className="fixed z-[101] hidden w-72 rounded-lg border border-gray-200 bg-white p-4 shadow-lg dark:border-gray-600 dark:bg-gray-800 lg:block"
+                  style={{ left: filterPos.left, top: filterPos.top }}
+                  role="dialog"
+                  aria-label="POS stock filters"
+                >
+                  <div className="mb-3 flex items-center justify-between gap-2">
+                    <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">Filters</p>
+                    {activeFilterCount > 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFilters(EMPTY_POS_STOCK_FILTERS)
+                          handleFilterChange()
+                        }}
+                        className="text-xs font-medium text-primary-600 hover:underline dark:text-primary-400"
+                      >
+                        Clear all
+                      </button>
+                    ) : null}
+                  </div>
+                  <PosStockFilterFields
+                    filters={filters}
+                    setFilters={setFilters}
+                    idSuffix="-desktop"
+                    onFilterChange={handleFilterChange}
+                  />
+                </div>
+              </>
+            ) : null}
+          </>,
+          document.body
+        )}
 
       {typeof document !== 'undefined' &&
         actionRowId &&

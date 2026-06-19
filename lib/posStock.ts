@@ -15,6 +15,8 @@ export type PosStockItem = {
   base_price: number | null
   discount_percent: number | null
   sale_price: number | null
+  shopify_status: string | null
+  shopify_checked_at: string | null
   created_at: string
   updated_at: string
 }
@@ -35,9 +37,75 @@ export type PosStockInput = {
 }
 
 const POS_STOCK_SELECT =
-  'id, name, sku, barcode, category, product_type, size, color, stuff, quantity, base_price, discount_percent, sale_price, created_at, updated_at'
+  'id, name, sku, barcode, category, product_type, size, color, stuff, quantity, base_price, discount_percent, sale_price, shopify_status, shopify_checked_at, created_at, updated_at'
 
-const POS_STOCK_FETCH_PAGE_SIZE = 1000
+type PosStockCacheEntry = {
+  items: PosStockItem[]
+  fetchedAt: number
+}
+
+let posStockCache: PosStockCacheEntry | null = null
+let posStockFetchPromise: Promise<PosStockItem[]> | null = null
+
+export function invalidatePosStockCache(): void {
+  posStockCache = null
+  posStockFetchPromise = null
+}
+
+export function readPosStockCache(): PosStockItem[] | null {
+  return posStockCache?.items ?? null
+}
+
+export function patchPosStockCache(
+  patches: Array<{ id: string; shopify_status: string | null; shopify_checked_at: string | null }>
+): void {
+  if (!posStockCache || patches.length === 0) return
+  const byId = new Map(patches.map((patch) => [patch.id, patch]))
+  posStockCache.items = posStockCache.items.map((item) => {
+    const patch = byId.get(item.id)
+    if (!patch) return item
+    return {
+      ...item,
+      shopify_status: patch.shopify_status,
+      shopify_checked_at: patch.shopify_checked_at,
+    }
+  })
+}
+
+function appendPosStockCacheItem(item: PosStockItem): void {
+  if (posStockCache) {
+    posStockCache.items = [...posStockCache.items, item]
+    return
+  }
+  invalidatePosStockCache()
+}
+
+function replacePosStockCacheItem(item: PosStockItem): void {
+  if (posStockCache) {
+    posStockCache.items = posStockCache.items.map((row) => (row.id === item.id ? item : row))
+    return
+  }
+  invalidatePosStockCache()
+}
+
+function removePosStockCacheItems(ids: string[]): void {
+  if (!posStockCache) return
+  const idSet = new Set(ids)
+  posStockCache.items = posStockCache.items.filter((row) => !idSet.has(row.id))
+}
+
+async function fetchPosStockItemsFromApi(): Promise<PosStockItem[]> {
+  const res = await fetch('/api/pos-stock', {
+    method: 'GET',
+    credentials: 'include',
+    cache: 'no-store',
+  })
+  const payload = (await res.json().catch(() => ({}))) as { items?: PosStockItem[]; error?: string }
+  if (!res.ok || !Array.isArray(payload.items)) {
+    throw new Error(payload.error || 'Failed to load POS stock.')
+  }
+  return payload.items
+}
 
 function parseOptionalText(value: unknown): string {
   return String(value ?? '').trim()
@@ -79,6 +147,8 @@ function rowToPosStockItem(row: Record<string, unknown>): PosStockItem {
     base_price: base === null || base === undefined || base === '' ? null : Number(base),
     discount_percent: discount === null || discount === undefined || discount === '' ? null : Number(discount),
     sale_price: sale === null || sale === undefined || sale === '' ? null : Number(sale),
+    shopify_status: row.shopify_status === null || row.shopify_status === undefined || row.shopify_status === '' ? null : String(row.shopify_status),
+    shopify_checked_at: row.shopify_checked_at === null || row.shopify_checked_at === undefined || row.shopify_checked_at === '' ? null : String(row.shopify_checked_at),
     created_at: String(row.created_at ?? ''),
     updated_at: String(row.updated_at ?? ''),
   }
@@ -112,35 +182,34 @@ export function formatPosStockDiscount(value: number | null): string {
   return `${formatProductPrice(value)}%`
 }
 
-export async function fetchPosStockItems(): Promise<PosStockItem[]> {
-  const all: PosStockItem[] = []
-  let from = 0
-
-  while (true) {
-    const { data, error } = await supabase
-      .from('pos_stock')
-      .select(POS_STOCK_SELECT)
-      .order('name', { ascending: true })
-      .order('sku', { ascending: true })
-      .range(from, from + POS_STOCK_FETCH_PAGE_SIZE - 1)
-
-    if (error) throw new Error(error.message)
-
-    const batch = (data ?? []).map((row) => rowToPosStockItem(row as Record<string, unknown>))
-    all.push(...batch)
-
-    if (batch.length < POS_STOCK_FETCH_PAGE_SIZE) break
-    from += POS_STOCK_FETCH_PAGE_SIZE
+export async function fetchPosStockItems(options?: { force?: boolean }): Promise<PosStockItem[]> {
+  if (!options?.force && posStockCache) {
+    return posStockCache.items
   }
 
-  return all
+  if (!options?.force && posStockFetchPromise) {
+    return posStockFetchPromise
+  }
+
+  posStockFetchPromise = fetchPosStockItemsFromApi()
+    .then((items) => {
+      posStockCache = { items, fetchedAt: Date.now() }
+      return items
+    })
+    .finally(() => {
+      posStockFetchPromise = null
+    })
+
+  return posStockFetchPromise
 }
 
 export async function createPosStockItem(input: PosStockInput): Promise<PosStockItem> {
   const payload = buildPayload(input)
   const { data, error } = await supabase.from('pos_stock').insert(payload).select(POS_STOCK_SELECT).single()
   if (error) throw new Error(error.message)
-  return rowToPosStockItem(data as Record<string, unknown>)
+  const item = rowToPosStockItem(data as Record<string, unknown>)
+  appendPosStockCacheItem(item)
+  return item
 }
 
 export type PosStockBulkInsertResult = {
@@ -182,6 +251,8 @@ export async function createPosStockItems(
     onProgress?.(inserted, payloads.length)
   }
 
+  invalidatePosStockCache()
+
   return {
     inserted,
     skipped: inputs.length - payloads.length,
@@ -198,12 +269,15 @@ export async function updatePosStockItem(id: string, input: PosStockInput): Prom
     .select(POS_STOCK_SELECT)
     .single()
   if (error) throw new Error(error.message)
-  return rowToPosStockItem(data as Record<string, unknown>)
+  const item = rowToPosStockItem(data as Record<string, unknown>)
+  replacePosStockCacheItem(item)
+  return item
 }
 
 export async function deletePosStockItem(id: string): Promise<void> {
   const { error } = await supabase.from('pos_stock').delete().eq('id', id)
   if (error) throw new Error(error.message)
+  removePosStockCacheItems([id])
 }
 
 export async function deletePosStockItems(ids: string[]): Promise<void> {
@@ -214,4 +288,5 @@ export async function deletePosStockItems(ids: string[]): Promise<void> {
     const { error } = await supabase.from('pos_stock').delete().in('id', chunk)
     if (error) throw new Error(error.message)
   }
+  removePosStockCacheItems(ids)
 }

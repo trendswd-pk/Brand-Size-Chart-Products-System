@@ -270,6 +270,8 @@ CREATE TABLE IF NOT EXISTS public.pos_stock (
   base_price numeric(12, 2),
   discount_percent numeric(5, 2),
   sale_price numeric(12, 2),
+  shopify_status text,
+  shopify_checked_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
@@ -279,6 +281,7 @@ CREATE INDEX IF NOT EXISTS idx_pos_stock_sku ON public.pos_stock (sku);
 CREATE INDEX IF NOT EXISTS idx_pos_stock_barcode ON public.pos_stock (barcode);
 CREATE INDEX IF NOT EXISTS idx_pos_stock_category ON public.pos_stock (category);
 CREATE INDEX IF NOT EXISTS idx_pos_stock_updated ON public.pos_stock (updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_pos_stock_shopify_status ON public.pos_stock (shopify_status);
 
 -- -----------------------------------------------------------------------------
 -- 7. Updated-at triggers
@@ -343,6 +346,9 @@ ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS body_html text NOT N
 ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS description_data jsonb NOT NULL DEFAULT '{}'::jsonb;
 ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS variants_data jsonb NOT NULL DEFAULT '{"colors":[],"color_codes":{},"sizes":[],"rows":[],"price_adjustment":"","discount_percent":""}'::jsonb;
 
+ALTER TABLE public.pos_stock ADD COLUMN IF NOT EXISTS shopify_status text;
+ALTER TABLE public.pos_stock ADD COLUMN IF NOT EXISTS shopify_checked_at timestamptz;
+
 CREATE TABLE IF NOT EXISTS public.pos_stock (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   name text NOT NULL,
@@ -357,6 +363,8 @@ CREATE TABLE IF NOT EXISTS public.pos_stock (
   base_price numeric(12, 2),
   discount_percent numeric(5, 2),
   sale_price numeric(12, 2),
+  shopify_status text,
+  shopify_checked_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
