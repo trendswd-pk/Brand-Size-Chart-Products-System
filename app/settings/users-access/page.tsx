@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
-import { PAGE_KEYS, type PermissionRow } from '@/lib/permissions'
+import { PAGE_KEYS, getFirstViewablePath, type PermissionRow } from '@/lib/permissions'
 import { Pencil, Trash2, UserPlus } from 'lucide-react'
 import {
   formModalOverlayClass,
@@ -35,7 +35,7 @@ const roleBadgeClass =
 
 export default function UsersAccessPage() {
   const router = useRouter()
-  const { user: currentUser, canAddUser, loading: authLoading } = useAuth()
+  const { user: currentUser, canAddUser, canView, loading: authLoading } = useAuth()
   const [users, setUsers] = useState<UserRow[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -68,11 +68,12 @@ export default function UsersAccessPage() {
   useEffect(() => {
     if (authLoading) return
     if (currentUser?.role !== 'admin') {
-      router.replace('/settings')
+      const target = getFirstViewablePath(canView) ?? '/access-denied'
+      router.replace(target)
       return
     }
     fetchUsers()
-  }, [authLoading, currentUser?.role, router, fetchUsers])
+  }, [authLoading, currentUser?.role, router, fetchUsers, canView])
 
   const openAddModal = () => {
     setFormError(null)

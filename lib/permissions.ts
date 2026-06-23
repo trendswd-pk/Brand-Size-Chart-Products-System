@@ -55,3 +55,26 @@ export function getFirstViewablePath(canView: (pageKey: string) => boolean): str
   }
   return null
 }
+
+export function canViewPage(
+  pageKey: string,
+  user: { role: string } | null | undefined,
+  permissions: PermissionRow[] | null | undefined
+): boolean {
+  if (!user) return false
+  if (user.role === 'admin') return true
+  const entry = permissions?.find((row) => row.page_key === pageKey)
+  return !!entry?.can_view
+}
+
+/** Pick a safe post-login or post-denial path from permissions (never logs the user out). */
+export function resolveAuthRedirectPath(
+  requestedPath: string,
+  user: { role: string } | null | undefined,
+  permissions: PermissionRow[] | null | undefined
+): string {
+  const canView = (pageKey: string) => canViewPage(pageKey, user, permissions)
+  const pageKey = getPageKeyFromPath(requestedPath)
+  if (pageKey && canView(pageKey)) return requestedPath
+  return getFirstViewablePath(canView) ?? '/access-denied'
+}

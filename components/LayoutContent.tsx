@@ -7,12 +7,12 @@ import Sidebar from './Sidebar'
 import BusinessBrandMark from './BusinessBrandMark'
 import { useAuth } from '@/context/AuthContext'
 import { useBusinessProfile } from '@/context/BusinessProfileContext'
-import { getPageKeyFromPath, getFirstViewablePath } from '@/lib/permissions'
+import { getPageKeyFromPath, resolveAuthRedirectPath } from '@/lib/permissions'
 
 export default function LayoutContent({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const router = useRouter()
-  const { user, loading, canView, logout } = useAuth()
+  const { user, loading, permissions, canView } = useAuth()
   const { profile: businessProfile } = useBusinessProfile()
   /** Off-canvas sidebar drawer visibility (all screen sizes). */
   const [navOpen, setNavOpen] = useState(false)
@@ -23,18 +23,18 @@ export default function LayoutContent({ children }: { children: React.ReactNode 
   }, [pathname])
 
   useEffect(() => {
-    if (pathname === '/login' || loading || !user) return
+    if (pathname === '/login' || pathname === '/access-denied' || loading || !user) return
+    // Non-admins: wait until permissions are loaded before enforcing routes.
+    if (user.role !== 'admin' && permissions === null) return
+
     const pageKey = getPageKeyFromPath(pathname)
     if (!pageKey || canView(pageKey)) return
-    const target = getFirstViewablePath(canView)
-    if (target != null && target !== pathname) {
+
+    const target = resolveAuthRedirectPath(pathname, user, permissions)
+    if (target !== pathname) {
       router.replace(target)
-      return
     }
-    if (target == null) {
-      void logout().then(() => router.replace('/login'))
-    }
-  }, [pathname, user, loading, canView, router, logout])
+  }, [pathname, user, loading, permissions, canView, router])
 
   if (pathname === '/login') {
     return <>{children}</>

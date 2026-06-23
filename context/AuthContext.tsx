@@ -37,9 +37,9 @@ type AuthContextValue = {
   user: User | null
   permissions: PermissionEntry[] | null
   loading: boolean
-  login: (email: string, password: string) => Promise<{ error?: string }>
+  login: (email: string, password: string) => Promise<{ error?: string; user?: User; permissions?: PermissionEntry[] | null }>
   logout: () => Promise<void>
-  refreshSession: () => Promise<void>
+  refreshSession: () => Promise<SessionResponse>
   isAdmin: boolean
   canAddUser: boolean
   canView: (pageKey: string) => boolean
@@ -54,7 +54,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [permissions, setPermissions] = useState<PermissionEntry[] | null>(null)
   const [loading, setLoading] = useState(true)
 
-  const refreshSession = useCallback(async () => {
+  const refreshSession = useCallback(async (): Promise<SessionResponse> => {
     try {
       const req =
         authMeInflight ??
@@ -71,9 +71,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const data = await req
       setUser(data.user ?? null)
       setPermissions(data.permissions ?? null)
+      return data
     } catch {
       setUser(null)
       setPermissions(null)
+      return { user: null, permissions: null }
     } finally {
       setLoading(false)
     }
@@ -93,9 +95,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       })
       const data = await res.json()
       if (!res.ok) return { error: data.error || 'Login failed' }
-      setUser(data.user)
-      await refreshSession()
-      return {}
+      const session = await refreshSession()
+      const user = session.user ?? data.user
+      return { user, permissions: session.permissions ?? null }
     },
     [refreshSession]
   )

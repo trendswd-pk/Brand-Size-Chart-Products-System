@@ -5,11 +5,12 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
 import { useBusinessProfile } from '@/context/BusinessProfileContext'
 import BusinessBrandMark from '@/components/BusinessBrandMark'
+import { resolveAuthRedirectPath } from '@/lib/permissions'
 
 function LoginForm() {
   const router = useRouter()
   const searchParams = useSearchParams()
-  const { login, user, loading } = useAuth()
+  const { login, user, permissions, loading } = useAuth()
   const { profile: businessProfile } = useBusinessProfile()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -28,7 +29,8 @@ function LoginForm() {
         setError(result.error)
         return
       }
-      router.push(redirect)
+      const target = resolveAuthRedirectPath(redirect, result.user ?? null, result.permissions ?? null)
+      router.push(target)
       router.refresh()
     } finally {
       setSubmitting(false)
@@ -43,7 +45,7 @@ function LoginForm() {
     )
   }
   if (user) {
-    router.replace(redirect)
+    router.replace(resolveAuthRedirectPath(redirect, user, permissions))
     return null
   }
 
