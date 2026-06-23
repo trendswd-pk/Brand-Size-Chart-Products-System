@@ -4,6 +4,8 @@ export const DEFAULT_PRODUCT_DISCLAIMER =
   'The product color may vary slightly due to photographic lighting or individual screen settings.'
 
 export type ProductDescriptionData = {
+  /** Garment type slugs selected for description fields in the product form. */
+  selected_garment_types: string[]
   garment_materials: Record<string, string>
   garment_lengths: Record<string, string>
   cutline: string
@@ -27,12 +29,41 @@ export function emptyDescriptionData(garmentTypeRows: GarmentTypeRow[]): Product
     garment_lengths[row.slug] = ''
   }
   return {
+    selected_garment_types: [],
     garment_materials,
     garment_lengths,
     cutline: '',
     includes: '',
     disclaimer: DEFAULT_PRODUCT_DISCLAIMER,
   }
+}
+
+function parseSelectedGarmentTypes(
+  raw: unknown,
+  garmentTypeRows: GarmentTypeRow[],
+  materials: Record<string, string>,
+  lengths: Record<string, string>
+): string[] {
+  const validSlugs = new Set(garmentTypeRows.map((row) => row.slug))
+  if (Array.isArray(raw)) {
+    const selected = raw
+      .map((value) => String(value ?? '').trim())
+      .filter((slug) => validSlugs.has(slug))
+    if (selected.length > 0) return [...new Set(selected)]
+  }
+  return garmentTypeRows
+    .filter((row) => materials[row.slug]?.trim() || lengths[row.slug]?.trim())
+    .map((row) => row.slug)
+}
+
+/** Garment type rows currently selected for description entry / HTML output. */
+export function getDescriptionGarmentTypeRows(
+  garmentTypeRows: GarmentTypeRow[],
+  data: ProductDescriptionData
+): GarmentTypeRow[] {
+  const selected = new Set(data.selected_garment_types)
+  if (selected.size === 0) return []
+  return garmentTypeRows.filter((row) => selected.has(row.slug))
 }
 
 export function normalizeDescriptionData(
@@ -61,8 +92,16 @@ export function normalizeDescriptionData(
 
   if (typeof obj.disclaimer === 'string') base.disclaimer = obj.disclaimer
 
-  base.cutline = buildAutoCutline(garmentTypeRows, base.garment_materials)
-  base.includes = buildAutoIncludes(garmentTypeRows, base.garment_materials)
+  base.selected_garment_types = parseSelectedGarmentTypes(
+    obj.selected_garment_types,
+    garmentTypeRows,
+    base.garment_materials,
+    base.garment_lengths
+  )
+
+  const activeRows = getDescriptionGarmentTypeRows(garmentTypeRows, base)
+  base.cutline = buildAutoCutline(activeRows, base.garment_materials)
+  base.includes = buildAutoIncludes(activeRows, base.garment_materials)
   return base
 }
 
@@ -101,10 +140,11 @@ export function withAutoDescriptionFields(
   data: ProductDescriptionData,
   garmentTypeRows: GarmentTypeRow[]
 ): ProductDescriptionData {
+  const activeRows = getDescriptionGarmentTypeRows(garmentTypeRows, data)
   return {
     ...data,
-    cutline: buildAutoCutline(garmentTypeRows, data.garment_materials),
-    includes: buildAutoIncludes(garmentTypeRows, data.garment_materials),
+    cutline: buildAutoCutline(activeRows, data.garment_materials),
+    includes: buildAutoIncludes(activeRows, data.garment_materials),
   }
 }
 

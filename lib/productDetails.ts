@@ -1,6 +1,7 @@
 import { supabase } from './supabase'
 import {
   buildShopifyBodyHtml,
+  getDescriptionGarmentTypeRows,
   normalizeDescriptionData,
   withAutoDescriptionFields,
   type ProductDescriptionData,
@@ -130,10 +131,11 @@ function buildPayload(input: ProductDetailInput, garmentTypeRows: GarmentTypeRow
       : normalizeDescriptionData({}, garmentTypeRows),
     garmentTypeRows
   )
+  const activeGarmentTypeRows = getDescriptionGarmentTypeRows(garmentTypeRows, description_data)
   const variants_data = withSyncedVariantRows(
     normalizeProductVariantsData(input.variants_data ?? {})
   )
-  const body_html = buildShopifyBodyHtml(title, garmentTypeRows, description_data)
+  const body_html = buildShopifyBodyHtml(title, activeGarmentTypeRows, description_data)
   return {
     title,
     item_code: parseOptionalText(input.item_code),

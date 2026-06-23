@@ -14,10 +14,12 @@ import {
 import {
   sizeChartTabButtonClass,
   sizeChartTabListClass,
+  sizeChartCheckboxClass,
 } from '@/components/size-chart/sizeChartStyles'
 import {
   buildShopifyBodyHtml,
   emptyDescriptionData,
+  getDescriptionGarmentTypeRows,
   withAutoDescriptionFields,
   type ProductDescriptionData,
 } from '@/lib/productDescriptionHtml'
@@ -244,14 +246,19 @@ export default function ProductEntryForm({
     setValues((prev) => (String(prev.title ?? '') === nextTitle ? prev : { ...prev, title: nextTitle }))
   }, [open, values.product_type, values.stuff, values.item_code])
 
+  const activeGarmentTypeRows = useMemo(
+    () => getDescriptionGarmentTypeRows(garmentTypeRows, descriptionData),
+    [garmentTypeRows, descriptionData]
+  )
+
   const descriptionWithAutoFields = useMemo(
     () => withAutoDescriptionFields(descriptionData, garmentTypeRows),
     [descriptionData, garmentTypeRows]
   )
 
   const previewHtml = useMemo(
-    () => buildShopifyBodyHtml(values.title ?? '', garmentTypeRows, descriptionWithAutoFields),
-    [values.title, garmentTypeRows, descriptionWithAutoFields]
+    () => buildShopifyBodyHtml(values.title ?? '', activeGarmentTypeRows, descriptionWithAutoFields),
+    [values.title, activeGarmentTypeRows, descriptionWithAutoFields]
   )
 
   if (!open) return null
@@ -303,8 +310,23 @@ export default function ProductEntryForm({
     }))
   }
 
+  const toggleDescriptionGarmentType = (slug: string, checked: boolean) => {
+    setDescriptionData((prev) => {
+      const selected = new Set(prev.selected_garment_types)
+      if (checked) selected.add(slug)
+      else selected.delete(slug)
+      const next = {
+        ...prev,
+        selected_garment_types: garmentTypeRows
+          .map((row) => row.slug)
+          .filter((value) => selected.has(value)),
+      }
+      return withAutoDescriptionFields(next, garmentTypeRows)
+    })
+  }
+
   return (
-    <div className={formModalOverlayClass} role="dialog" aria-modal="true" onClick={onClose}>
+    <div className={formModalOverlayClass} role="dialog" aria-modal="true">
       <div className={`${formModalPanelClass} w-full min-w-0 max-w-4xl`} onClick={(e) => e.stopPropagation()}>
         <form onSubmit={handleFormSubmit} className="flex min-h-0 min-w-0 w-full flex-1 flex-col">
           <FormModalHeader
@@ -548,10 +570,45 @@ export default function ProductEntryForm({
                   </p>
                 ) : (
                   <div className="space-y-4">
-                    <p className="text-xs text-gray-500 dark:text-gray-400">
-                      Fields match your garment types. Filled rows are included in the Shopify body HTML on save.
-                    </p>
-                    {garmentTypeRows.map((row) => (
+                    <div>
+                      <p className="mb-2 text-sm font-medium text-gray-700 dark:text-gray-300">
+                        Garment types for description
+                      </p>
+                      <p className="mb-3 text-xs text-gray-500 dark:text-gray-400">
+                        Check the garment types you want to fill in. Only selected types appear below.
+                      </p>
+                      <div className="flex flex-wrap gap-x-4 gap-y-2">
+                        {garmentTypeRows.map((row) => {
+                          const checked = descriptionData.selected_garment_types.includes(row.slug)
+                          return (
+                            <label
+                              key={row.id}
+                              className="inline-flex cursor-pointer items-center gap-2 text-sm text-gray-700 dark:text-gray-300"
+                            >
+                              <input
+                                type="checkbox"
+                                className={sizeChartCheckboxClass}
+                                checked={checked}
+                                onChange={(e) => toggleDescriptionGarmentType(row.slug, e.target.checked)}
+                                disabled={submitting}
+                              />
+                              {row.label}
+                            </label>
+                          )
+                        })}
+                      </div>
+                    </div>
+
+                    {activeGarmentTypeRows.length === 0 ? (
+                      <p className="text-sm text-gray-500 dark:text-gray-400">
+                        Select at least one garment type to show description fields.
+                      </p>
+                    ) : (
+                      <div className="space-y-4">
+                        <p className="text-xs text-gray-500 dark:text-gray-400">
+                          Filled rows are included in the Shopify body HTML on save.
+                        </p>
+                        {activeGarmentTypeRows.map((row) => (
                       <div
                         key={row.id}
                         className="min-w-0 rounded-lg border border-gray-200 bg-gray-50/80 p-3 dark:border-gray-600 dark:bg-gray-700/40 sm:p-4"
@@ -595,10 +652,10 @@ export default function ProductEntryForm({
                         </div>
                       </div>
                     ))}
-                  </div>
-                )}
+                      </div>
+                    )}
 
-                <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
                   <div className="min-w-0">
                     <label htmlFor="product-cutline" className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
                       Cutline
@@ -665,6 +722,8 @@ export default function ProductEntryForm({
                     }}
                   />
                 </div>
+                  </div>
+                )}
               </div>
             ) : null}
 
