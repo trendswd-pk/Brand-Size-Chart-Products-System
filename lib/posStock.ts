@@ -59,6 +59,22 @@ export function readPosStockCache(): PosStockItem[] | null {
   return posStockCache?.items ?? null
 }
 
+export function patchPosStockAvailableCache(
+  patches: Array<{ id: string; shopify_available_quantity: number; shopify_checked_at: string }>
+): void {
+  if (!posStockCache || patches.length === 0) return
+  const byId = new Map(patches.map((patch) => [patch.id, patch]))
+  posStockCache.items = posStockCache.items.map((item) => {
+    const patch = byId.get(item.id)
+    if (!patch) return item
+    return {
+      ...item,
+      shopify_available_quantity: patch.shopify_available_quantity,
+      shopify_checked_at: patch.shopify_checked_at,
+    }
+  })
+}
+
 export function patchPosStockCache(
   patches: Array<{
     id: string

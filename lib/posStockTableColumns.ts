@@ -13,13 +13,21 @@ export const POS_STOCK_TABLE_COLUMNS = [
   { key: 'quantity', label: 'Quantity', defaultVisible: true },
   { key: 'shopify_qnt', label: 'Shopify on Hand', defaultVisible: false },
   { key: 'shopify_available', label: 'Shopify Available', defaultVisible: false },
-  { key: 'shopify_committed', label: 'Shopify Committed', defaultVisible: false },
-  { key: 'net_qty', label: 'Net Qty', defaultVisible: false },
+  { key: 'shopify_committed', label: 'Shopify Committed', defaultVisible: true },
+  { key: 'net_qty', label: 'Net Qty', defaultVisible: true },
   { key: 'base_price', label: 'Base Price', defaultVisible: false },
   { key: 'discount_percent', label: 'Discount %', defaultVisible: false },
   { key: 'sale_price', label: 'Sale Price', defaultVisible: false },
   { key: 'shopify', label: 'Shopify', defaultVisible: true },
 ] as const
+
+export const POS_STOCK_COLUMN_PICKER_ROWS_PER_COLUMN = 6
+
+export function getPosStockColumnPickerColumnCount(
+  rowsPerColumn = POS_STOCK_COLUMN_PICKER_ROWS_PER_COLUMN
+): number {
+  return Math.ceil(POS_STOCK_TABLE_COLUMNS.length / rowsPerColumn)
+}
 
 export type PosStockColumnKey = (typeof POS_STOCK_TABLE_COLUMNS)[number]['key']
 
@@ -53,9 +61,13 @@ export function isPosStockNumericColumn(key: PosStockColumnKey): boolean {
   return NUMERIC_COLUMNS.has(key)
 }
 
+export function calculatePosStockNetQty(quantity: number, shopifyCommittedQuantity: number | null): number | null {
+  if (shopifyCommittedQuantity === null || shopifyCommittedQuantity === undefined) return null
+  return quantity - shopifyCommittedQuantity
+}
+
 export function getPosStockNetQty(item: PosStockItem): number | null {
-  if (item.shopify_committed_quantity === null || item.shopify_committed_quantity === undefined) return null
-  return item.quantity - item.shopify_committed_quantity
+  return calculatePosStockNetQty(item.quantity, item.shopify_committed_quantity)
 }
 
 export function getPosStockColumnValue(item: PosStockItem, key: PosStockColumnKey): string | number | null {

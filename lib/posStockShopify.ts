@@ -86,3 +86,63 @@ export async function verifyPosStockWithShopify(input?: {
     updates: Array.isArray(payload.updates) ? payload.updates : [],
   }
 }
+
+export type PushNetQtyToShopifyResult = {
+  updated: number
+  skippedNoSku: number
+  skippedNoCommitted: number
+  skippedNotOnShopify: number
+  skippedNotActiveOnShopify: number
+  updates: Array<{ id: string; shopify_available_quantity: number; shopify_checked_at: string }>
+}
+
+export async function pushNetQtyToShopify(input?: {
+  ids?: string[]
+}): Promise<PushNetQtyToShopifyResult> {
+  const res = await fetch('/api/shopify/push-net-qty', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input ?? {}),
+  })
+
+  const payload = (await res.json().catch(() => ({}))) as PushNetQtyToShopifyResult & { error?: string }
+  if (!res.ok) {
+    throw new Error(payload.error || 'Failed to push Net Qty to Shopify.')
+  }
+
+  return {
+    ...payload,
+    updates: Array.isArray(payload.updates) ? payload.updates : [],
+  }
+}
+
+export type PushVariantDetailsToShopifyResult = {
+  updated: number
+  skippedNoSku: number
+  skippedNoData: number
+  skippedNotOnShopify: number
+  skippedNotActiveOnShopify: number
+  ids: string[]
+}
+
+export async function pushVariantDetailsToShopify(input?: {
+  ids?: string[]
+}): Promise<PushVariantDetailsToShopifyResult> {
+  const res = await fetch('/api/shopify/push-variant-details', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input ?? {}),
+  })
+
+  const payload = (await res.json().catch(() => ({}))) as PushVariantDetailsToShopifyResult & { error?: string }
+  if (!res.ok) {
+    throw new Error(payload.error || 'Failed to push variant details to Shopify.')
+  }
+
+  return {
+    ...payload,
+    ids: Array.isArray(payload.ids) ? payload.ids : [],
+  }
+}
