@@ -4,6 +4,9 @@ import type { ProductVariantRow } from '@/lib/productVariants'
 const SHOPIFY_EXPORT_VENDOR = 'Sha Posh Textile'
 const SHOPIFY_EXPORT_PRODUCT_CATEGORY = 'Apparel & Accessories > Clothing'
 
+/** Shopify Standard Product Taxonomy GID for {@link SHOPIFY_EXPORT_PRODUCT_CATEGORY}. */
+export const SHOPIFY_PRODUCT_CATEGORY_GID = 'gid://shopify/TaxonomyCategory/aa-1'
+
 /** Shopify product import CSV columns (compatible with standard template). */
 const SHOPIFY_CSV_HEADERS = [
   'Handle',
@@ -75,6 +78,10 @@ function formatShopifyPrice(value: number | string | null | undefined): string {
   return (Math.round(n * 100) / 100).toFixed(2)
 }
 
+export function formatShopifyExportPrice(value: number | string | null | undefined): string {
+  return formatShopifyPrice(value)
+}
+
 function formatVariantGrams(value: number | null | undefined): string {
   if (value === null || value === undefined || !Number.isFinite(value) || value < 0) return ''
   return String(Math.round(value))
@@ -84,6 +91,13 @@ function productUsesSizeOption(rows: ProductVariantRow[], sizes: string[]): bool
   if (sizes.length > 0) return true
   return rows.some((row) => row.size.trim())
 }
+
+export function productHasShopifySizeOption(rows: ProductVariantRow[], sizes: string[]): boolean {
+  return productUsesSizeOption(rows, sizes)
+}
+
+export const SHOPIFY_PRODUCT_VENDOR = SHOPIFY_EXPORT_VENDOR
+export const SHOPIFY_PRODUCT_CREATE_STATUS = 'DRAFT' as const
 
 function buildProductLevelFields(product: ProductDetail, handle: string): Record<string, string> {
   const tags = [product.category, product.stuff].filter(Boolean).join(', ')

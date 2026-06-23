@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronLeft, ChevronRight, Eye, Filter, Loader2, MoreVertical, Pencil, Plus, Tag, Trash2, Download } from 'lucide-react'
+import { ChevronLeft, ChevronRight, CheckCircle2, Eye, Filter, Loader2, MoreVertical, Pencil, Plus, ShoppingBag, Tag, Trash2, Download } from 'lucide-react'
 import { ShipmentsSearchField } from '@/components/ShipmentsSearchField'
 import { useAuth } from '@/context/AuthContext'
 import { useSizeVariants } from '@/context/SizeVariantsContext'
@@ -25,6 +25,7 @@ import {
   type ProductStatus,
 } from '@/lib/productDetails'
 import { downloadProductShopifyCsv, downloadProductsShopifyCsv } from '@/lib/productShopifyExport'
+import { createProductOnShopify, type CreateProductOnShopifyResult } from '@/lib/productShopify'
 import {
   DEFAULT_SIZE_CHART_PAGE_SIZE,
   SIZE_CHART_STICKY_ACTION_WIDTH_PX,
@@ -43,6 +44,7 @@ import {
   FormModalFooter,
   FormModalHeader,
   formModalDangerButtonClass,
+  formModalPrimaryButtonClass,
   formModalSecondaryButtonClass,
 } from '@/components/FormModal'
 
@@ -269,6 +271,11 @@ function productMatchesSearch(product: ProductDetail, query: string): boolean {
   return fields.some((field) => field.trim().toLowerCase().includes(q))
 }
 
+type ShopifyCreateModalState =
+  | { phase: 'creating'; product: ProductDetail }
+  | { phase: 'success'; product: ProductDetail; result: CreateProductOnShopifyResult }
+  | { phase: 'error'; product: ProductDetail; message: string }
+
 export default function ProductsDetailsPageClient() {
   const { canEdit, canDelete } = useAuth()
   const { garmentTypeRows } = useSizeVariants()
@@ -289,6 +296,8 @@ export default function ProductsDetailsPageClient() {
 
   const [actionRowId, setActionRowId] = useState<string | null>(null)
   const [actionDropdownPos, setActionDropdownPos] = useState<{ top: number; left: number } | null>(null)
+  const [creatingOnShopifyRowId, setCreatingOnShopifyRowId] = useState<string | null>(null)
+  const [shopifyCreateModal, setShopifyCreateModal] = useState<ShopifyCreateModalState | null>(null)
   const [searchNeedle, setSearchNeedle] = useState('')
   const [filters, setFilters] = useState<ProductListFilters>(EMPTY_PRODUCT_FILTERS)
   const [filterOpen, setFilterOpen] = useState(false)
@@ -412,7 +421,7 @@ export default function ProductsDetailsPageClient() {
       const rect = e.currentTarget.getBoundingClientRect()
       const spaceBelow = window.innerHeight - rect.bottom
       let menuItems = 2
-      if (allowEdit) menuItems += 2
+      if (allowEdit) menuItems += 3
       if (allowDelete) menuItems += 1
       const dropdownH = menuItems * 40 + 12
       const above = spaceBelow < dropdownH + 16
@@ -424,6 +433,29 @@ export default function ProductsDetailsPageClient() {
     },
     [actionRowId, allowEdit, allowDelete, closeActionDropdown]
   )
+
+  const createOnShopify = async (row: ProductDetail) => {
+    setCreatingOnShopifyRowId(row.id)
+    setShopifyCreateModal({ phase: 'creating', product: row })
+    setFormError(null)
+    try {
+      const result = await createProductOnShopify({ id: row.id })
+      setShopifyCreateModal({ phase: 'success', product: row, result })
+    } catch (err) {
+      setShopifyCreateModal({
+        phase: 'error',
+        product: row,
+        message: err instanceof Error ? err.message : 'Failed to create product on Shopify.',
+      })
+    } finally {
+      setCreatingOnShopifyRowId(null)
+    }
+  }
+
+  const closeShopifyCreateModal = () => {
+    if (shopifyCreateModal?.phase === 'creating') return
+    setShopifyCreateModal(null)
+  }
 
   const reload = useCallback(async () => {
     setLoading(true)
@@ -1077,6 +1109,24 @@ export default function ProductsDetailsPageClient() {
                         Status
                       </button>
                     ) : null}
+                    {allowEdit ? (
+                      <button
+                        type="button"
+                        disabled={creatingOnShopifyRowId === row.id}
+                        onClick={() => {
+                          closeActionDropdown()
+                          void createOnShopify(row)
+                        }}
+                        className="flex w-full items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50 dark:text-gray-300 dark:hover:bg-gray-700"
+                      >
+                        {creatingOnShopifyRowId === row.id ? (
+                          <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                        ) : (
+                          <ShoppingBag className="h-4 w-4" aria-hidden />
+                        )}
+                        Create on Shopify
+                      </button>
+                    ) : null}
                     <button
                       type="button"
                       onClick={() => {
@@ -1108,6 +1158,117 @@ export default function ProductsDetailsPageClient() {
           </>,
           document.body
         )}
+
+      {shopifyCreateModal ? (
+        <div
+          className={formModalOverlayClass}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="shopify-create-modal-title"
+          onClick={closeShopifyCreateModal}
+        >
+          <div className={`${formModalPanelClass} max-w-md`} onClick={(e) => e.stopPropagation()}>
+            {shopifyCreateModal.phase === 'creating' ? (
+              <>
+                <FormModalHeader
+                  title="Creating on Shopify"
+                  titleId="shopify-create-modal-title"
+                  subtitle={shopifyCreateModal.product.title}
+                  onClose={closeShopifyCreateModal}
+                  closeDisabled
+                />
+                <FormModalBody>
+                  <div className="flex flex-col items-center gap-3 py-6 text-center">
+                    <Loader2 className="h-10 w-10 animate-spin text-primary-600 dark:text-primary-400" aria-hidden />
+                    <p className="text-sm text-gray-600 dark:text-gray-300">
+                      Please wait while your product is being created on Shopify…
+                    </p>
+                  </div>
+                </FormModalBody>
+              </>
+            ) : null}
+
+            {shopifyCreateModal.phase === 'success' ? (
+              <>
+                <FormModalHeader
+                  title="Created on Shopify"
+                  titleId="shopify-create-modal-title"
+                  subtitle={shopifyCreateModal.product.title}
+                  onClose={closeShopifyCreateModal}
+                />
+                <FormModalBody>
+                  <div className="space-y-4">
+                    <div className="flex items-start gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-3 dark:border-emerald-800 dark:bg-emerald-950/40">
+                      <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden />
+                      <div className="min-w-0 text-sm text-emerald-900 dark:text-emerald-100">
+                        <p className="font-medium">Product created successfully.</p>
+                        <p className="mt-1 text-emerald-800 dark:text-emerald-200">
+                          Your product was created on Shopify as a draft. Review and publish it from Shopify Admin when ready.
+                        </p>
+                      </div>
+                    </div>
+                    <dl className="space-y-2 text-sm">
+                      <div>
+                        <dt className="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                          Shopify title
+                        </dt>
+                        <dd className="mt-0.5 text-gray-900 dark:text-gray-100">{shopifyCreateModal.result.title}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                          Handle
+                        </dt>
+                        <dd className="mt-0.5 font-mono text-gray-900 dark:text-gray-100">{shopifyCreateModal.result.handle}</dd>
+                      </div>
+                    </dl>
+                  </div>
+                </FormModalBody>
+                <FormModalFooter className="justify-end">
+                  <button type="button" onClick={closeShopifyCreateModal} className={formModalSecondaryButtonClass}>
+                    Close
+                  </button>
+                  <a
+                    href={shopifyCreateModal.result.adminUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={formModalPrimaryButtonClass}
+                  >
+                    Open in Shopify
+                  </a>
+                </FormModalFooter>
+              </>
+            ) : null}
+
+            {shopifyCreateModal.phase === 'error' ? (
+              <>
+                <FormModalHeader
+                  title="Shopify create failed"
+                  titleId="shopify-create-modal-title"
+                  subtitle={shopifyCreateModal.product.title}
+                  onClose={closeShopifyCreateModal}
+                />
+                <FormModalBody>
+                  <p className="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300">
+                    {shopifyCreateModal.message}
+                  </p>
+                </FormModalBody>
+                <FormModalFooter className="justify-end">
+                  <button type="button" onClick={closeShopifyCreateModal} className={formModalSecondaryButtonClass}>
+                    Close
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void createOnShopify(shopifyCreateModal.product)}
+                    className={formModalPrimaryButtonClass}
+                  >
+                    Try again
+                  </button>
+                </FormModalFooter>
+              </>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
 
       {deleteTarget ? (
         <div className={formModalOverlayClass} role="dialog" aria-modal="true">
