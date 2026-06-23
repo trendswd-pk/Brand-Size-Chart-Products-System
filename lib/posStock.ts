@@ -16,6 +16,9 @@ export type PosStockItem = {
   discount_percent: number | null
   sale_price: number | null
   shopify_status: string | null
+  shopify_quantity: number | null
+  shopify_available_quantity: number | null
+  shopify_committed_quantity: number | null
   shopify_checked_at: string | null
   created_at: string
   updated_at: string
@@ -37,7 +40,7 @@ export type PosStockInput = {
 }
 
 const POS_STOCK_SELECT =
-  'id, name, sku, barcode, category, product_type, size, color, stuff, quantity, base_price, discount_percent, sale_price, shopify_status, shopify_checked_at, created_at, updated_at'
+  'id, name, sku, barcode, category, product_type, size, color, stuff, quantity, base_price, discount_percent, sale_price, shopify_status, shopify_quantity, shopify_available_quantity, shopify_committed_quantity, shopify_checked_at, created_at, updated_at'
 
 type PosStockCacheEntry = {
   items: PosStockItem[]
@@ -57,7 +60,14 @@ export function readPosStockCache(): PosStockItem[] | null {
 }
 
 export function patchPosStockCache(
-  patches: Array<{ id: string; shopify_status: string | null; shopify_checked_at: string | null }>
+  patches: Array<{
+    id: string
+    shopify_status: string | null
+    shopify_quantity: number | null
+    shopify_available_quantity: number | null
+    shopify_committed_quantity: number | null
+    shopify_checked_at: string | null
+  }>
 ): void {
   if (!posStockCache || patches.length === 0) return
   const byId = new Map(patches.map((patch) => [patch.id, patch]))
@@ -67,6 +77,9 @@ export function patchPosStockCache(
     return {
       ...item,
       shopify_status: patch.shopify_status,
+      shopify_quantity: patch.shopify_quantity,
+      shopify_available_quantity: patch.shopify_available_quantity,
+      shopify_committed_quantity: patch.shopify_committed_quantity,
       shopify_checked_at: patch.shopify_checked_at,
     }
   })
@@ -148,6 +161,22 @@ function rowToPosStockItem(row: Record<string, unknown>): PosStockItem {
     discount_percent: discount === null || discount === undefined || discount === '' ? null : Number(discount),
     sale_price: sale === null || sale === undefined || sale === '' ? null : Number(sale),
     shopify_status: row.shopify_status === null || row.shopify_status === undefined || row.shopify_status === '' ? null : String(row.shopify_status),
+    shopify_quantity:
+      row.shopify_quantity === null || row.shopify_quantity === undefined || row.shopify_quantity === ''
+        ? null
+        : Number(row.shopify_quantity),
+    shopify_available_quantity:
+      row.shopify_available_quantity === null ||
+      row.shopify_available_quantity === undefined ||
+      row.shopify_available_quantity === ''
+        ? null
+        : Number(row.shopify_available_quantity),
+    shopify_committed_quantity:
+      row.shopify_committed_quantity === null ||
+      row.shopify_committed_quantity === undefined ||
+      row.shopify_committed_quantity === ''
+        ? null
+        : Number(row.shopify_committed_quantity),
     shopify_checked_at: row.shopify_checked_at === null || row.shopify_checked_at === undefined || row.shopify_checked_at === '' ? null : String(row.shopify_checked_at),
     created_at: String(row.created_at ?? ''),
     updated_at: String(row.updated_at ?? ''),

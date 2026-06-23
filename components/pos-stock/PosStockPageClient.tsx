@@ -38,6 +38,7 @@ import {
   comparePosStockByColumn,
   countHiddenPosStockColumns,
   getDefaultVisiblePosStockColumns,
+  getPosStockNetQty,
   POS_STOCK_TABLE_COLUMNS,
   posStockColumnFilterMatches,
   type PosStockColumnFilters,
@@ -223,6 +224,13 @@ function itemMatchesSearch(item: PosStockItem, query: string): boolean {
     item.color,
     item.stuff,
     String(item.quantity),
+    item.shopify_quantity === null ? '' : String(item.shopify_quantity),
+    item.shopify_available_quantity === null ? '' : String(item.shopify_available_quantity),
+    item.shopify_committed_quantity === null ? '' : String(item.shopify_committed_quantity),
+    (() => {
+      const netQty = getPosStockNetQty(item)
+      return netQty === null ? '' : String(netQty)
+    })(),
   ]
   return fields.some((field) => field.trim().toLowerCase().includes(q))
 }
@@ -265,6 +273,7 @@ export default function PosStockPageClient() {
   const [openColumnMenuKey, setOpenColumnMenuKey] = useState<PosStockColumnKey | null>(null)
   const [columnMenuPos, setColumnMenuPos] = useState<{ top: number; left: number } | null>(null)
   const [verifyingShopify, setVerifyingShopify] = useState(false)
+  const [syncingShopifyRowId, setSyncingShopifyRowId] = useState<string | null>(null)
   const [shopifyVerifyMessage, setShopifyVerifyMessage] = useState<string | null>(null)
   const [currentPage, setCurrentPage] = useState(1)
   const [listPageSize, setListPageSize] = useState(DEFAULT_SIZE_CHART_PAGE_SIZE)
@@ -312,7 +321,14 @@ export default function PosStockPageClient() {
   }, [reload])
 
   const applyShopifyStatusUpdates = useCallback(
-    (updates: Array<{ id: string; shopify_status: string; shopify_checked_at: string }>) => {
+    (updates: Array<{
+      id: string
+      shopify_status: string
+      shopify_quantity: number | null
+      shopify_available_quantity: number | null
+      shopify_committed_quantity: number | null
+      shopify_checked_at: string
+    }>) => {
       if (updates.length === 0) return
       const byId = new Map(updates.map((update) => [update.id, update]))
       setItems((prev) =>
@@ -322,6 +338,9 @@ export default function PosStockPageClient() {
           return {
             ...item,
             shopify_status: patch.shopify_status,
+            shopify_quantity: patch.shopify_quantity,
+            shopify_available_quantity: patch.shopify_available_quantity,
+            shopify_committed_quantity: patch.shopify_committed_quantity,
             shopify_checked_at: patch.shopify_checked_at,
           }
         })
@@ -330,6 +349,9 @@ export default function PosStockPageClient() {
         updates.map((update) => ({
           id: update.id,
           shopify_status: update.shopify_status,
+          shopify_quantity: update.shopify_quantity,
+          shopify_available_quantity: update.shopify_available_quantity,
+          shopify_committed_quantity: update.shopify_committed_quantity,
           shopify_checked_at: update.shopify_checked_at,
         }))
       )
@@ -559,7 +581,7 @@ export default function PosStockPageClient() {
       const rect = e.currentTarget.getBoundingClientRect()
       const spaceBelow = window.innerHeight - rect.bottom
       let menuItems = 0
-      if (allowEdit) menuItems += 1
+      if (allowEdit) menuItems += 2
       if (allowDelete) menuItems += 1
       const dropdownH = menuItems * 40 + 12
       const above = spaceBelow < dropdownH + 16
@@ -714,6 +736,37 @@ export default function PosStockPageClient() {
     }
   }
 
+  const syncShopifyRow = async (row: PosStockItem) => {
+    setSyncingShopifyRowId(row.id)
+    setShopifyVerifyMessage(null)
+    setFormError(null)
+    try {
+      const result = await verifyPosStockWithShopify({ ids: [row.id] })
+      applyShopifyStatusUpdates(result.updates ?? [])
+      const update = result.updates?.find((entry) => entry.id === row.id)
+      const statusLabel = formatPosStockShopifyStatus(update?.shopify_status).label
+      const onHand =
+        update?.shopify_quantity === null || update?.shopify_quantity === undefined
+          ? '—'
+          : update.shopify_quantity.toLocaleString()
+      const available =
+        update?.shopify_available_quantity === null || update?.shopify_available_quantity === undefined
+          ? '—'
+          : update.shopify_available_quantity.toLocaleString()
+      const committed =
+        update?.shopify_committed_quantity === null || update?.shopify_committed_quantity === undefined
+          ? '—'
+          : update.shopify_committed_quantity.toLocaleString()
+      setShopifyVerifyMessage(
+        `Synced ${row.name} — On Hand: ${onHand}, Available: ${available}, Committed: ${committed}, Status: ${statusLabel}.`
+      )
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'Shopify sync failed.')
+    } finally {
+      setSyncingShopifyRowId(null)
+    }
+  }
+
   const verifyShopify = async () => {
     const targetIds = filteredItems.map((row) => row.id)
     if (targetIds.length === 0) return
@@ -832,6 +885,10 @@ export default function PosStockPageClient() {
       case 'sku':
       case 'barcode':
       case 'shopify':
+      case 'shopify_qnt':
+      case 'shopify_available':
+      case 'shopify_committed':
+      case 'net_qty':
         return 'min-w-[8rem]'
       case 'category':
       case 'product_type':
@@ -947,6 +1004,36 @@ export default function PosStockPageClient() {
             {row.quantity}
           </td>
         )
+      case 'shopify_qnt':
+        return (
+          <td key={key} className={`${columnWidthClass(key)} whitespace-nowrap px-4 py-3 text-sm text-gray-700 dark:text-gray-300`}>
+            {row.shopify_quantity === null || row.shopify_quantity === undefined ? '—' : row.shopify_quantity}
+          </td>
+        )
+      case 'shopify_available':
+        return (
+          <td key={key} className={`${columnWidthClass(key)} whitespace-nowrap px-4 py-3 text-sm text-gray-700 dark:text-gray-300`}>
+            {row.shopify_available_quantity === null || row.shopify_available_quantity === undefined
+              ? '—'
+              : row.shopify_available_quantity}
+          </td>
+        )
+      case 'shopify_committed':
+        return (
+          <td key={key} className={`${columnWidthClass(key)} whitespace-nowrap px-4 py-3 text-sm text-gray-700 dark:text-gray-300`}>
+            {row.shopify_committed_quantity === null || row.shopify_committed_quantity === undefined
+              ? '—'
+              : row.shopify_committed_quantity}
+          </td>
+        )
+      case 'net_qty': {
+        const netQty = getPosStockNetQty(row)
+        return (
+          <td key={key} className={`${columnWidthClass(key)} whitespace-nowrap px-4 py-3 text-sm text-gray-700 dark:text-gray-300`}>
+            {netQty === null ? '—' : netQty}
+          </td>
+        )
+      }
       case 'base_price':
         return (
           <td key={key} className={`${columnWidthClass(key)} whitespace-nowrap px-4 py-3 text-sm text-gray-700 dark:text-gray-300`}>
@@ -996,6 +1083,20 @@ export default function PosStockPageClient() {
         return row.stuff || '—'
       case 'quantity':
         return row.quantity
+      case 'shopify_qnt':
+        return row.shopify_quantity === null || row.shopify_quantity === undefined ? '—' : row.shopify_quantity
+      case 'shopify_available':
+        return row.shopify_available_quantity === null || row.shopify_available_quantity === undefined
+          ? '—'
+          : row.shopify_available_quantity
+      case 'shopify_committed':
+        return row.shopify_committed_quantity === null || row.shopify_committed_quantity === undefined
+          ? '—'
+          : row.shopify_committed_quantity
+      case 'net_qty': {
+        const netQty = getPosStockNetQty(row)
+        return netQty === null ? '—' : netQty
+      }
       case 'base_price':
         return formatPosStockPrice(row.base_price)
       case 'discount_percent':
@@ -1507,7 +1608,7 @@ export default function PosStockPageClient() {
           <>
             <div className="fixed inset-0 z-[100]" onClick={closeActionDropdown} aria-hidden />
             <div
-              className="fixed z-[101] min-w-[120px] rounded-md border border-gray-200 bg-white py-1 shadow-lg dark:border-gray-600 dark:bg-gray-800"
+              className="fixed z-[101] min-w-[9.5rem] rounded-md border border-gray-200 bg-white py-1 shadow-lg dark:border-gray-600 dark:bg-gray-800"
               style={{ left: actionDropdownPos.left, top: actionDropdownPos.top }}
             >
               {(() => {
@@ -1526,6 +1627,24 @@ export default function PosStockPageClient() {
                       >
                         <Pencil className="h-4 w-4" aria-hidden />
                         Edit
+                      </button>
+                    ) : null}
+                    {allowEdit ? (
+                      <button
+                        type="button"
+                        disabled={syncingShopifyRowId === row.id || verifyingShopify}
+                        onClick={() => {
+                          closeActionDropdown()
+                          void syncShopifyRow(row)
+                        }}
+                        className="flex w-full items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50 dark:text-gray-300 dark:hover:bg-gray-700"
+                      >
+                        {syncingShopifyRowId === row.id ? (
+                          <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                        ) : (
+                          <RefreshCw className="h-4 w-4" aria-hidden />
+                        )}
+                        Shopify Sync
                       </button>
                     ) : null}
                     {allowDelete ? (

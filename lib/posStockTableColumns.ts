@@ -11,6 +11,10 @@ export const POS_STOCK_TABLE_COLUMNS = [
   { key: 'color', label: 'Color', defaultVisible: false },
   { key: 'stuff', label: 'Stuff', defaultVisible: false },
   { key: 'quantity', label: 'Quantity', defaultVisible: true },
+  { key: 'shopify_qnt', label: 'Shopify on Hand', defaultVisible: false },
+  { key: 'shopify_available', label: 'Shopify Available', defaultVisible: false },
+  { key: 'shopify_committed', label: 'Shopify Committed', defaultVisible: false },
+  { key: 'net_qty', label: 'Net Qty', defaultVisible: false },
   { key: 'base_price', label: 'Base Price', defaultVisible: false },
   { key: 'discount_percent', label: 'Discount %', defaultVisible: false },
   { key: 'sale_price', label: 'Sale Price', defaultVisible: false },
@@ -28,6 +32,10 @@ export type PosStockColumnFilters = Partial<Record<PosStockColumnKey, string>>
 
 const NUMERIC_COLUMNS = new Set<PosStockColumnKey>([
   'quantity',
+  'shopify_qnt',
+  'shopify_available',
+  'shopify_committed',
+  'net_qty',
   'base_price',
   'discount_percent',
   'sale_price',
@@ -43,6 +51,11 @@ export function countHiddenPosStockColumns(visibleColumns: Set<PosStockColumnKey
 
 export function isPosStockNumericColumn(key: PosStockColumnKey): boolean {
   return NUMERIC_COLUMNS.has(key)
+}
+
+export function getPosStockNetQty(item: PosStockItem): number | null {
+  if (item.shopify_committed_quantity === null || item.shopify_committed_quantity === undefined) return null
+  return item.quantity - item.shopify_committed_quantity
 }
 
 export function getPosStockColumnValue(item: PosStockItem, key: PosStockColumnKey): string | number | null {
@@ -65,6 +78,14 @@ export function getPosStockColumnValue(item: PosStockItem, key: PosStockColumnKe
       return item.stuff
     case 'quantity':
       return item.quantity
+    case 'shopify_qnt':
+      return item.shopify_quantity
+    case 'shopify_available':
+      return item.shopify_available_quantity
+    case 'shopify_committed':
+      return item.shopify_committed_quantity
+    case 'net_qty':
+      return getPosStockNetQty(item)
     case 'base_price':
       return item.base_price
     case 'discount_percent':

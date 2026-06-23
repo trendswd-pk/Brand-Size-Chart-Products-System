@@ -2,7 +2,14 @@ const SHOPIFY_API_VERSION = '2024-10'
 
 export type ShopifyProductStatus = 'ACTIVE' | 'DRAFT' | 'ARCHIVED'
 
-export type ShopifySkuIndex = Map<string, ShopifyProductStatus>
+export type ShopifyVariantInfo = {
+  productStatus: ShopifyProductStatus
+  onHandQuantity: number
+  availableQuantity: number
+  committedQuantity: number
+}
+
+export type ShopifySkuIndex = Map<string, ShopifyVariantInfo>
 
 function getShopifyStoreDomain(): string {
   const store = process.env.SHOPIFY_STORE_DOMAIN?.trim()
@@ -97,8 +104,21 @@ const VARIANTS_QUERY = `
       edges {
         node {
           sku
+          inventoryQuantity
           product {
             status
+          }
+          inventoryItem {
+            inventoryLevels(first: 50) {
+              edges {
+                node {
+                  quantities(names: ["on_hand", "available", "committed"]) {
+                    name
+                    quantity
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -106,15 +126,70 @@ const VARIANTS_QUERY = `
   }
 `
 
+type VariantNode = {
+  sku?: string | null
+  inventoryQuantity?: number | null
+  product?: { status?: string | null }
+  inventoryItem?: {
+    inventoryLevels?: {
+      edges?: Array<{
+        node?: {
+          quantities?: Array<{ name?: string | null; quantity?: number | null }>
+        }
+      }>
+    }
+  }
+}
+
+function extractInventoryQuantities(node: VariantNode | undefined): {
+  onHandQuantity: number
+  availableQuantity: number
+  committedQuantity: number
+} {
+  if (!node) return { onHandQuantity: 0, availableQuantity: 0, committedQuantity: 0 }
+
+  let onHandQuantity = 0
+  let availableQuantity = 0
+  let committedQuantity = 0
+  const levels = node.inventoryItem?.inventoryLevels?.edges ?? []
+  for (const edge of levels) {
+    const quantities = edge.node?.quantities ?? []
+    const onHand = quantities.find((entry) => entry.name === 'on_hand')?.quantity
+    const available = quantities.find((entry) => entry.name === 'available')?.quantity
+    const committed = quantities.find((entry) => entry.name === 'committed')?.quantity
+    if (typeof onHand === 'number' && Number.isFinite(onHand)) onHandQuantity += onHand
+    if (typeof available === 'number' && Number.isFinite(available)) availableQuantity += available
+    if (typeof committed === 'number' && Number.isFinite(committed)) committedQuantity += committed
+  }
+  if (levels.length > 0) return { onHandQuantity, availableQuantity, committedQuantity }
+
+  const fallback = node.inventoryQuantity
+  const quantity = typeof fallback === 'number' && Number.isFinite(fallback) ? fallback : 0
+  return { onHandQuantity: quantity, availableQuantity: quantity, committedQuantity: 0 }
+}
+
+function mergeVariantInfo(
+  existing: ShopifyVariantInfo | undefined,
+  status: ShopifyProductStatus,
+  onHandQuantity: number,
+  availableQuantity: number,
+  committedQuantity: number
+): ShopifyVariantInfo {
+  if (!existing) return { productStatus: status, onHandQuantity, availableQuantity, committedQuantity }
+  return {
+    productStatus: status === 'ACTIVE' ? status : existing.productStatus,
+    onHandQuantity: existing.onHandQuantity + onHandQuantity,
+    availableQuantity: existing.availableQuantity + availableQuantity,
+    committedQuantity: existing.committedQuantity + committedQuantity,
+  }
+}
+
 type VariantsResponse = {
   data?: {
     productVariants?: {
       pageInfo?: { hasNextPage?: boolean; endCursor?: string | null }
       edges?: Array<{
-        node?: {
-          sku?: string | null
-          product?: { status?: string | null }
-        }
+        node?: VariantNode
       }>
     }
   }
@@ -160,10 +235,8 @@ export async function fetchAllShopifySkus(
       const sku = normalizeShopifySku(edge.node?.sku)
       if (!sku) continue
       const status = String(edge.node?.product?.status ?? 'ACTIVE').toUpperCase() as ShopifyProductStatus
-      const existing = index.get(sku)
-      if (!existing || status === 'ACTIVE') {
-        index.set(sku, status)
-      }
+      const { onHandQuantity, availableQuantity, committedQuantity } = extractInventoryQuantities(edge.node)
+      index.set(sku, mergeVariantInfo(index.get(sku), status, onHandQuantity, availableQuantity, committedQuantity))
     }
 
     fetched += edges.length

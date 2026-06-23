@@ -11,6 +11,9 @@ export type PosStockShopifyStatus = (typeof POS_STOCK_SHOPIFY_STATUSES)[number]
 export type PosStockShopifyStatusUpdate = {
   id: string
   shopify_status: string
+  shopify_quantity: number | null
+  shopify_available_quantity: number | null
+  shopify_committed_quantity: number | null
   shopify_checked_at: string
 }
 

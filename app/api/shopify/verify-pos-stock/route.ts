@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getCookieName, verifySession } from '@/lib/auth'
-import { fetchAllShopifySkus, normalizeShopifySku, type ShopifyProductStatus } from '@/lib/shopify'
+import { fetchAllShopifySkus, normalizeShopifySku, type ShopifyProductStatus, type ShopifySkuIndex } from '@/lib/shopify'
 import type { PosStockShopifyStatus } from '@/lib/posStockShopify'
 import { applyPosStockShopifyStatuses } from '@/lib/posStockServer'
 import { getSupabaseAdmin } from '@/lib/supabase-server'
@@ -46,15 +46,51 @@ function mapShopifyStatus(productStatus: ShopifyProductStatus): PosStockShopifyS
   return 'on_shopify'
 }
 
-function resolvePosStockShopifyStatus(
-  sku: string,
-  shopifySkus: Map<string, ShopifyProductStatus>
-): PosStockShopifyStatus {
+function resolvePosStockShopifyStatus(sku: string, shopifySkus: ShopifySkuIndex): PosStockShopifyStatus {
   const key = normalizeShopifySku(sku)
   if (!key) return 'no_sku'
-  const productStatus = shopifySkus.get(key)
-  if (!productStatus) return 'not_on_shopify'
-  return mapShopifyStatus(productStatus)
+  const info = shopifySkus.get(key)
+  if (!info) return 'not_on_shopify'
+  return mapShopifyStatus(info.productStatus)
+}
+
+function resolveShopifyQuantity(
+  sku: string,
+  shopifySkus: ShopifySkuIndex,
+  shopify_status: PosStockShopifyStatus
+): number | null {
+  if (shopify_status === 'no_sku' || shopify_status === 'not_on_shopify') return null
+  const key = normalizeShopifySku(sku)
+  if (!key) return null
+  const info = shopifySkus.get(key)
+  if (!info) return null
+  return info.onHandQuantity
+}
+
+function resolveShopifyAvailableQuantity(
+  sku: string,
+  shopifySkus: ShopifySkuIndex,
+  shopify_status: PosStockShopifyStatus
+): number | null {
+  if (shopify_status === 'no_sku' || shopify_status === 'not_on_shopify') return null
+  const key = normalizeShopifySku(sku)
+  if (!key) return null
+  const info = shopifySkus.get(key)
+  if (!info) return null
+  return info.availableQuantity
+}
+
+function resolveShopifyCommittedQuantity(
+  sku: string,
+  shopifySkus: ShopifySkuIndex,
+  shopify_status: PosStockShopifyStatus
+): number | null {
+  if (shopify_status === 'no_sku' || shopify_status === 'not_on_shopify') return null
+  const key = normalizeShopifySku(sku)
+  if (!key) return null
+  const info = shopifySkus.get(key)
+  if (!info) return null
+  return info.committedQuantity
 }
 
 type PosStockRow = {
@@ -143,7 +179,14 @@ export async function POST(request: NextRequest) {
           archivedOnShopify++
           break
       }
-      return { id: row.id, shopify_status, shopify_checked_at: checkedAt }
+      return {
+        id: row.id,
+        shopify_status,
+        shopify_quantity: resolveShopifyQuantity(String(row.sku ?? ''), shopifySkus, shopify_status),
+        shopify_available_quantity: resolveShopifyAvailableQuantity(String(row.sku ?? ''), shopifySkus, shopify_status),
+        shopify_committed_quantity: resolveShopifyCommittedQuantity(String(row.sku ?? ''), shopifySkus, shopify_status),
+        shopify_checked_at: checkedAt,
+      }
     })
 
     await applyPosStockShopifyStatuses(updates)

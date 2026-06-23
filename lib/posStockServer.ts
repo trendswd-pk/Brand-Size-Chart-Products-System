@@ -2,7 +2,7 @@ import { getSupabaseAdmin } from '@/lib/supabase-server'
 import type { PosStockItem } from '@/lib/posStock'
 
 const POS_STOCK_SELECT =
-  'id, name, sku, barcode, category, product_type, size, color, stuff, quantity, base_price, discount_percent, sale_price, shopify_status, shopify_checked_at, created_at, updated_at'
+  'id, name, sku, barcode, category, product_type, size, color, stuff, quantity, base_price, discount_percent, sale_price, shopify_status, shopify_quantity, shopify_available_quantity, shopify_committed_quantity, shopify_checked_at, created_at, updated_at'
 
 const FETCH_PAGE_SIZE = 1000
 
@@ -32,6 +32,22 @@ function rowToPosStockItem(row: Record<string, unknown>): PosStockItem {
       row.shopify_status === null || row.shopify_status === undefined || row.shopify_status === ''
         ? null
         : String(row.shopify_status),
+    shopify_quantity:
+      row.shopify_quantity === null || row.shopify_quantity === undefined || row.shopify_quantity === ''
+        ? null
+        : Number(row.shopify_quantity),
+    shopify_available_quantity:
+      row.shopify_available_quantity === null ||
+      row.shopify_available_quantity === undefined ||
+      row.shopify_available_quantity === ''
+        ? null
+        : Number(row.shopify_available_quantity),
+    shopify_committed_quantity:
+      row.shopify_committed_quantity === null ||
+      row.shopify_committed_quantity === undefined ||
+      row.shopify_committed_quantity === ''
+        ? null
+        : Number(row.shopify_committed_quantity),
     shopify_checked_at:
       row.shopify_checked_at === null || row.shopify_checked_at === undefined || row.shopify_checked_at === ''
         ? null
@@ -71,6 +87,9 @@ export async function fetchAllPosStockServer(): Promise<PosStockItem[]> {
 export type PosStockShopifyStatusRow = {
   id: string
   shopify_status: string
+  shopify_quantity: number | null
+  shopify_available_quantity: number | null
+  shopify_committed_quantity: number | null
   shopify_checked_at: string
 }
 
@@ -85,7 +104,13 @@ export async function applyPosStockShopifyStatuses(updates: PosStockShopifyStatu
       chunk.map((row) =>
         admin
           .from('pos_stock')
-          .update({ shopify_status: row.shopify_status, shopify_checked_at: row.shopify_checked_at })
+          .update({
+            shopify_status: row.shopify_status,
+            shopify_quantity: row.shopify_quantity,
+            shopify_available_quantity: row.shopify_available_quantity,
+            shopify_committed_quantity: row.shopify_committed_quantity,
+            shopify_checked_at: row.shopify_checked_at,
+          })
           .eq('id', row.id)
       )
     )

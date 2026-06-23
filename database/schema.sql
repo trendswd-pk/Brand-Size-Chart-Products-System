@@ -271,6 +271,9 @@ CREATE TABLE IF NOT EXISTS public.pos_stock (
   discount_percent numeric(5, 2),
   sale_price numeric(12, 2),
   shopify_status text,
+  shopify_quantity integer,
+  shopify_available_quantity integer,
+  shopify_committed_quantity integer,
   shopify_checked_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
@@ -347,6 +350,9 @@ ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS description_data jso
 ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS variants_data jsonb NOT NULL DEFAULT '{"colors":[],"color_codes":{},"sizes":[],"rows":[],"price_adjustment":"","discount_percent":""}'::jsonb;
 
 ALTER TABLE public.pos_stock ADD COLUMN IF NOT EXISTS shopify_status text;
+ALTER TABLE public.pos_stock ADD COLUMN IF NOT EXISTS shopify_quantity integer;
+ALTER TABLE public.pos_stock ADD COLUMN IF NOT EXISTS shopify_available_quantity integer;
+ALTER TABLE public.pos_stock ADD COLUMN IF NOT EXISTS shopify_committed_quantity integer;
 ALTER TABLE public.pos_stock ADD COLUMN IF NOT EXISTS shopify_checked_at timestamptz;
 
 CREATE TABLE IF NOT EXISTS public.pos_stock (
@@ -364,6 +370,9 @@ CREATE TABLE IF NOT EXISTS public.pos_stock (
   discount_percent numeric(5, 2),
   sale_price numeric(12, 2),
   shopify_status text,
+  shopify_quantity integer,
+  shopify_available_quantity integer,
+  shopify_committed_quantity integer,
   shopify_checked_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
