@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { ChevronLeft, ChevronRight, CheckCircle, ImageDown, Loader2, MoreVertical, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ChevronLeft, ChevronRight, CheckCircle, Copy, ImageDown, Loader2, MoreVertical, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
 import { useMeasurementFields } from '@/context/MeasurementFieldsContext'
 import { useSizeVariants } from '@/context/SizeVariantsContext'
@@ -100,6 +100,7 @@ export default function SizeChartListPage({
 
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<SizeChart | null>(null)
+  const [duplicateFrom, setDuplicateFrom] = useState<SizeChart | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
   const [deleteTarget, setDeleteTarget] = useState<SizeChart | null>(null)
@@ -154,7 +155,7 @@ export default function SizeChartListPage({
       const rect = e.currentTarget.getBoundingClientRect()
       const spaceBelow = window.innerHeight - rect.bottom
       let menuItems = 1
-      if (allowEdit) menuItems += 1
+      if (allowEdit) menuItems += 2
       if (allowEdit && chart.status === SIZE_CHART_STATUS.pending) menuItems += 1
       if (allowDelete) menuItems += 1
       const dropdownH = menuItems * 40 + 12
@@ -221,11 +222,25 @@ export default function SizeChartListPage({
 
   const openAdd = () => {
     setEditing(null)
+    setDuplicateFrom(null)
     setFormOpen(true)
   }
 
   const openEdit = (chart: SizeChart) => {
+    setDuplicateFrom(null)
     setEditing(chart)
+    setFormOpen(true)
+  }
+
+  const openDuplicate = (chart: SizeChart) => {
+    setEditing(null)
+    setDuplicateFrom({
+      ...chart,
+      article_code: `${chart.article_code}-COPY`,
+      garment_types: [...chart.garment_types],
+      selected_sizes: structuredClone(chart.selected_sizes),
+      measurements: structuredClone(chart.measurements),
+    })
     setFormOpen(true)
   }
 
@@ -246,6 +261,7 @@ export default function SizeChartListPage({
       }
       setFormOpen(false)
       setEditing(null)
+      setDuplicateFrom(null)
       reload()
     } finally {
       setSubmitting(false)
@@ -689,6 +705,7 @@ export default function SizeChartListPage({
       <SizeChartEntryForm
         open={formOpen}
         editing={editing}
+        duplicateFrom={duplicateFrom}
         category={category}
         sizeLabels={sizeLabels}
         autoSelectSizes={autoSelectSizes}
@@ -697,6 +714,7 @@ export default function SizeChartListPage({
           if (!submitting) {
             setFormOpen(false)
             setEditing(null)
+            setDuplicateFrom(null)
           }
         }}
         onSubmit={handleSubmit}
@@ -742,6 +760,19 @@ export default function SizeChartListPage({
                       >
                         <Pencil className="h-4 w-4" aria-hidden />
                         Edit
+                      </button>
+                    ) : null}
+                    {allowEdit ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          closeActionDropdown()
+                          openDuplicate(chart)
+                        }}
+                        className="flex w-full items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700"
+                      >
+                        <Copy className="h-4 w-4" aria-hidden />
+                        Duplicate
                       </button>
                     ) : null}
                     {allowEdit && chart.status === SIZE_CHART_STATUS.pending ? (

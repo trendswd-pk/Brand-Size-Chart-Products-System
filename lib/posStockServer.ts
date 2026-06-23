@@ -77,11 +77,19 @@ export type PosStockShopifyStatusRow = {
 export async function applyPosStockShopifyStatuses(updates: PosStockShopifyStatusRow[]): Promise<void> {
   if (updates.length === 0) return
   const admin = getSupabaseAdmin()
-  const chunkSize = 500
+  const chunkSize = 100
 
   for (let i = 0; i < updates.length; i += chunkSize) {
     const chunk = updates.slice(i, i + chunkSize)
-    const { error } = await admin.from('pos_stock').upsert(chunk, { onConflict: 'id' })
-    if (error) throw new Error(error.message)
+    const results = await Promise.all(
+      chunk.map((row) =>
+        admin
+          .from('pos_stock')
+          .update({ shopify_status: row.shopify_status, shopify_checked_at: row.shopify_checked_at })
+          .eq('id', row.id)
+      )
+    )
+    const failed = results.find((result) => result.error)
+    if (failed?.error) throw new Error(failed.error.message)
   }
 }

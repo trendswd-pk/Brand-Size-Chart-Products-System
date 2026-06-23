@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronLeft, ChevronRight, Columns2, Filter, Loader2, MoreVertical, Pencil, Plus, RefreshCw, Trash2, Upload } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Columns2, Download, Filter, Loader2, MoreVertical, Pencil, Plus, RefreshCw, Trash2, Upload } from 'lucide-react'
 import { ShipmentsSearchField } from '@/components/ShipmentsSearchField'
 import PosStockEntryForm from '@/components/pos-stock/PosStockEntryForm'
 import PosStockImportModal from '@/components/pos-stock/PosStockImportModal'
@@ -31,6 +31,7 @@ import {
   type PosStockItem,
 } from '@/lib/posStock'
 import { readPosStockImportSheet, type PosStockImportSheet } from '@/lib/posStockImport'
+import { downloadPosStockCsv } from '@/lib/posStockExport'
 import { formatPosStockShopifyStatus, verifyPosStockWithShopify } from '@/lib/posStockShopify'
 import PosStockColumnHeaderMenu from '@/components/pos-stock/PosStockColumnHeaderMenu'
 import {
@@ -256,6 +257,8 @@ export default function PosStockPageClient() {
   const [filterPos, setFilterPos] = useState<{ top: number; left: number } | null>(null)
   const [columnsOpen, setColumnsOpen] = useState(false)
   const [columnsPos, setColumnsPos] = useState<{ top: number; left: number } | null>(null)
+  const [exportOpen, setExportOpen] = useState(false)
+  const [exportPos, setExportPos] = useState<{ top: number; left: number } | null>(null)
   const [visibleColumns, setVisibleColumns] = useState<Set<PosStockColumnKey>>(getDefaultVisiblePosStockColumns)
   const [columnFilters, setColumnFilters] = useState<PosStockColumnFilters>({})
   const [columnSort, setColumnSort] = useState<PosStockColumnSort | null>(null)
@@ -353,6 +356,11 @@ export default function PosStockPageClient() {
     setColumnsPos(null)
   }, [])
 
+  const closeExportPanel = useCallback(() => {
+    setExportOpen(false)
+    setExportPos(null)
+  }, [])
+
   const openFilterPanel = useCallback(
     (e: React.MouseEvent<HTMLButtonElement>) => {
       if (filterOpen) {
@@ -360,6 +368,7 @@ export default function PosStockPageClient() {
         return
       }
       closeColumnsPanel()
+      closeExportPanel()
       const rect = e.currentTarget.getBoundingClientRect()
       const panelWidth = 288
       const left = Math.max(8, Math.min(rect.right - panelWidth, window.innerWidth - panelWidth - 8))
@@ -369,7 +378,7 @@ export default function PosStockPageClient() {
       })
       setFilterOpen(true)
     },
-    [closeColumnsPanel, closeFilterPanel, filterOpen]
+    [closeColumnsPanel, closeExportPanel, closeFilterPanel, filterOpen]
   )
 
   const openColumnsPanel = useCallback(
@@ -379,6 +388,7 @@ export default function PosStockPageClient() {
         return
       }
       closeFilterPanel()
+      closeExportPanel()
       const rect = e.currentTarget.getBoundingClientRect()
       const panelWidth = 288
       const left = Math.max(8, Math.min(rect.right - panelWidth, window.innerWidth - panelWidth - 8))
@@ -388,7 +398,29 @@ export default function PosStockPageClient() {
       })
       setColumnsOpen(true)
     },
-    [closeColumnsPanel, closeFilterPanel, columnsOpen]
+    [closeColumnsPanel, closeExportPanel, closeFilterPanel, columnsOpen]
+  )
+
+  const openExportPanel = useCallback(
+    (e: React.MouseEvent<HTMLButtonElement>) => {
+      if (exportOpen) {
+        closeExportPanel()
+        return
+      }
+      closeFilterPanel()
+      closeColumnsPanel()
+      setOpenColumnMenuKey(null)
+      setColumnMenuPos(null)
+      const rect = e.currentTarget.getBoundingClientRect()
+      const panelWidth = 256
+      const left = Math.max(8, Math.min(rect.right - panelWidth, window.innerWidth - panelWidth - 8))
+      setExportPos({
+        top: rect.bottom + 8,
+        left,
+      })
+      setExportOpen(true)
+    },
+    [closeColumnsPanel, closeExportPanel, closeFilterPanel, exportOpen]
   )
 
   const toggleVisibleColumn = useCallback((key: PosStockColumnKey) => {
@@ -418,13 +450,14 @@ export default function PosStockPageClient() {
       }
       closeFilterPanel()
       closeColumnsPanel()
+      closeExportPanel()
       const rect = event.currentTarget.getBoundingClientRect()
       const panelWidth = 240
       const left = Math.max(8, Math.min(rect.left, window.innerWidth - panelWidth - 8))
       setColumnMenuPos({ top: rect.bottom + 4, left })
       setOpenColumnMenuKey(key)
     },
-    [closeColumnMenu, closeColumnsPanel, closeFilterPanel, openColumnMenuKey]
+    [closeColumnMenu, closeColumnsPanel, closeExportPanel, closeFilterPanel, openColumnMenuKey]
   )
 
   const handleColumnFilterChange = useCallback(
@@ -481,6 +514,16 @@ export default function PosStockPageClient() {
 
     return rows
   }, [items, searchNeedle, filters.shopifyStatus, filters.hideZeroQuantity, columnFilters, columnSort])
+
+  const handleExportFiltered = useCallback(() => {
+    downloadPosStockCsv(filteredItems, 'pos-stock-filtered.csv')
+    closeExportPanel()
+  }, [closeExportPanel, filteredItems])
+
+  const handleExportAll = useCallback(() => {
+    downloadPosStockCsv(items, 'pos-stock-all.csv')
+    closeExportPanel()
+  }, [closeExportPanel, items])
 
   const activeFilterCount = countActivePosStockFilters(filters)
 
@@ -692,6 +735,12 @@ export default function PosStockPageClient() {
     }
   }
 
+  useEffect(() => {
+    if (!shopifyVerifyMessage) return
+    const timer = window.setTimeout(() => setShopifyVerifyMessage(null), 5000)
+    return () => window.clearTimeout(timer)
+  }, [shopifyVerifyMessage])
+
   const showActions = allowEdit || allowDelete
   const tableColSpan = visibleColumnList.length + (showActions ? 1 : 0)
   const needle = searchNeedle.trim()
@@ -731,6 +780,17 @@ export default function PosStockPageClient() {
           )}
         </button>
       ) : null}
+      <button
+        type="button"
+        onClick={openExportPanel}
+        disabled={loading || items.length === 0}
+        className={posStockToolbarIconButtonClass}
+        aria-label="Export stock data"
+        aria-expanded={exportOpen}
+        title="Export CSV"
+      >
+        <Download className="h-4 w-4" aria-hidden />
+      </button>
       {allowEdit ? (
         <button
           type="button"
@@ -1095,12 +1155,6 @@ export default function PosStockPageClient() {
         </div>
       </div>
 
-      {shopifyVerifyMessage ? (
-        <div className="mb-4 rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">
-          {shopifyVerifyMessage}
-        </div>
-      ) : null}
-
       {formError && !formOpen && !deleteTarget && !bulkDeleteOpen && !importOpen ? (
         <div className="mb-4 rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300">
           {formError}
@@ -1281,6 +1335,85 @@ export default function PosStockPageClient() {
                     onReset={resetVisibleColumns}
                     idSuffix="-desktop"
                   />
+                </div>
+              </>
+            ) : null}
+          </>,
+          document.body
+        )}
+
+      {typeof document !== 'undefined' &&
+        exportOpen &&
+        createPortal(
+          <>
+            <div
+              className={`${formModalOverlayClass} lg:hidden`}
+              onClick={closeExportPanel}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="pos-stock-export-mobile-title"
+            >
+              <div className={`${formModalPanelClass} max-w-md`} onClick={(e) => e.stopPropagation()}>
+                <FormModalHeader
+                  title="Export CSV"
+                  titleId="pos-stock-export-mobile-title"
+                  onClose={closeExportPanel}
+                  closeAriaLabel="Close export"
+                />
+                <FormModalBody>
+                  <div className="space-y-2">
+                    <button
+                      type="button"
+                      onClick={handleExportFiltered}
+                      disabled={filteredItems.length === 0}
+                      className="flex w-full items-center justify-between rounded-md border border-gray-300 px-3 py-2.5 text-sm text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700/50"
+                    >
+                      <span>Export filtered view</span>
+                      <span className="tabular-nums text-gray-500 dark:text-gray-400">{filteredItems.length.toLocaleString()}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleExportAll}
+                      disabled={items.length === 0}
+                      className="flex w-full items-center justify-between rounded-md border border-gray-300 px-3 py-2.5 text-sm text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700/50"
+                    >
+                      <span>Export all stock</span>
+                      <span className="tabular-nums text-gray-500 dark:text-gray-400">{items.length.toLocaleString()}</span>
+                    </button>
+                  </div>
+                </FormModalBody>
+              </div>
+            </div>
+            {exportPos ? (
+              <>
+                <div className="fixed inset-0 z-[100] hidden lg:block" onClick={closeExportPanel} aria-hidden />
+                <div
+                  className="fixed z-[101] hidden w-64 rounded-lg border border-gray-200 bg-white p-4 shadow-lg dark:border-gray-600 dark:bg-gray-800 lg:block"
+                  style={{ left: exportPos.left, top: exportPos.top }}
+                  role="dialog"
+                  aria-label="POS stock export"
+                >
+                  <p className="mb-3 text-sm font-semibold text-gray-900 dark:text-gray-100">Export CSV</p>
+                  <div className="space-y-2">
+                    <button
+                      type="button"
+                      onClick={handleExportFiltered}
+                      disabled={filteredItems.length === 0}
+                      className="flex w-full items-center justify-between rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700/50"
+                    >
+                      <span>Filtered view</span>
+                      <span className="tabular-nums text-gray-500 dark:text-gray-400">{filteredItems.length.toLocaleString()}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleExportAll}
+                      disabled={items.length === 0}
+                      className="flex w-full items-center justify-between rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700/50"
+                    >
+                      <span>All stock</span>
+                      <span className="tabular-nums text-gray-500 dark:text-gray-400">{items.length.toLocaleString()}</span>
+                    </button>
+                  </div>
                 </div>
               </>
             ) : null}
@@ -1502,6 +1635,19 @@ export default function PosStockPageClient() {
           </div>
         </div>
       ) : null}
+
+      {typeof document !== 'undefined' &&
+        shopifyVerifyMessage &&
+        createPortal(
+          <div
+            className="fixed bottom-4 left-4 z-[200] max-w-md rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm leading-relaxed text-emerald-800 shadow-lg dark:border-emerald-800 dark:bg-emerald-950/95 dark:text-emerald-200"
+            role="status"
+            aria-live="polite"
+          >
+            {shopifyVerifyMessage}
+          </div>,
+          document.body
+        )}
     </div>
   )
 }

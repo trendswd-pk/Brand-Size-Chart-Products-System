@@ -62,6 +62,7 @@ export type SizeChartFormValues = {
 type SizeChartEntryFormProps = {
   open: boolean
   editing: SizeChart | null
+  duplicateFrom?: SizeChart | null
   category: SizeChartCategory
   sizeLabels: string[]
   autoSelectSizes: string[]
@@ -274,6 +275,7 @@ function findEmptyMeasurementCells(
 export default function SizeChartEntryForm({
   open,
   editing,
+  duplicateFrom = null,
   category,
   sizeLabels,
   autoSelectSizes,
@@ -296,10 +298,13 @@ export default function SizeChartEntryForm({
   const focusNextTabRef = useRef<GarmentType | null>(null)
   const focusMeasurementRef = useRef<EmptyMeasurementCell | null>(null)
 
+  const isDuplicate = !editing && !!duplicateFrom
+  const prefillChart = editing ?? duplicateFrom
+
   useEffect(() => {
     if (!open) return
     const initial = buildInitialValues(
-      editing,
+      prefillChart,
       category,
       sizeLabels,
       autoSelectSizes,
@@ -315,7 +320,7 @@ export default function SizeChartEntryForm({
     setInvalidMeasurementCells(new Set())
     setGarmentModalOpen(false)
     setActiveGarmentTab(initial.garment_types[0] ?? null)
-  }, [open, editing, category, sizeLabels, autoSelectSizes, garmentTypeOptions, measurementCatalog])
+  }, [open, prefillChart, category, sizeLabels, autoSelectSizes, garmentTypeOptions, measurementCatalog])
 
   const garmentSlugs = useMemo(() => garmentTypeOptions.map((r) => r.slug), [garmentTypeOptions])
 
@@ -559,8 +564,14 @@ export default function SizeChartEntryForm({
           >
             <FormModalHeader
               titleId="size-chart-form-title"
-              title={editing ? 'Edit Size Chart' : 'Add Size Chart'}
-              subtitle={editing ? editing.article_code : 'Article code, then garment setup, then enter measurements'}
+              title={editing ? 'Edit Size Chart' : isDuplicate ? 'Duplicate Size Chart' : 'Add Size Chart'}
+              subtitle={
+                editing
+                  ? editing.article_code
+                  : isDuplicate
+                    ? 'Update the article code if needed, then save as a new chart'
+                    : 'Article code, then garment setup, then enter measurements'
+              }
               onClose={onClose}
               closeDisabled={submitting}
             />
