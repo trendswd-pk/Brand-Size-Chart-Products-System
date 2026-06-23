@@ -29,6 +29,7 @@ import {
   syncProductVariantRows,
   type ProductVariantsData,
 } from '@/lib/productVariants'
+import { lookupPosStockByItemCode, mapPosStockCategoryToProduct } from '@/lib/posStockProductLookup'
 import ProductVariantsTab from '@/components/products-details/ProductVariantsTab'
 import type { ProductDetail, ProductDetailInput, ProductStatus } from '@/lib/productDetails'
 import { PRODUCT_STATUS } from '@/lib/productDetails'
@@ -87,6 +88,21 @@ function discountedSalePriceValue(retailRaw: string | number | null | undefined,
   return rounded.toFixed(2).replace(/\.00$/, '').replace(/(\.\d)0$/, '$1')
 }
 
+function buildAutoProductTitle(
+  productType: string | null | undefined,
+  stuff: string | null | undefined,
+  itemCode: string | null | undefined
+): string {
+  const type = String(productType ?? '').trim()
+  const stuffText = String(stuff ?? '').trim()
+  const code = String(itemCode ?? '').trim()
+  const left = [type, stuffText].filter(Boolean).join(' ')
+  if (!left && !code) return ''
+  if (!code) return left
+  if (!left) return code
+  return `${left} | ${code}`
+}
+
 export default function ProductEntryForm({
   open,
   editing,
@@ -104,11 +120,14 @@ export default function ProductEntryForm({
   const [activeTab, setActiveTab] = useState<ProductFormTabId>('details')
   const categorySeedRef = useRef('')
   const editingSeedRef = useRef<string | null>(null)
+  const posStockDetailsSeedRef = useRef('')
+  const titleManuallyEditedRef = useRef(false)
 
   useEffect(() => {
     if (!open) {
       categorySeedRef.current = ''
       editingSeedRef.current = null
+      titleManuallyEditedRef.current = false
       return
     }
     setFormError(null)
@@ -130,10 +149,12 @@ export default function ProductEntryForm({
         retail_price: priceInputValue(editing.retail_price),
         variant_grams: priceInputValue(editing.variant_grams),
       })
+      titleManuallyEditedRef.current = true
       setDescriptionData(withAutoDescriptionFields(editing.description_data, garmentTypeRows))
       setVariantsData(editing.variants_data)
     } else {
       setValues(EMPTY_VALUES)
+      titleManuallyEditedRef.current = false
       setDescriptionData(emptyDescriptionData(garmentTypeRows))
       setVariantsData(emptyProductVariantsData())
     }
@@ -146,6 +167,7 @@ export default function ProductEntryForm({
   useEffect(() => {
     if (!open) {
       categorySeedRef.current = ''
+      posStockDetailsSeedRef.current = ''
       return
     }
     const normalized = normalizeProductCategory(values.category ?? '')
@@ -168,6 +190,42 @@ export default function ProductEntryForm({
 
   useEffect(() => {
     if (!open) return
+    const itemCode = String(values.item_code ?? '').trim()
+    if (!itemCode) {
+      posStockDetailsSeedRef.current = ''
+      return
+    }
+    if (posStockDetailsSeedRef.current === itemCode) return
+
+    let cancelled = false
+    void (async () => {
+      try {
+        const summary = await lookupPosStockByItemCode(itemCode)
+        if (cancelled || !summary) return
+        posStockDetailsSeedRef.current = itemCode
+
+        setValues((prev) => ({
+          ...prev,
+          stuff: summary.stuff || prev.stuff,
+          product_type: summary.product_type || prev.product_type,
+          retail_price:
+            summary.retail_price !== null ? priceInputValue(summary.retail_price) : prev.retail_price,
+          discount_percent:
+            summary.discount_percent !== null ? priceInputValue(summary.discount_percent) : prev.discount_percent,
+          category: prev.category || mapPosStockCategoryToProduct(summary.category) || prev.category,
+        }))
+      } catch {
+        // POS Stock lookup is optional for product details.
+      }
+    })()
+
+    return () => {
+      cancelled = true
+    }
+  }, [open, values.item_code])
+
+  useEffect(() => {
+    if (!open) return
     const detailsDiscount = String(values.discount_percent ?? '')
     setVariantsData((prev) =>
       prev.discount_percent === detailsDiscount ? prev : { ...prev, discount_percent: detailsDiscount }
@@ -179,6 +237,12 @@ export default function ProductEntryForm({
     const nextSale = discountedSalePriceValue(values.retail_price, values.discount_percent)
     setValues((prev) => (String(prev.sale_price ?? '') === nextSale ? prev : { ...prev, sale_price: nextSale }))
   }, [open, values.retail_price, values.discount_percent])
+
+  useEffect(() => {
+    if (!open || titleManuallyEditedRef.current) return
+    const nextTitle = buildAutoProductTitle(values.product_type, values.stuff, values.item_code)
+    setValues((prev) => (String(prev.title ?? '') === nextTitle ? prev : { ...prev, title: nextTitle }))
+  }, [open, values.product_type, values.stuff, values.item_code])
 
   const descriptionWithAutoFields = useMemo(
     () => withAutoDescriptionFields(descriptionData, garmentTypeRows),
@@ -282,8 +346,11 @@ export default function ProductEntryForm({
                       id="product-title"
                       type="text"
                       value={values.title}
-                      onChange={(e) => setValues((prev) => ({ ...prev, title: e.target.value }))}
-                      placeholder="e.g. 9792-IG-S.P.ORZ"
+                      onChange={(e) => {
+                        titleManuallyEditedRef.current = true
+                        setValues((prev) => ({ ...prev, title: e.target.value }))
+                      }}
+                      placeholder="Auto: Type + Stuff | Item Code"
                       className={inputClass}
                       disabled={submitting}
                       autoFocus

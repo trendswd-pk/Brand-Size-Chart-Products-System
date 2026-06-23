@@ -130,7 +130,7 @@ function buildVariantLevelFields(
     'Variant SKU': variant.sku,
     'Variant Grams': formatVariantGrams(product.variant_grams),
     'Variant Inventory Tracker': 'shopify',
-    'Variant Inventory Qty': '0',
+    'Variant Inventory Qty': variant.quantity.trim() !== '' ? variant.quantity.trim() : '0',
     'Variant Inventory Policy': 'deny',
     'Variant Fulfillment Service': 'manual',
     'Variant Price': formatShopifyPrice(sale),

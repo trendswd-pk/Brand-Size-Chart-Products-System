@@ -90,6 +90,7 @@ export default function ProductDetailModal({ open, product, onClose }: ProductDe
                       <th className="border-b border-gray-200 px-3 py-2 dark:border-gray-600">SKU</th>
                       <th className="border-b border-gray-200 px-3 py-2 dark:border-gray-600">Sale</th>
                       <th className="border-b border-gray-200 px-3 py-2 dark:border-gray-600">Retail</th>
+                      <th className="border-b border-gray-200 px-3 py-2 dark:border-gray-600">Qty</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-200 dark:divide-gray-600">
@@ -105,6 +106,7 @@ export default function ProductDetailModal({ open, product, onClose }: ProductDe
                         <td className="px-3 py-2 text-gray-700 dark:text-gray-300">
                           {row.retail_price ? row.retail_price : formatProductPrice(product.retail_price)}
                         </td>
+                        <td className="px-3 py-2 text-gray-700 dark:text-gray-300">{row.quantity || '—'}</td>
                       </tr>
                     ))}
                   </tbody>

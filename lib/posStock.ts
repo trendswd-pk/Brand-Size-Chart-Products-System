@@ -49,10 +49,72 @@ type PosStockCacheEntry = {
 
 let posStockCache: PosStockCacheEntry | null = null
 let posStockFetchPromise: Promise<PosStockItem[]> | null = null
+let posStockSkuPriceIndexCache: Map<string, PosStockSkuPrices> | null = null
+
+export function normalizePosStockSku(value: string | null | undefined): string {
+  return String(value ?? '').trim().toUpperCase()
+}
+
+export type PosStockSkuPrices = {
+  retail_price: number | null
+  sale_price: number | null
+  quantity: number | null
+}
+
+export function buildPosStockSkuPriceIndex(
+  items: Array<{ sku: string; base_price: number | null; sale_price: number | null; quantity?: number | null }>
+): Map<string, PosStockSkuPrices> {
+  const index = new Map<string, PosStockSkuPrices>()
+  for (const item of items) {
+    const key = normalizePosStockSku(item.sku)
+    if (!key) continue
+    index.set(key, {
+      retail_price:
+        item.base_price === null || item.base_price === undefined || !Number.isFinite(Number(item.base_price))
+          ? null
+          : Number(item.base_price),
+      sale_price:
+        item.sale_price === null || item.sale_price === undefined || !Number.isFinite(Number(item.sale_price))
+          ? null
+          : Number(item.sale_price),
+      quantity:
+        item.quantity === null || item.quantity === undefined || !Number.isFinite(Number(item.quantity))
+          ? null
+          : Math.trunc(Number(item.quantity)),
+    })
+  }
+  return index
+}
+
+export async function fetchPosStockSkuPriceIndex(options?: { force?: boolean }): Promise<Map<string, PosStockSkuPrices>> {
+  if (!options?.force && posStockSkuPriceIndexCache) {
+    return posStockSkuPriceIndexCache
+  }
+
+  const items = await fetchPosStockItemsForLookup({ force: options?.force })
+  posStockSkuPriceIndexCache = buildPosStockSkuPriceIndex(items)
+  return posStockSkuPriceIndexCache
+}
+
+export async function fetchPosStockItemsForLookup(options?: { force?: boolean }): Promise<PosStockItem[]> {
+  if (!options?.force) {
+    const cached = readPosStockCache()
+    if (cached && cached.length > 0) return cached
+  }
+
+  try {
+    return await fetchPosStockItems(options)
+  } catch {
+    const { data, error } = await supabase.from('pos_stock').select(POS_STOCK_SELECT)
+    if (error) throw new Error(error.message)
+    return (data ?? []).map((row) => rowToPosStockItem(row as Record<string, unknown>))
+  }
+}
 
 export function invalidatePosStockCache(): void {
   posStockCache = null
   posStockFetchPromise = null
+  posStockSkuPriceIndexCache = null
 }
 
 export function readPosStockCache(): PosStockItem[] | null {

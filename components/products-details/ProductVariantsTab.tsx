@@ -5,6 +5,8 @@ import { Plus, X } from 'lucide-react'
 import { useSizeVariants } from '@/context/SizeVariantsContext'
 import { sizeChartCheckboxClass } from '@/components/size-chart/sizeChartStyles'
 import { sortSizeLabels } from '@/lib/sizeVariants'
+import { fetchPosStockItemsForLookup, fetchPosStockSkuPriceIndex, normalizePosStockSku } from '@/lib/posStock'
+import { summarizePosStockByName } from '@/lib/posStockProductLookup'
 import {
   applyVariantSkus,
   formatVariantLabel,
@@ -56,6 +58,11 @@ function formatMoneyInput(value: number): string {
   const rounded = Math.round(value * 100) / 100
   const fixed = rounded.toFixed(2)
   return fixed.replace(/\.00$/, '').replace(/(\.\d)0$/, '$1')
+}
+
+function formatQuantityInput(value: number | null | undefined): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) return ''
+  return String(Math.max(0, Math.trunc(value)))
 }
 
 function computeSalePriceFromRetail(retailRaw: string, discountRaw: string): string {
@@ -292,6 +299,25 @@ export default function ProductVariantsTab({
   const categoryLabel = sizeCategory === 'kids' ? 'Kids' : sizeCategory === 'women' ? 'Women' : '—'
   const autoSizesKey = autoSizes.join('|')
   const seededCategoryRef = useRef<'women' | 'kids' | null>(null)
+  const posStockVariantsSeedRef = useRef('')
+  const posStockPricesBySkuRef = useRef<Map<string, { retail: string; sale: string; quantity: string }>>(new Map())
+  const dataRef = useRef(data)
+  dataRef.current = data
+
+  const variantSkuSignature = useMemo(
+    () => data.rows.map((row) => row.sku.trim()).join('\n'),
+    [data.rows]
+  )
+
+  const hasPosStockPricesForRow = (row: ProductVariantRow): boolean => {
+    const key = normalizePosStockSku(row.sku)
+    return Boolean(key && posStockPricesBySkuRef.current.has(key))
+  }
+
+  const posStockSaleForRow = (row: ProductVariantRow): string => {
+    const key = normalizePosStockSku(row.sku)
+    return posStockPricesBySkuRef.current.get(key)?.sale ?? row.sale_price
+  }
 
   const updateData = (patch: Partial<ProductVariantsData>) => {
     const next: ProductVariantsData = {
@@ -338,10 +364,91 @@ export default function ProductVariantsTab({
       return
     }
     if (seededCategoryRef.current === sizeCategory) return
+    if (itemCode.trim()) return
     seededCategoryRef.current = sizeCategory
     updateData({ sizes: [...autoSizes] })
     // eslint-disable-next-line react-hooks/exhaustive-deps -- seed auto sizes once per category
-  }, [sizeCategory, autoSizesKey, data.sizes.length])
+  }, [sizeCategory, autoSizesKey, data.sizes.length, itemCode])
+
+  useEffect(() => {
+    const code = itemCode.trim()
+    if (!code) {
+      posStockVariantsSeedRef.current = ''
+      return
+    }
+
+    const seedKey = `${code}::${sizeCategory ?? ''}::${sizeLabels.join('|')}`
+    if (posStockVariantsSeedRef.current === seedKey) return
+
+    let cancelled = false
+    void (async () => {
+      try {
+        const items = await fetchPosStockItemsForLookup()
+        if (cancelled) return
+        const summary = summarizePosStockByName(items, code)
+        if (!summary) return
+
+        const current = dataRef.current
+        const nextColors = [...current.colors]
+        let colorsChanged = false
+        for (const color of summary.colors) {
+          if (!nextColors.some((entry) => entry.toLowerCase() === color.toLowerCase())) {
+            nextColors.push(color)
+            colorsChanged = true
+          }
+        }
+
+        const nextColorCodes = { ...current.color_codes }
+        let codesChanged = false
+        for (const color of nextColors) {
+          const key = colorCodeKey(color)
+          const inferred = summary.color_codes[key]
+          if (inferred && !nextColorCodes[key]) {
+            nextColorCodes[key] = inferred
+            codesChanged = true
+          }
+        }
+
+        const sizeLabelMap = new Map(sizeLabels.map((size) => [size.toUpperCase(), size]))
+        const matchedSizes = summary.sizes
+          .map((size) => sizeLabelMap.get(size.toUpperCase()) ?? '')
+          .filter(Boolean)
+        const mergedSizes = [...current.sizes]
+        let sizesChanged = false
+        for (const size of matchedSizes) {
+          if (!mergedSizes.some((entry) => entry.toUpperCase() === size.toUpperCase())) {
+            mergedSizes.push(size)
+            sizesChanged = true
+          }
+        }
+        const nextSizes = sizesChanged ? sortSizeLabels(mergedSizes, sizeLabels) : current.sizes
+
+        if (!colorsChanged && !codesChanged && !sizesChanged) {
+          posStockVariantsSeedRef.current = seedKey
+          return
+        }
+
+        posStockVariantsSeedRef.current = seedKey
+        const next: ProductVariantsData = {
+          ...current,
+          colors: colorsChanged ? nextColors : current.colors,
+          color_codes: codesChanged ? nextColorCodes : current.color_codes,
+          sizes: sizesChanged ? nextSizes : current.sizes,
+        }
+        const syncedRows = syncProductVariantRows(next.colors, next.sizes, next.rows)
+        onChange({
+          ...next,
+          rows: withDefaultPrices(syncedRows, defaultSalePrice, defaultRetailPrice),
+        })
+      } catch {
+        // POS Stock lookup is optional for variants.
+      }
+    })()
+
+    return () => {
+      cancelled = true
+    }
+  }, [itemCode, sizeCategory, sizeLabels.join('|'), defaultSalePrice, defaultRetailPrice, onChange])
 
   useEffect(() => {
     if (data.rows.length === 0) return
@@ -352,6 +459,66 @@ export default function ProductVariantsTab({
   }, [data, itemCode, onChange])
 
   useEffect(() => {
+    if (!variantSkuSignature) return
+
+    let cancelled = false
+    void (async () => {
+      try {
+        const index = await fetchPosStockSkuPriceIndex()
+        if (cancelled) return
+
+        const matched = new Map<string, { retail: string; sale: string; quantity: string }>()
+        const nextRows = data.rows.map((row) => {
+          const key = normalizePosStockSku(row.sku)
+          if (!key) return row
+          const details = index.get(key)
+          if (!details) return row
+
+          const retail =
+            details.retail_price !== null && Number.isFinite(details.retail_price)
+              ? formatMoneyInput(details.retail_price)
+              : ''
+          const sale =
+            details.sale_price !== null && Number.isFinite(details.sale_price)
+              ? formatMoneyInput(details.sale_price)
+              : ''
+          const quantity =
+            details.quantity !== null && Number.isFinite(details.quantity)
+              ? formatQuantityInput(details.quantity)
+              : ''
+
+          if (!retail && !sale && !quantity) return row
+
+          matched.set(key, { retail, sale, quantity })
+          return {
+            ...row,
+            retail_price: retail || row.retail_price,
+            sale_price: sale || row.sale_price,
+            quantity: quantity || row.quantity,
+          }
+        })
+
+        posStockPricesBySkuRef.current = matched
+
+        const changed = nextRows.some(
+          (row, index) =>
+            row.retail_price !== data.rows[index]?.retail_price ||
+            row.sale_price !== data.rows[index]?.sale_price ||
+            row.quantity !== data.rows[index]?.quantity
+        )
+        if (!changed) return
+        onChange({ ...data, rows: nextRows })
+      } catch {
+        posStockPricesBySkuRef.current = new Map()
+      }
+    })()
+
+    return () => {
+      cancelled = true
+    }
+  }, [variantSkuSignature, data, onChange])
+
+  useEffect(() => {
     const baseRetail = Number(defaultRetailPrice ?? '')
     const step = Number(data.price_adjustment ?? '')
     if (!Number.isFinite(baseRetail) || baseRetail < 0) return
@@ -360,6 +527,7 @@ export default function ProductVariantsTab({
 
     const colorIndices = new Map<string, number>()
     const adjustedRows = data.rows.map((row) => {
+      if (hasPosStockPricesForRow(row)) return row
       const key = colorCodeKey(row.color)
       const colorIndex = colorIndices.get(key) ?? 0
       colorIndices.set(key, colorIndex + 1)
@@ -375,10 +543,15 @@ export default function ProductVariantsTab({
 
   useEffect(() => {
     if (data.rows.length === 0) return
-    const nextRows = data.rows.map((row) => ({
-      ...row,
-      sale_price: computeSalePriceFromRetail(row.retail_price, discountPercent),
-    }))
+    const nextRows = data.rows.map((row) => {
+      if (hasPosStockPricesForRow(row)) {
+        return { ...row, sale_price: posStockSaleForRow(row) }
+      }
+      return {
+        ...row,
+        sale_price: computeSalePriceFromRetail(row.retail_price, discountPercent),
+      }
+    })
     const same = nextRows.every((row, index) => row.sale_price === data.rows[index]?.sale_price)
     if (same) return
     onChange({ ...data, rows: nextRows })
@@ -405,7 +578,8 @@ export default function ProductVariantsTab({
   return (
     <div className="space-y-4">
       <p className="text-xs text-gray-500 dark:text-gray-400">
-        Color is required. Sizes are optional — uncheck all sizes to create color-only variants.
+        Color is required. Sizes are optional — uncheck all sizes to create color-only variants. Item Code loads unique
+        colors and sizes from POS Stock rows with the same Name.
       </p>
 
       <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
@@ -521,6 +695,7 @@ export default function ProductVariantsTab({
                 <th className="border-b border-gray-200 px-3 py-2 dark:border-gray-600">SKU</th>
                 <th className="border-b border-gray-200 px-3 py-2 dark:border-gray-600">Sale Price</th>
                 <th className="border-b border-gray-200 px-3 py-2 dark:border-gray-600">Retail Price</th>
+                <th className="border-b border-gray-200 px-3 py-2 dark:border-gray-600">Quantity</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-200 dark:divide-gray-600">
@@ -564,6 +739,17 @@ export default function ProductVariantsTab({
                       disabled={disabled}
                     />
                   </td>
+                  <td className="px-3 py-2">
+                    <input
+                      type="text"
+                      value={row.quantity}
+                      readOnly
+                      placeholder="From POS Stock"
+                      className={`${tableInputClass} cursor-default bg-gray-50 dark:bg-gray-600/50`}
+                      disabled={disabled}
+                      tabIndex={-1}
+                    />
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -577,8 +763,8 @@ export default function ProductVariantsTab({
 
       {variantCount > 0 ? (
         <p className="text-xs text-gray-500 dark:text-gray-400">
-          {variantCount} variant{variantCount === 1 ? '' : 's'} — empty price fields use the product&apos;s default
-          sale/retail price from Details.
+          {variantCount} variant{variantCount === 1 ? '' : 's'} — matching SKUs load Sale Price, Retail Price, and Quantity from
+          POS Stock. Other rows use product defaults from Details.
         </p>
       ) : null}
     </div>

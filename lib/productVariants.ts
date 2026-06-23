@@ -4,6 +4,7 @@ export type ProductVariantRow = {
   sku: string
   sale_price: string
   retail_price: string
+  quantity: string
 }
 
 export type ProductVariantsData = {
@@ -54,6 +55,7 @@ function normalizeVariantRow(raw: unknown): ProductVariantRow | null {
     sku: String(obj.sku ?? '').trim(),
     sale_price: String(obj.sale_price ?? '').trim(),
     retail_price: String(obj.retail_price ?? '').trim(),
+    quantity: String(obj.quantity ?? '').trim(),
   }
 }
 
@@ -84,6 +86,7 @@ export function syncProductVariantRows(
           sku: '',
           sale_price: '',
           retail_price: '',
+          quantity: '',
         }
       )
     }

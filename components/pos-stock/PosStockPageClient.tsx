@@ -79,12 +79,28 @@ type ShopifyStatusFilter = 'all' | 'on_shopify' | 'not_on_shopify' | 'no_sku' | 
 type PosStockListFilters = {
   shopifyStatus: ShopifyStatusFilter
   hideZeroQuantity: boolean
+  hideZeroShopifyOnHand: boolean
+  hideZeroShopifyAvailable: boolean
+  hideZeroShopifyCommitted: boolean
+  hideZeroNetQty: boolean
 }
 
 const EMPTY_POS_STOCK_FILTERS: PosStockListFilters = {
   shopifyStatus: 'all',
   hideZeroQuantity: false,
+  hideZeroShopifyOnHand: false,
+  hideZeroShopifyAvailable: false,
+  hideZeroShopifyCommitted: false,
+  hideZeroNetQty: false,
 }
+
+const POS_STOCK_ZERO_HIDE_FILTERS = [
+  { key: 'hideZeroQuantity', label: 'Hide zero quantity' },
+  { key: 'hideZeroShopifyOnHand', label: 'Hide zero Shopify on Hand' },
+  { key: 'hideZeroShopifyAvailable', label: 'Hide zero Shopify Available' },
+  { key: 'hideZeroShopifyCommitted', label: 'Hide zero Shopify Committed' },
+  { key: 'hideZeroNetQty', label: 'Hide zero Net Qty' },
+] as const satisfies ReadonlyArray<{ key: keyof PosStockListFilters; label: string }>
 
 const posStockFilterSelectClass =
   'box-border h-9 w-full rounded-md border border-gray-300 bg-white px-2.5 text-sm text-gray-900 shadow-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100'
@@ -95,7 +111,9 @@ const posStockFilterButtonClass =
 function countActivePosStockFilters(filters: PosStockListFilters): number {
   let count = 0
   if (filters.shopifyStatus !== 'all') count += 1
-  if (filters.hideZeroQuantity) count += 1
+  for (const option of POS_STOCK_ZERO_HIDE_FILTERS) {
+    if (filters[option.key]) count += 1
+  }
   return count
 }
 
@@ -129,23 +147,29 @@ function PosStockFilterFields({ filters, setFilters, idSuffix = '', onFilterChan
           <option value="unchecked">Not checked</option>
         </select>
       </div>
-      <div>
-        <label
-          htmlFor={`pos-stock-hide-zero-quantity${idSuffix}`}
-          className="flex cursor-pointer items-center gap-2 rounded-md px-1 py-1 text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700/50"
-        >
-          <input
-            id={`pos-stock-hide-zero-quantity${idSuffix}`}
-            type="checkbox"
-            checked={filters.hideZeroQuantity}
-            onChange={(e) => {
-              setFilters((prev) => ({ ...prev, hideZeroQuantity: e.target.checked }))
-              onFilterChange?.()
-            }}
-            className="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500 dark:border-gray-500 dark:bg-gray-700"
-          />
-          <span>Hide zero quantity</span>
-        </label>
+      <div className="space-y-2">
+        {POS_STOCK_ZERO_HIDE_FILTERS.map((option) => {
+          const inputId = `pos-stock-${option.key}${idSuffix}`
+          return (
+            <label
+              key={option.key}
+              htmlFor={inputId}
+              className="flex cursor-pointer items-center gap-2 rounded-md px-1 py-1 text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700/50"
+            >
+              <input
+                id={inputId}
+                type="checkbox"
+                checked={filters[option.key]}
+                onChange={(e) => {
+                  setFilters((prev) => ({ ...prev, [option.key]: e.target.checked }))
+                  onFilterChange?.()
+                }}
+                className="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500 dark:border-gray-500 dark:bg-gray-700"
+              />
+              <span>{option.label}</span>
+            </label>
+          )
+        })}
       </div>
     </div>
   )
@@ -155,6 +179,15 @@ function matchesShopifyFilter(item: PosStockItem, filter: ShopifyStatusFilter): 
   if (filter === 'all') return true
   if (filter === 'unchecked') return !item.shopify_status
   return item.shopify_status === filter
+}
+
+function isZeroOrEmptyQuantity(value: number | null | undefined): boolean {
+  return value === null || value === undefined || value === 0
+}
+
+function isZeroOrEmptyNetQty(item: PosStockItem): boolean {
+  const netQty = getPosStockNetQty(item)
+  return netQty === null || netQty === 0
 }
 
 function ShopifyStatusBadge({ status }: { status: string | null }) {
@@ -557,6 +590,10 @@ export default function PosStockPageClient() {
     let rows = items.filter((row) => {
       if (!matchesShopifyFilter(row, filters.shopifyStatus)) return false
       if (filters.hideZeroQuantity && row.quantity === 0) return false
+      if (filters.hideZeroShopifyOnHand && isZeroOrEmptyQuantity(row.shopify_quantity)) return false
+      if (filters.hideZeroShopifyAvailable && isZeroOrEmptyQuantity(row.shopify_available_quantity)) return false
+      if (filters.hideZeroShopifyCommitted && isZeroOrEmptyQuantity(row.shopify_committed_quantity)) return false
+      if (filters.hideZeroNetQty && isZeroOrEmptyNetQty(row)) return false
       if (q && !itemMatchesSearch(row, q)) return false
 
       for (const [key, search] of Object.entries(columnFilters) as Array<[PosStockColumnKey, string | undefined]>) {
@@ -571,7 +608,18 @@ export default function PosStockPageClient() {
     }
 
     return rows
-  }, [items, searchNeedle, filters.shopifyStatus, filters.hideZeroQuantity, columnFilters, columnSort])
+  }, [
+    items,
+    searchNeedle,
+    filters.shopifyStatus,
+    filters.hideZeroQuantity,
+    filters.hideZeroShopifyOnHand,
+    filters.hideZeroShopifyAvailable,
+    filters.hideZeroShopifyCommitted,
+    filters.hideZeroNetQty,
+    columnFilters,
+    columnSort,
+  ])
 
   const handleExportFiltered = useCallback(() => {
     downloadPosStockCsv(filteredItems, 'pos-stock-filtered.csv')
