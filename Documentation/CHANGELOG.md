@@ -15,4 +15,4 @@ All notable changes to Trends WD Size Chart System are documented here.
 - Refreshed root README with product overview, Demo Mode / docs pointers, and embedded screenshots from `Documentation/images/`.
 
 ### Fixed
-- (none yet)
+- Excluded `demo-mode/` from the production Next.js TypeScript/ESLint build so Vercel deploys succeed.
