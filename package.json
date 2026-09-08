@@ -1,7 +1,7 @@
 {
-  "name": "shaposh-size-chart-system",
+  "name": "trends-wd-size-chart-system",
   "version": "1.0.0",
-  "description": "ShaPosh — Women and Kids size chart management with Supabase",
+  "description": "Trends WD — Women and Kids size chart management with Supabase",
   "private": true,
   "scripts": {
     "dev": "next dev",

@@ -1,5 +1,5 @@
 -- =============================================================================
--- ShaPosh Size Chart System — complete database setup (single file)
+-- Trends WD Size Chart System — complete database setup (single file)
 -- =============================================================================
 -- Run once in Supabase → SQL Editor on a new project (paste all → Run).
 -- Safe to re-run: uses IF NOT EXISTS, ON CONFLICT, CREATE OR REPLACE.
@@ -93,15 +93,20 @@ CREATE TRIGGER trg_app_users_updated_at
 -- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS public.app_business_profile (
   id integer PRIMARY KEY CHECK (id = 1),
-  business_name text NOT NULL DEFAULT 'ShaPosh',
+  business_name text NOT NULL DEFAULT 'Trends WD',
   logo_url text NOT NULL DEFAULT '',
   updated_by uuid NULL REFERENCES public.app_users(id) ON DELETE SET NULL,
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 
 INSERT INTO public.app_business_profile (id, business_name, logo_url)
-VALUES (1, 'ShaPosh', '')
+VALUES (1, 'Trends WD', '')
 ON CONFLICT (id) DO NOTHING;
+
+-- Rename legacy default brand if still present
+UPDATE public.app_business_profile
+SET business_name = 'Trends WD'
+WHERE id = 1 AND business_name IN ('ShaPosh', 'Sha Posh');
 
 CREATE OR REPLACE FUNCTION public.set_app_business_profile_updated_at()
 RETURNS trigger LANGUAGE plpgsql AS $$

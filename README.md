@@ -1,48 +1,101 @@
-# ShaPosh Size Chart System
+# Trends WD Size Chart System
 
-An internal operations platform for **ShaPosh** to manage garment size charts, product catalog data, and Shopify-ready exports. Built with **Next.js 14**, **Supabase (PostgreSQL)**, and **Tailwind CSS**.
+**Version 1.0.0** · Released 2026-09-08
 
-The app supports role-based access for teams that measure garments, maintain product details, and export data for e-commerce workflows.
+Internal operations platform for **Trends WD** — garment size charts, product catalog, POS stock, and Shopify-ready exports. Built with **Next.js 14**, **Supabase (PostgreSQL)**, and **Tailwind CSS**.
+
+![Dashboard](Documentation/images/02-dashboard.png)
+
+---
+
+## Screenshots
+
+### Login & navigation
+
+| Login | Sidebar |
+|-------|---------|
+| ![Login](Documentation/images/01-login.png) | ![Sidebar](Documentation/images/13-sidebar-open.png) |
+
+### Core pages
+
+| Dashboard | Products Details |
+|-----------|------------------|
+| ![Dashboard](Documentation/images/02-dashboard.png) | ![Products](Documentation/images/03-products-details.png) |
+
+| Women Size Chart | Kids Size Chart |
+|------------------|-----------------|
+| ![Women](Documentation/images/05-women-size-chart.png) | ![Kids](Documentation/images/06-kids-size-chart.png) |
+
+| POS Stock | Add stock |
+|-----------|-----------|
+| ![POS Stock](Documentation/images/07-pos-stock.png) | ![Add POS](Documentation/images/08-pos-stock-add.png) |
+
+### Settings & profile
+
+| Variants | Measurements |
+|----------|--------------|
+| ![Variants](Documentation/images/09-settings-variants.png) | ![Measurements](Documentation/images/10-settings-measurements.png) |
+
+| Users & Access | Profile |
+|----------------|---------|
+| ![Users](Documentation/images/11-settings-users-access.png) | ![Profile](Documentation/images/12-profile.png) |
+
+### Mobile
+
+| Dashboard | Navigation | Products |
+|-----------|------------|----------|
+| ![Mobile dashboard](Documentation/images/14-mobile-dashboard.png) | ![Mobile nav](Documentation/images/15-mobile-nav.png) | ![Mobile products](Documentation/images/16-mobile-products.png) |
+
+Full index: [`Documentation/images/SCREENSHOT-INDEX.md`](Documentation/images/SCREENSHOT-INDEX.md) · Client guides: [`Documentation/`](Documentation/)
 
 ---
 
 ## Features
 
 ### Dashboard
-- **Product overview** — total products with **Pending**, **Processing**, and **Updated** counts; cards link to the filtered Products Details list
-- **Size chart overview** — Women and Kids counts by **Updated** vs **Not Updated**
-- Status filter (all / updated / pending) with mobile-friendly filter panel
+- Product overview — **Pending**, **Processing**, **Updated** counts with links to filtered lists
+- Size chart overview — Women / Kids **Updated** vs **Not Updated**
+- Status filter with mobile-friendly controls
 
 ### Products Details
-- Full product catalog: item code, title, stuff, category, type, retail/sale prices, discount %, variant grams
-- Rich **Details** tab (description fields) and **Variants** tab (colors, sizes, SKU, per-variant pricing)
-- Product status workflow: **Pending → Processing → Updated**
-- Search across item code, title, stuff, category, type, and status
-- Advanced filters (status, category, stuff, type, discount %)
-- Pagination (25 / 50 records per page)
-- **Shopify CSV export** — single product or bulk export of filtered results
-- Mobile card layout; desktop table with sticky columns
+- Catalog: item code, title, stuff, category, type, prices, discount %, variant grams
+- **Details** and **Variants** tabs (colors, sizes, SKU, per-variant pricing)
+- Status workflow: **Pending → Processing → Updated**
+- Search, advanced filters, pagination
+- Shopify CSV export and product create / push
 
 ### Size charts (Women & Kids)
-- Separate list pages with search, status filter, and pagination
-- Multi-garment entries (shirt, trouser, shalwar, dupatta, or custom types from Settings)
-- **Pending → Updated** status workflow
-- **PNG export** (women: sizes as columns; kids: sizes as rows)
-- Article code detail modal and full-screen add/edit form
-- Mobile card layout; desktop table view
+- Search, status filter, pagination
+- Multi-garment entries (shirt, trouser, shalwar, dupatta, or custom types)
+- **Pending → Updated** workflow and **PNG export**
+
+### POS Stock
+- Search, column filters, sorting, column visibility
+- Add / edit / delete; bulk import; CSV export
+- Shopify SKU verify, net qty push, variant details sync
 
 ### Settings
-- **Variants** — women/kids size labels, garment types, and measurement profiles
-- **Measurements** — shirt, bottom, and dupatta field definitions (with auto-select)
-- **Users & Access** — per-page view / edit / delete permissions (admin)
-- **Profile** — business name, logo upload, password change
+- **Variants** — sizes and garment types
+- **Measurements** — shirt / bottom / dupatta fields
+- **Users & Access** — per-page permissions (admin)
+- **Profile** — business name, logo, password
 
 ### Platform
-- Email + password login with HTTP-only JWT session cookie
+- Email + password login (HTTP-only JWT cookie)
 - Roles: **Admin**, **Editor**, **Viewer**
-- Route guards and sidebar driven by per-page permissions
-- Dark / light theme with branded sidebar and login screen
-- Responsive layout for mobile and desktop
+- Dark / light theme, responsive layout
+- Vercel Cron endpoint at `/api/cron` (secured with `CRON_SECRET`)
+
+---
+
+## Repo layout
+
+| Path | Purpose |
+|------|---------|
+| `/` (root) | Production app (Supabase + Shopify) |
+| [`demo-mode/`](demo-mode/) | Offline portfolio demo (localStorage, no `.env`) |
+| [`Documentation/`](Documentation/) | Client-facing docs + screenshots |
+| [`database/schema.sql`](database/schema.sql) | Full Supabase setup |
 
 ---
 
@@ -53,35 +106,37 @@ The app supports role-based access for teams that measure garments, maintain pro
 | Framework | [Next.js 14](https://nextjs.org/) (App Router), TypeScript |
 | UI | [Tailwind CSS](https://tailwindcss.com/), [Lucide](https://lucide.dev/) |
 | Database | [Supabase](https://supabase.com/) (PostgreSQL) |
-| Auth | bcryptjs + [jose](https://github.com/panva/jose) (session cookie) |
-| Analytics | [Vercel Analytics](https://vercel.com/docs/analytics) & Speed Insights |
+| Auth | bcryptjs + [jose](https://github.com/panva/jose) |
+| Integrations | Shopify Admin API |
+| Cron | Vercel Cron → `/api/cron` |
 | Hosting | [Vercel](https://vercel.com/) (recommended) |
 
 ---
 
-## Quick start
+## Quick start (production app)
 
 ### Prerequisites
 
-- **Node.js** 18 or newer
-- A **Supabase** project (free tier is sufficient)
+- **Node.js** 18+
+- A **Supabase** project
+- Optional: Shopify custom app credentials
 
 ### 1. Clone and install
 
 ```bash
 git clone <your-repo-url>
-cd ShaPosh-Size-Chart-System
+cd Brand-Size-Chart-Products-System
 npm install
 ```
 
-### 2. Database (single SQL file)
+### 2. Database
 
-1. In Supabase, open **SQL Editor → New query**.
-2. Paste and run the entire file: [`database/schema.sql`](database/schema.sql).
+1. Supabase → **SQL Editor → New query**
+2. Run [`database/schema.sql`](database/schema.sql) in full
 
-This creates all tables, RLS policies, storage bucket for logos, default seed data (sizes, garment types, measurements), and a default admin account. See [`database/README.md`](database/README.md) for details.
+See [`database/README.md`](database/README.md).
 
-### 3. Environment variables
+### 3. Environment
 
 ```bash
 cp .env.example .env.local
@@ -89,12 +144,16 @@ cp .env.example .env.local
 
 | Variable | Description |
 |----------|-------------|
-| `NEXT_PUBLIC_SUPABASE_URL` | Supabase → Settings → API → Project URL |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase → Settings → API → `anon` public key |
-| `SUPABASE_SERVICE_ROLE_KEY` | Supabase → Settings → API → `service_role` key (**server only — never expose to the client**) |
-| `JWT_SECRET` | Long random string (32+ characters) for signing session cookies |
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase `anon` key |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase `service_role` key (**server only**) |
+| `JWT_SECRET` | 32+ character session signing secret |
+| `CRON_SECRET` | Bearer token for `/api/cron` |
+| `SHOPIFY_STORE_DOMAIN` | e.g. `your-store.myshopify.com` |
+| `SHOPIFY_CLIENT_ID` / `SHOPIFY_CLIENT_SECRET` | Shopify custom app credentials |
+| `SHOPIFY_ADMIN_ACCESS_TOKEN` | Optional legacy Admin API token |
 
-### 4. Run locally
+### 4. Run
 
 ```bash
 npm run dev
@@ -102,18 +161,36 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
-**Default login** (change immediately after first sign-in):
-
-| Field | Value |
-|-------|--------|
+| Field | Default (change after first login) |
+|-------|-------------------------------------|
 | Email | `admin@admin.com` |
 | Password | `admin123` |
 
-### 5. Production build
+```bash
+npm run build && npm run start
+```
+
+---
+
+## Demo Mode (offline)
+
+No Supabase, Shopify, or `.env` required — ideal for portfolio / client walkthroughs.
 
 ```bash
-npm run build
-npm run start
+cd demo-mode
+npm install
+npm run dev
+```
+
+Login screen shows **Admin / Editor / Viewer** account cards. Data is stored per user in the browser (`localStorage`).
+
+After you deploy the demo, set `live_demo_url` in [`demo-mode/demo.json`](demo-mode/demo.json).
+
+Recapture docs screenshots:
+
+```bash
+cd demo-mode
+npm run screenshots   # writes to Documentation/images/
 ```
 
 ---
@@ -126,55 +203,42 @@ npm run start
 | Products Details | `/products-details` |
 | Women Size Chart | `/women-size-chart` |
 | Kids Size Chart | `/kids-size-chart` |
-| Settings (hub) | `/settings` |
+| POS Stock | `/pos-stock` |
 | Settings → Variants | `/settings/variants` |
 | Settings → Measurements | `/settings/measurements` |
 | Users & Access | `/settings/users-access` |
 | Profile | `/profile` |
 | Login | `/login` |
+| Cron (Vercel) | `/api/cron` |
 
-**URL filters**
-
-- Dashboard product cards → `/products-details?status=Pending` (or `Processing`, `Updated`)
-- Dashboard size chart cards → `/women-size-chart?status=Updated` or `?status=Pending` (same for kids)
+**URL filters:** `/products-details?status=Pending` · `/women-size-chart?status=Updated` (same pattern for kids)
 
 ---
 
-## User roles & permissions
+## User roles
 
-| Role | Typical access |
-|------|----------------|
-| **Admin** | Full access; manage users, branding, and all data |
-| **Editor** | Create and edit data on permitted pages |
+| Role | Access |
+|------|--------|
+| **Admin** | Full access; users, branding, all data |
+| **Editor** | Create / edit on permitted pages |
 | **Viewer** | Read-only on permitted pages |
 
-Permissions are configured per page key (`dashboard`, `products-details`, `women-size-chart`, `kids-size-chart`, `settings`, etc.) under **Settings → Users & Access**.
+Permissions live under **Settings → Users & Access**.
 
 ---
 
 ## Project structure
 
 ```
-├── app/                          # Next.js App Router pages & API routes
-│   ├── api/auth/                 # Login, logout, session, password
-│   ├── api/users/                # User CRUD (admin)
-│   ├── api/business-profile/     # Branding + logo upload
-│   ├── products-details/
-│   ├── women-size-chart/
-│   ├── kids-size-chart/
-│   ├── settings/
-│   └── profile/
-├── components/
-│   ├── dashboard/                # Dashboard home & stat cards
-│   ├── products-details/         # Product list, forms, modals, export
-│   └── size-chart/               # Size chart list, detail, styles
-├── context/                      # Auth, branding, variants, measurements
-├── database/
-│   ├── schema.sql                # Complete Supabase setup (run once)
-│   └── README.md
-├── lib/                          # Data access, export, permissions, Supabase
-├── middleware.ts                 # Session protection for app routes
-└── public/                       # Static assets
+├── app/                    # Production App Router + API routes
+├── components/             # Dashboard, products, size charts, POS stock
+├── context/                # Auth, branding, variants, measurements
+├── database/schema.sql     # Supabase setup
+├── demo-mode/              # Offline Demo Mode app
+├── Documentation/          # Guides + images/
+├── lib/                    # Data, export, permissions, Shopify
+├── middleware.ts
+└── vercel.json             # Function limits + cron schedule
 ```
 
 ---
@@ -184,27 +248,28 @@ Permissions are configured per page key (`dashboard`, `products-details`, `women
 | Area | Tables |
 |------|--------|
 | Auth | `app_users`, `user_permissions` |
-| Branding | `app_business_profile` + Storage bucket `branding-assets` |
-| Settings | `women_sizes`, `kids_sizes`, `garment_types`, `shirt_measurements`, `bottom_measurements`, `dupatta_measurements` |
+| Branding | `app_business_profile` + `branding-assets` storage |
+| Settings | sizes, garment types, measurement field tables |
 | Size charts | `size_charts` |
 | Products | `product_details` |
+| POS stock | `pos_stock` |
 
 ---
 
 ## Deployment (Vercel)
 
-1. Push the repository to GitHub.
-2. Import the project in [Vercel](https://vercel.com).
-3. Add all environment variables from `.env.local`.
-4. Deploy.
+1. Push to GitHub and import in [Vercel](https://vercel.com).
+2. Add env vars from `.env.local` (including `CRON_SECRET`).
+3. Deploy. Cron runs daily at `0 10 * * *` (UTC) against `/api/cron`.
 
-**Pre-launch checklist**
+**Checklist**
 
-- [ ] `database/schema.sql` applied on Supabase without errors
-- [ ] Strong `JWT_SECRET` set in production
+- [ ] `database/schema.sql` applied
+- [ ] Strong `JWT_SECRET` and `CRON_SECRET`
 - [ ] Default admin password changed
-- [ ] Business name and logo configured under **Profile**
-- [ ] `npm run build` passes locally
+- [ ] Profile branding set (defaults to Trends WD)
+- [ ] Shopify credentials if using POS sync
+- [ ] `npm run build` passes
 
 ---
 
@@ -212,24 +277,35 @@ Permissions are configured per page key (`dashboard`, `products-details`, `women
 
 | Command | Description |
 |---------|-------------|
-| `npm run dev` | Start development server |
-| `npm run build` | Create production build |
+| `npm run dev` | Development server |
+| `npm run build` | Production build |
 | `npm run start` | Run production server |
-| `npm run lint` | Run ESLint |
+| `npm run lint` | ESLint |
+| `demo-mode` → `npm run screenshots` | Playwright → `Documentation/images/` |
+
+---
+
+## Documentation
+
+- Guides: [`Documentation/index.md`](Documentation/index.md)
+- Version: [`Documentation/APP-VERSION.md`](Documentation/APP-VERSION.md)
+- Changelog: [`Documentation/CHANGELOG.md`](Documentation/CHANGELOG.md)
 
 ---
 
 ## Troubleshooting
 
-| Issue | What to check |
-|-------|----------------|
-| Login fails | `SUPABASE_SERVICE_ROLE_KEY` and `JWT_SECRET` in `.env.local`; `schema.sql` ran successfully |
-| Empty lists | Supabase URL and anon key; RLS policies from `schema.sql` |
-| Logo upload fails | `branding-assets` bucket exists (created by `schema.sql`) |
-| Permission denied | User role and page permissions under **Users & Access** |
+| Issue | Check |
+|-------|--------|
+| Login fails | `SUPABASE_SERVICE_ROLE_KEY`, `JWT_SECRET`, schema applied |
+| Empty lists | Supabase URL / anon key, RLS from `schema.sql` |
+| Logo upload fails | `branding-assets` bucket exists |
+| Permission denied | Role + page permissions under Users & Access |
+| Shopify sync fails | Store domain + client credentials or Admin token |
+| Cron 401 | `CRON_SECRET` set in Vercel; Authorization Bearer header |
 
 ---
 
 ## License
 
-Proprietary — © ShaPosh. All rights reserved.
+Proprietary — © Trends WD. All rights reserved.

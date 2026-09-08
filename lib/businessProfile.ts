@@ -5,15 +5,15 @@ export type BusinessProfile = {
 }
 
 export const DEFAULT_BUSINESS_PROFILE: BusinessProfile = {
-  businessName: 'ShaPosh',
+  businessName: 'Trends WD',
   logoUrl: '',
 }
 
 let businessProfileInflight: Promise<BusinessProfile> | null = null
 
-const BUSINESS_PROFILE_CACHE_KEY = 'shaposh-business-profile'
-const BUSINESS_LOGO_CACHE_KEY = 'shaposh-business-logo-url'
-const BUSINESS_NAME_CACHE_KEY = 'shaposh-business-name'
+const BUSINESS_PROFILE_CACHE_KEY = 'trends-wd-business-profile'
+const BUSINESS_LOGO_CACHE_KEY = 'trends-wd-business-logo-url'
+const BUSINESS_NAME_CACHE_KEY = 'trends-wd-business-name'
 
 export function getBusinessNameInitials(name: string): string {
   const parts = String(name ?? '')

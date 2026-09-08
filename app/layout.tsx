@@ -19,9 +19,9 @@ const inter = Inter({
 export const maxDuration = 60
 
 export const metadata: Metadata = {
-  title: { default: 'ShaPosh Size Chart', template: '%s | ShaPosh Size Chart' },
+  title: { default: 'Trends WD Size Chart', template: '%s | Trends WD Size Chart' },
   description: 'Manage women and kids garment size charts with measurements, status workflow, and PNG export.',
-  applicationName: 'ShaPosh Size Chart',
+  applicationName: 'Trends WD Size Chart',
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

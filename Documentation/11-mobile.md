@@ -1,0 +1,32 @@
+# Mobile layout
+
+**Version:** 1.0.0
+
+## Who can access
+
+Same permissions as desktop; layout adapts for phones.
+
+## Screenshots
+
+![Mobile dashboard](./images/14-mobile-dashboard.png)
+
+![Mobile navigation](./images/15-mobile-nav.png)
+
+![Mobile products](./images/16-mobile-products.png)
+
+![Mobile profile](./images/17-mobile-profile.png)
+
+## What this covers
+
+Key screens on a phone-sized viewport: dashboard cards, off-canvas navigation, product cards, and profile.
+
+## Steps
+
+1. Tap the menu icon to open navigation.
+2. Choose a page (Dashboard, Products Details, Size Charts, POS Stock, Settings).
+3. Use card layouts and row menus the same way as on desktop.
+
+## Related
+
+- [Dashboard](./02-dashboard.md)
+- [Products Details](./03-products-details.md)

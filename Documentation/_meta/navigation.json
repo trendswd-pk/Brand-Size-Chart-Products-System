@@ -1,0 +1,33 @@
+{
+  "site": "Trends WD Size Chart System Documentation",
+  "base_url": "https://trendswd.com/projects/Brand-Size-Chart-Products-System/doc",
+  "version": "1.0.0",
+  "version_date": "2026-09-08",
+  "navigation": [
+    { "title": "Home", "path": "/docs", "file": "index.md" },
+    {
+      "title": "Getting started",
+      "children": [
+        { "title": "Getting started", "path": "/docs/00-getting-started", "file": "00-getting-started.md" },
+        { "title": "Login", "path": "/docs/01-login", "file": "01-login.md" },
+        { "title": "Version", "path": "/docs/APP-VERSION", "file": "APP-VERSION.md" },
+        { "title": "Changelog", "path": "/docs/CHANGELOG", "file": "CHANGELOG.md" }
+      ]
+    },
+    {
+      "title": "Pages",
+      "children": [
+        { "title": "Dashboard", "path": "/docs/02-dashboard", "file": "02-dashboard.md" },
+        { "title": "Products Details", "path": "/docs/03-products-details", "file": "03-products-details.md" },
+        { "title": "Women Size Chart", "path": "/docs/04-women-size-chart", "file": "04-women-size-chart.md" },
+        { "title": "Kids Size Chart", "path": "/docs/05-kids-size-chart", "file": "05-kids-size-chart.md" },
+        { "title": "POS Stock", "path": "/docs/06-pos-stock", "file": "06-pos-stock.md" },
+        { "title": "Settings — Variants", "path": "/docs/07-settings-variants", "file": "07-settings-variants.md" },
+        { "title": "Settings — Measurements", "path": "/docs/08-settings-measurements", "file": "08-settings-measurements.md" },
+        { "title": "Users and Access", "path": "/docs/09-settings-users-access", "file": "09-settings-users-access.md" },
+        { "title": "Profile", "path": "/docs/10-profile", "file": "10-profile.md" },
+        { "title": "Mobile layout", "path": "/docs/11-mobile", "file": "11-mobile.md" }
+      ]
+    }
+  ]
+}

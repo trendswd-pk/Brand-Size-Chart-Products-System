@@ -1,7 +1,7 @@
 'use client'
 
-const REVISION_STORAGE_KEY = 'shaposh-dashboard-data-revision'
-const REVISION_EVENT_NAME = 'shaposh-dashboard-data-revision'
+const REVISION_STORAGE_KEY = 'trends-wd-dashboard-data-revision'
+const REVISION_EVENT_NAME = 'trends-wd-dashboard-data-revision'
 
 let memoryRevision = 0
 

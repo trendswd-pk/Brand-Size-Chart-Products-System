@@ -52,8 +52,8 @@ export const DEFAULT_MEASUREMENT_FIELDS: MeasurementFieldsCatalog = {
   dupattaRows: DEFAULT_DUPATTA_ROWS,
 }
 
-const MEASUREMENT_FIELDS_CACHE_KEY = 'shaposh-measurement-fields-cache-v3'
-export const MEASUREMENT_FIELDS_UPDATED_EVENT = 'shaposh-measurement-fields-updated'
+const MEASUREMENT_FIELDS_CACHE_KEY = 'trends-wd-measurement-fields-cache-v3'
+export const MEASUREMENT_FIELDS_UPDATED_EVENT = 'trends-wd-measurement-fields-updated'
 
 const TABLE_SCOPE: Record<MeasurementFieldTable, string> = {
   shirt_measurements: 'Shirt',

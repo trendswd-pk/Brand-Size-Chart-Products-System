@@ -62,8 +62,8 @@ export const DEFAULT_SIZE_VARIANTS: SizeVariants = {
   garmentTypeSlugs: DEFAULT_GARMENT_TYPE_ROWS.map((r) => r.slug),
 }
 
-const SIZE_VARIANTS_CACHE_KEY = 'shaposh-size-variants-cache-v4'
-export const SIZE_VARIANTS_UPDATED_EVENT = 'shaposh-size-variants-updated'
+const SIZE_VARIANTS_CACHE_KEY = 'trends-wd-size-variants-cache-v4'
+export const SIZE_VARIANTS_UPDATED_EVENT = 'trends-wd-size-variants-updated'
 
 export type SizeVariantTable = 'women_sizes' | 'kids_sizes'
 export type VariantTable = SizeVariantTable | 'garment_types'

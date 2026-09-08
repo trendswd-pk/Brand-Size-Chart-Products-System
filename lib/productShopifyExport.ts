@@ -1,7 +1,7 @@
 import type { ProductDetail } from '@/lib/productDetails'
 import type { ProductVariantRow } from '@/lib/productVariants'
 
-const SHOPIFY_EXPORT_VENDOR = 'Sha Posh Textile'
+const SHOPIFY_EXPORT_VENDOR = 'Trends WD'
 const SHOPIFY_EXPORT_PRODUCT_CATEGORY = 'Apparel & Accessories > Clothing'
 
 /** Shopify Standard Product Taxonomy GID for {@link SHOPIFY_EXPORT_PRODUCT_CATEGORY}. */
