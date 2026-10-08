@@ -1,6 +1,6 @@
 # Settings — Users and Access
 
-**Version:** 1.0.0 · **Route:** `/settings/users-access`
+**Version:** 1.0.1 · **Route:** `/settings/users-access`
 
 ## Who can access
 

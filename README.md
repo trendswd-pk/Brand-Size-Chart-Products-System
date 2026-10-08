@@ -1,6 +1,6 @@
 # Trends WD Size Chart System
 
-**Version 1.0.0** · Released 2026-09-08
+**Version 1.0.1** · Released 2026-10-08
 
 Internal operations platform for **Trends WD** — garment size charts, product catalog, POS stock, and Shopify-ready exports. Built with **Next.js 14**, **Supabase (PostgreSQL)**, and **Tailwind CSS**.
 

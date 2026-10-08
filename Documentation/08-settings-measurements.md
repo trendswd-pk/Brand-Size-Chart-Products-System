@@ -1,6 +1,6 @@
 # Settings — Measurements
 
-**Version:** 1.0.0 · **Route:** `/settings/measurements`
+**Version:** 1.0.1 · **Route:** `/settings/measurements`
 
 ## Who can access
 

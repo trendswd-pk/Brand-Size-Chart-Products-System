@@ -53,4 +53,4 @@ After you deploy this demo, set `live_demo_url` in `demo.json`.
 
 - Demo Mode banner includes **Reset demo data** (clears current user sandbox and re-seeds).
 - Favicon: `/favicon.png`
-- Version: 1.0.0 · Release: 2026-09-08
+- Version: 1.0.1 · Release: 2026-10-08

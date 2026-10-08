@@ -1,6 +1,6 @@
 # Dashboard
 
-**Version:** 1.0.0 · **Route:** `/`
+**Version:** 1.0.1 · **Route:** `/`
 
 ## Who can access
 
