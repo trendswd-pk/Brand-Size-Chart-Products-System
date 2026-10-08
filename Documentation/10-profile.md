@@ -1,6 +1,6 @@
 # Profile
 
-**Version:** 1.0.0 · **Route:** `/profile`
+**Version:** 1.0.1 · **Route:** `/profile`
 
 ## Who can access
 

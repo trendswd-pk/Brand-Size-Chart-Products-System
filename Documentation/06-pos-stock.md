@@ -1,6 +1,6 @@
 # POS Stock
 
-**Version:** 1.0.0 · **Route:** `/pos-stock`
+**Version:** 1.0.1 · **Route:** `/pos-stock`
 
 ## Who can access
 

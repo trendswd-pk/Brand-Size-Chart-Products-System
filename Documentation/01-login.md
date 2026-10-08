@@ -1,6 +1,6 @@
 # Login
 
-**Version:** 1.0.0 · **Route:** `/login`
+**Version:** 1.0.1 · **Route:** `/login`
 
 ## Who can access
 

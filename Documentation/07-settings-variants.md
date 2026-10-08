@@ -1,6 +1,6 @@
 # Settings — Variants
 
-**Version:** 1.0.0 · **Route:** `/settings/variants`
+**Version:** 1.0.1 · **Route:** `/settings/variants`
 
 ## Who can access
 

@@ -2,6 +2,11 @@
 
 All notable changes to Trends WD Size Chart System are documented here.
 
+## [1.0.1] — 2026-10-08
+
+### Added
+- Local development notes for running Demo Mode without Supabase, and for compiling the production app when public Supabase variables are present.
+
 ## [1.0.0] — 2026-09-08
 
 ### Added
