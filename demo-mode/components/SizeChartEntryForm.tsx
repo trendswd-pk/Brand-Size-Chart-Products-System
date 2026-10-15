@@ -83,17 +83,30 @@ function buildInitialMeasurementSelection(
     const catalogFields = measurementFieldsForGarment(gt, garmentTypeOptions, catalog)
     const keyOrder = catalogFields.map((f) => f.key)
     const used = new Set<string>()
+    const nonEmpty = new Set<string>()
     const perGarment = editing.measurements[gt] ?? {}
     for (const size of editing.selected_sizes[gt] ?? []) {
       const row = perGarment[size] ?? {}
       for (const key of keyOrder) {
-        if (key in row) used.add(key)
+        if (!(key in row)) continue
+        used.add(key)
+        if (String(row[key] ?? '').trim()) nonEmpty.add(key)
       }
     }
-    out[gt] =
-      used.size > 0
-        ? keyOrder.filter((k) => used.has(k))
-        : autoSelectFieldKeysForProfile(measurementProfileForSlug(gt, garmentTypeOptions), catalog)
+    const autoKeys = autoSelectFieldKeysForProfile(
+      measurementProfileForSlug(gt, garmentTypeOptions),
+      catalog
+    )
+    if (used.size === 0) {
+      out[gt] = autoKeys
+    } else if (used.size === keyOrder.length && keyOrder.length > 0) {
+      // Legacy rows wrote every catalog key (including unselected). Prefer Auto
+      // defaults, and keep any non-auto fields that already have values.
+      const autoSet = new Set(autoKeys)
+      out[gt] = keyOrder.filter((k) => autoSet.has(k) || nonEmpty.has(k))
+    } else {
+      out[gt] = keyOrder.filter((k) => used.has(k))
+    }
   }
   return out
 }
@@ -301,6 +314,8 @@ export default function SizeChartEntryForm({
   const isDuplicate = !editing && !!duplicateFrom
   const prefillChart = editing ?? duplicateFrom
 
+  const prefillChartId = prefillChart?.id ?? null
+
   useEffect(() => {
     if (!open) return
     const initial = buildInitialValues(
@@ -320,7 +335,11 @@ export default function SizeChartEntryForm({
     setInvalidMeasurementCells(new Set())
     setGarmentModalOpen(false)
     setActiveGarmentTab(initial.garment_types[0] ?? null)
-  }, [open, prefillChart, category, sizeLabels, autoSelectSizes, garmentTypeOptions, measurementCatalog])
+    // Only re-seed when the dialog opens or the chart id changes. Refreshing
+    // auto-select / catalog lists must not re-check sizes or measurements the
+    // user already cleared.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional open/id gate
+  }, [open, prefillChartId, category])
 
   const garmentSlugs = useMemo(() => garmentTypeOptions.map((r) => r.slug), [garmentTypeOptions])
 

@@ -255,7 +255,12 @@ export function sanitizeFullMeasurements(
     for (const size of sizes) {
       const row = source[size] ?? {}
       const cleaned: SizeMeasurements = {}
-      for (const f of fields) cleaned[f.key] = String(row[f.key] ?? '').trim()
+      // Only persist keys present on the submitted row so unselected measurement
+      // fields stay unselected when the chart is opened again for edit.
+      for (const f of fields) {
+        if (!(f.key in row)) continue
+        cleaned[f.key] = String(row[f.key] ?? '').trim()
+      }
       perGarment[size] = cleaned
     }
     out[gt] = perGarment

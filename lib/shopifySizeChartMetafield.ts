@@ -271,16 +271,14 @@ async function uploadSizeChartPngToShopifyFiles(
   }
 }
 
-export async function attachSizeChartImageMetafield(options: {
-  productId: string
-  image: ShopifySizeChartImageInput
-}): Promise<ShopifySizeChartMetafieldResult> {
-  const uploaded = await uploadSizeChartPngToShopifyFiles(options.image)
-
+async function setProductSizeChartMetafield(
+  productId: string,
+  uploaded: ShopifySizeChartMetafieldResult
+): Promise<void> {
   const setFileReference = await runShopifyGraphql<MetafieldsSetResponse>(METAFIELDS_SET, {
     metafields: [
       {
-        ownerId: options.productId,
+        ownerId: productId,
         namespace: SHOPIFY_PRODUCT_SIZE_CHART_METAFIELD.namespace,
         key: SHOPIFY_PRODUCT_SIZE_CHART_METAFIELD.key,
         type: SHOPIFY_PRODUCT_SIZE_CHART_METAFIELD.type,
@@ -291,7 +289,7 @@ export async function attachSizeChartImageMetafield(options: {
 
   const fileRefErrors = setFileReference.metafieldsSet?.userErrors ?? []
   if (!fileRefErrors.length && setFileReference.metafieldsSet?.metafields?.length) {
-    return uploaded
+    return
   }
 
   // Fallback for stores that defined the metafield as URL instead of File.
@@ -299,7 +297,7 @@ export async function attachSizeChartImageMetafield(options: {
     const setUrl = await runShopifyGraphql<MetafieldsSetResponse>(METAFIELDS_SET, {
       metafields: [
         {
-          ownerId: options.productId,
+          ownerId: productId,
           namespace: SHOPIFY_PRODUCT_SIZE_CHART_METAFIELD.namespace,
           key: SHOPIFY_PRODUCT_SIZE_CHART_METAFIELD.key,
           type: 'url',
@@ -309,7 +307,7 @@ export async function attachSizeChartImageMetafield(options: {
     })
     const urlErrors = setUrl.metafieldsSet?.userErrors ?? []
     if (!urlErrors.length && setUrl.metafieldsSet?.metafields?.length) {
-      return uploaded
+      return
     }
     throw new Error(
       [...fileRefErrors, ...urlErrors].map((entry) => entry.message).filter(Boolean).join(' ') ||
@@ -321,4 +319,75 @@ export async function attachSizeChartImageMetafield(options: {
     fileRefErrors.map((entry) => entry.message).filter(Boolean).join(' ') ||
       'Failed to set custom.products_size_chart metafield.'
   )
+}
+
+export async function attachSizeChartImageMetafield(options: {
+  productId: string
+  image: ShopifySizeChartImageInput
+}): Promise<ShopifySizeChartMetafieldResult> {
+  const uploaded = await uploadSizeChartPngToShopifyFiles(options.image)
+  await setProductSizeChartMetafield(options.productId, uploaded)
+  return uploaded
+}
+
+export type AttachSizeChartToProductsResult = ShopifySizeChartMetafieldResult & {
+  updatedProductIds: string[]
+  failed: Array<{ productId: string; error: string }>
+}
+
+/** Upload the size chart PNG once, then set `custom.products_size_chart` on each Shopify product. */
+export async function attachSizeChartImageMetafieldToProducts(options: {
+  productIds: string[]
+  image: ShopifySizeChartImageInput
+}): Promise<AttachSizeChartToProductsResult> {
+  const uniqueIds = [
+    ...new Set(
+      options.productIds
+        .map((id) => String(id ?? '').trim())
+        .filter((id) => id.startsWith('gid://shopify/Product/'))
+    ),
+  ]
+  if (!uniqueIds.length) {
+    throw new Error('Select at least one Shopify product.')
+  }
+
+  const uploaded = await uploadSizeChartPngToShopifyFiles(options.image)
+  const updatedProductIds: string[] = []
+  const failed: Array<{ productId: string; error: string }> = []
+
+  const concurrency = 5
+  for (let i = 0; i < uniqueIds.length; i += concurrency) {
+    const batch = uniqueIds.slice(i, i + concurrency)
+    const results = await Promise.allSettled(
+      batch.map(async (productId) => {
+        await setProductSizeChartMetafield(productId, uploaded)
+        return productId
+      })
+    )
+    for (let j = 0; j < results.length; j++) {
+      const result = results[j]
+      const productId = batch[j]
+      if (result.status === 'fulfilled') {
+        updatedProductIds.push(result.value)
+      } else {
+        failed.push({
+          productId,
+          error: result.reason instanceof Error ? result.reason.message : 'Failed to update product.',
+        })
+      }
+    }
+  }
+
+  if (!updatedProductIds.length) {
+    throw new Error(
+      failed.map((entry) => entry.error).filter(Boolean).join(' ') ||
+        'Failed to update size chart on any selected Shopify product.'
+    )
+  }
+
+  return {
+    ...uploaded,
+    updatedProductIds,
+    failed,
+  }
 }

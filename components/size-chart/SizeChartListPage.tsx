@@ -3,12 +3,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { ChevronLeft, ChevronRight, CheckCircle, Copy, ImageDown, Loader2, MoreVertical, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ChevronLeft, ChevronRight, CheckCircle, Copy, ImageDown, Loader2, MoreVertical, Pencil, Plus, Store, Trash2 } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
 import { useMeasurementFields } from '@/context/MeasurementFieldsContext'
 import { useSizeVariants } from '@/context/SizeVariantsContext'
 import SizeChartEntryForm, { type SizeChartFormValues } from '@/components/SizeChartEntryForm'
 import SizeChartDetailModal from '@/components/size-chart/SizeChartDetailModal'
+import UpdateSizeChartOnShopifyModal from '@/components/size-chart/UpdateSizeChartOnShopifyModal'
 import { ShipmentsSearchField } from '@/components/ShipmentsSearchField'
 import {
   formModalOverlayClass,
@@ -108,6 +109,7 @@ export default function SizeChartListPage({
   const [detailChart, setDetailChart] = useState<SizeChart | null>(null)
   const [statusTarget, setStatusTarget] = useState<SizeChart | null>(null)
   const [statusUpdating, setStatusUpdating] = useState(false)
+  const [shopifyUpdateTarget, setShopifyUpdateTarget] = useState<SizeChart | null>(null)
   const [exportingChartId, setExportingChartId] = useState<string | null>(null)
 
   const [actionRowId, setActionRowId] = useState<string | null>(null)
@@ -155,7 +157,7 @@ export default function SizeChartListPage({
       const rect = e.currentTarget.getBoundingClientRect()
       const spaceBelow = window.innerHeight - rect.bottom
       let menuItems = 1
-      if (allowEdit) menuItems += 2
+      if (allowEdit) menuItems += 3
       if (allowEdit && chart.status === SIZE_CHART_STATUS.pending) menuItems += 1
       if (allowDelete) menuItems += 1
       const dropdownH = menuItems * 40 + 12
@@ -775,6 +777,19 @@ export default function SizeChartListPage({
                         Duplicate
                       </button>
                     ) : null}
+                    {allowEdit ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          closeActionDropdown()
+                          setShopifyUpdateTarget(chart)
+                        }}
+                        className="flex w-full items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700"
+                      >
+                        <Store className="h-4 w-4" aria-hidden />
+                        Update at Shopify
+                      </button>
+                    ) : null}
                     {allowEdit && chart.status === SIZE_CHART_STATUS.pending ? (
                       <button
                         type="button"
@@ -808,6 +823,19 @@ export default function SizeChartListPage({
           </>,
           document.body
         )}
+
+      <UpdateSizeChartOnShopifyModal
+        open={!!shopifyUpdateTarget}
+        chart={shopifyUpdateTarget}
+        category={category}
+        exportTitle={exportTitle}
+        exportLayout={exportLayout}
+        sizeLabels={sizeLabels}
+        garmentTypeOptions={garmentTypeRows}
+        catalog={measurementCatalog}
+        onClose={() => setShopifyUpdateTarget(null)}
+        onSuccess={() => reload()}
+      />
 
       {statusTarget ? (
         <div className={formModalOverlayClass} role="dialog" aria-modal="true">
