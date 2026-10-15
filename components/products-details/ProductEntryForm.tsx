@@ -116,7 +116,7 @@ function buildAutoProductTitle(
   const type = String(productType ?? '').trim()
   const stuffText = String(stuff ?? '').trim()
   const code = String(itemCode ?? '').trim()
-  const left = [type, stuffText].filter(Boolean).join(' ')
+  const left = [stuffText, type].filter(Boolean).join(' ')
   if (!left && !code) return ''
   if (!code) return left
   if (!left) return code
@@ -539,7 +539,7 @@ export default function ProductEntryForm({
                         titleManuallyEditedRef.current = true
                         setValues((prev) => ({ ...prev, title: e.target.value }))
                       }}
-                      placeholder="Auto: Type + Stuff | Item Code"
+                      placeholder="Auto: Stuff + Type | Item Code"
                       className={inputClass}
                       disabled={submitting}
                       autoFocus

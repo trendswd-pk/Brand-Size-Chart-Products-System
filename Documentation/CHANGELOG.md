@@ -25,6 +25,7 @@ All notable changes to Trends WD Size Chart System are documented here.
 - Products Details: variant color codes from POS SKUs use the segment before the trailing size (e.g. `…-N.BLU-L` → `N.BLU`), not the first token after the item code.
 - Products Details: variant SKUs are taken from POS Stock by matching item name + color + size (full SKU, e.g. `…-FTF-N.BLU-S`), instead of building a short item-code + color-code + size string.
 - Products Details: variant Sale Price, Retail Price, and Quantity fill from the same POS Stock row as the matched SKU (color + size), so prices/qty stay in sync with the full POS SKU.
+- Products Details: auto title order is **Stuff + Type | Item Code** (Stuff first, then Type).
 
 ### Fixed
 - Products Details: opening Add after saving a product no longer shows the previous product’s details or stale POS Stock autofill; Add remounts a clean form and refreshes the in-memory POS Stock lookup cache.
