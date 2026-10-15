@@ -168,6 +168,28 @@ function rowToProductDetail(row: Record<string, unknown>, garmentTypeRows: Garme
 function buildPayload(input: ProductDetailInput, garmentTypeRows: GarmentTypeRow[]) {
   const title = parseOptionalText(input.title)
   if (!title) throw new Error('Title is required.')
+  const item_code = parseOptionalText(input.item_code)
+  if (!item_code) throw new Error('Item Code is required.')
+  const stuff = parseOptionalText(input.stuff)
+  if (!stuff) throw new Error('Stuff is required.')
+  const product_type = parseOptionalText(input.product_type)
+  if (!product_type) throw new Error('Type is required.')
+  const category = normalizeProductCategory(parseOptionalText(input.category))
+  if (!category) throw new Error('Category is required.')
+  const status = normalizeProductStatus(input.status ?? PRODUCT_STATUS.pending)
+  const retail_price = parsePrice(input.retail_price, 'Retail price')
+  if (retail_price === null) throw new Error('Retail Price is required.')
+  const discount_percent = parsePrice(input.discount_percent, 'Discount percent')
+  if (discount_percent === null) throw new Error('Discount % is required.')
+  const sale_price = parsePrice(input.sale_price, 'Sale price')
+  if (sale_price === null) throw new Error('Sale Price is required.')
+  const variant_grams = parsePrice(input.variant_grams, 'Variant grams')
+  if (variant_grams === null) throw new Error('Variant Grams is required.')
+  const size_chart_id = parseOptionalId(input.size_chart_id)
+  if (!size_chart_id) throw new Error('Size Chart is required.')
+  const collection_handles = formatCollectionHandles(input.collection_handles)
+  if (!collection_handles) throw new Error('Shopify Collections are required.')
+
   const description_data = withAutoDescriptionFields(
     input.description_data
       ? normalizeDescriptionData(input.description_data, garmentTypeRows)
@@ -181,17 +203,17 @@ function buildPayload(input: ProductDetailInput, garmentTypeRows: GarmentTypeRow
   const body_html = buildShopifyBodyHtml(title, activeGarmentTypeRows, description_data)
   return {
     title,
-    item_code: parseOptionalText(input.item_code),
-    stuff: parseOptionalText(input.stuff),
-    product_type: parseOptionalText(input.product_type),
-    category: normalizeProductCategory(parseOptionalText(input.category)),
-    status: normalizeProductStatus(input.status ?? PRODUCT_STATUS.pending),
-    discount_percent: parsePrice(input.discount_percent, 'Discount percent'),
-    sale_price: parsePrice(input.sale_price, 'Sale price'),
-    retail_price: parsePrice(input.retail_price, 'Retail price'),
-    variant_grams: parsePrice(input.variant_grams, 'Variant grams'),
-    size_chart_id: parseOptionalId(input.size_chart_id),
-    collection_handles: formatCollectionHandles(input.collection_handles),
+    item_code,
+    stuff,
+    product_type,
+    category,
+    status,
+    discount_percent,
+    sale_price,
+    retail_price,
+    variant_grams,
+    size_chart_id,
+    collection_handles,
     body_html,
     description_data,
     variants_data,

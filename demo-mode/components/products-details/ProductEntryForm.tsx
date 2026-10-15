@@ -402,7 +402,9 @@ export default function ProductEntryForm({
       })
       return true
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'Failed to save product.')
+      const message = err instanceof Error ? err.message : 'Failed to save product.'
+      setFormError(message)
+      if (/\bis required\b/i.test(message)) setActiveTab('details')
       return false
     }
   }
@@ -548,7 +550,7 @@ export default function ProductEntryForm({
                   </div>
                   <div className="min-w-0">
                     <label htmlFor="product-item-code" className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                      Item Code
+                      Item Code <span className="text-red-500">*</span>
                     </label>
                     <input
                       id="product-item-code"
@@ -558,6 +560,7 @@ export default function ProductEntryForm({
                       placeholder="e.g. ITM-1001"
                       className={inputClass}
                       disabled={submitting}
+                      required
                     />
                   </div>
                 </div>
@@ -565,7 +568,7 @@ export default function ProductEntryForm({
                 <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
                   <div className="min-w-0">
                     <label htmlFor="product-status" className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                      Status
+                      Status <span className="text-red-500">*</span>
                     </label>
                     <select
                       id="product-status"
@@ -578,6 +581,7 @@ export default function ProductEntryForm({
                       }
                       className={inputClass}
                       disabled={submitting}
+                      required
                     >
                       <option value={PRODUCT_STATUS.pending}>{PRODUCT_STATUS.pending}</option>
                       <option value={PRODUCT_STATUS.processing}>{PRODUCT_STATUS.processing}</option>
@@ -589,7 +593,7 @@ export default function ProductEntryForm({
                       htmlFor="product-category"
                       className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300"
                     >
-                      Category
+                      Category <span className="text-red-500">*</span>
                     </label>
                     <select
                       id="product-category"
@@ -605,6 +609,7 @@ export default function ProductEntryForm({
                       }}
                       className={inputClass}
                       disabled={submitting}
+                      required
                     >
                       <option value="">Select Women or Kids</option>
                       {PRODUCT_CATEGORY_OPTIONS.map((option) => (
@@ -619,7 +624,7 @@ export default function ProductEntryForm({
                 <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
                   <div className="min-w-0">
                     <label htmlFor="product-stuff" className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                      Stuff
+                      Stuff <span className="text-red-500">*</span>
                     </label>
                     <input
                       id="product-stuff"
@@ -629,11 +634,12 @@ export default function ProductEntryForm({
                       placeholder="e.g. Lawn, Cotton"
                       className={inputClass}
                       disabled={submitting}
+                      required
                     />
                   </div>
                   <div className="min-w-0">
                     <label htmlFor="product-type" className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                      Type
+                      Type <span className="text-red-500">*</span>
                     </label>
                     <input
                       id="product-type"
@@ -643,6 +649,7 @@ export default function ProductEntryForm({
                       placeholder="e.g. 3 Piece"
                       className={inputClass}
                       disabled={submitting}
+                      required
                     />
                   </div>
                 </div>
@@ -653,7 +660,7 @@ export default function ProductEntryForm({
                       htmlFor="product-retail-price"
                       className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300"
                     >
-                      Retail Price
+                      Retail Price <span className="text-red-500">*</span>
                     </label>
                     <input
                       id="product-retail-price"
@@ -666,6 +673,7 @@ export default function ProductEntryForm({
                       placeholder="0.00"
                       className={inputClass}
                       disabled={submitting}
+                      required
                     />
                   </div>
                   <div>
@@ -673,7 +681,7 @@ export default function ProductEntryForm({
                       htmlFor="product-discount-percent"
                       className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300"
                     >
-                      Discount %
+                      Discount % <span className="text-red-500">*</span>
                     </label>
                     <input
                       id="product-discount-percent"
@@ -686,6 +694,7 @@ export default function ProductEntryForm({
                       placeholder="e.g. 15"
                       className={inputClass}
                       disabled={submitting}
+                      required
                     />
                   </div>
                   <div>
@@ -693,7 +702,7 @@ export default function ProductEntryForm({
                       htmlFor="product-sale-price"
                       className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300"
                     >
-                      Sale Price (Auto)
+                      Sale Price (Auto) <span className="text-red-500">*</span>
                     </label>
                     <input
                       id="product-sale-price"
@@ -704,6 +713,7 @@ export default function ProductEntryForm({
                       className={`${inputClass} cursor-default bg-gray-50 dark:bg-gray-600/50`}
                       disabled={submitting}
                       tabIndex={-1}
+                      required
                     />
                   </div>
                 </div>
@@ -714,7 +724,7 @@ export default function ProductEntryForm({
                       htmlFor="product-variant-grams"
                       className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300"
                     >
-                      Variant Grams
+                      Variant Grams <span className="text-red-500">*</span>
                     </label>
                     <input
                       id="product-variant-grams"
@@ -727,6 +737,7 @@ export default function ProductEntryForm({
                       placeholder="e.g. 450"
                       className={inputClass}
                       disabled={submitting}
+                      required
                     />
                   </div>
                   <div className="min-w-0">
@@ -734,7 +745,7 @@ export default function ProductEntryForm({
                       htmlFor="product-size-chart"
                       className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300"
                     >
-                      Size Chart
+                      Size Chart <span className="text-red-500">*</span>
                     </label>
                     <select
                       id="product-size-chart"
@@ -742,6 +753,7 @@ export default function ProductEntryForm({
                       onChange={(e) => handleSizeChartChange(e.target.value)}
                       className={inputClass}
                       disabled={submitting || !sizeChartCategory || sizeChartsLoading}
+                      required
                     >
                       <option value="">
                         {!sizeChartCategory
@@ -777,13 +789,14 @@ export default function ProductEntryForm({
                   value={String(values.collection_handles ?? '')}
                   onChange={(next) => setValues((prev) => ({ ...prev, collection_handles: next }))}
                   disabled={submitting}
+                  required
                   productCollectionSources={productCollectionSources}
                   excludeProductId={editing?.id ?? duplicateFrom?.sourceId ?? null}
                 />
 
                 <p className="text-xs text-gray-500 dark:text-gray-400">
-                  Title is used as the bold header line in Shopify description. Category drives Variants size presets and
-                  which size charts you can link.
+                  All Details fields are required. Title is used as the bold header line in Shopify description. Category
+                  drives Variants size presets and which size charts you can link.
                 </p>
               </div>
             ) : null}

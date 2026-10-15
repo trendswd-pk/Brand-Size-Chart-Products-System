@@ -25,6 +25,8 @@ type ShopifyCollectionMultiSelectProps = {
   onChange: (next: string) => void
   disabled?: boolean
   open?: boolean
+  /** When true, at least one collection must be selected to save. */
+  required?: boolean
   /** Products from this page that already have collections — used by Load collection. */
   productCollectionSources?: ProductCollectionSource[]
   /** Exclude the product currently being edited from the load list. */
@@ -36,6 +38,7 @@ export default function ShopifyCollectionMultiSelect({
   onChange,
   disabled = false,
   open = true,
+  required = false,
   productCollectionSources = [],
   excludeProductId = null,
 }: ShopifyCollectionMultiSelectProps) {
@@ -166,12 +169,24 @@ export default function ShopifyCollectionMultiSelect({
 
   return (
     <div className="min-w-0 space-y-2">
+      {required ? (
+        <input
+          type="text"
+          value={selectedHandles.length > 0 ? selectedHandles.join(',') : ''}
+          required
+          tabIndex={-1}
+          aria-hidden
+          readOnly
+          className="pointer-events-none absolute h-px w-px opacity-0"
+          onChange={() => undefined}
+        />
+      ) : null}
       <div className="flex flex-wrap items-end justify-between gap-2">
         <label
           htmlFor="product-collection-search"
           className="block text-sm font-medium text-gray-700 dark:text-gray-300"
         >
-          Shopify Collections
+          Shopify Collections{required ? <span className="text-red-500"> *</span> : null}
         </label>
         <div className="flex flex-wrap items-center justify-end gap-1.5">
           <div className="relative" ref={loadMenuRef}>
