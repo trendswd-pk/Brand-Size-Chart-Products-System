@@ -21,7 +21,11 @@ export async function updateSizeChartOnShopifyProducts(
   const res = await fetch('/api/shopify/update-size-chart', {
     method: 'POST',
     credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
+    cache: 'no-store',
+    headers: {
+      'Content-Type': 'application/json',
+      'Cache-Control': 'no-store',
+    },
     body: JSON.stringify(input),
   })
 

@@ -27,6 +27,7 @@ All notable changes to Trends WD Size Chart System are documented here.
 - Women and Kids Size Chart: re-edit no longer re-checks measurement fields (or sizes) the user had cleared — saves only selected measurement keys, and the edit form no longer reseeds from Auto defaults when settings catalogs refresh.
 - Products Details / Size Chart Shopify upload: clearer error when `write_files` is missing (`stagedUploadsCreate` access denied) so size chart metafield failures explain how to reauthorize.
 - Products Details / Size Chart Shopify upload: on `write_files` access denied, clears the cached Shopify token and retries once (stale token after adding scopes); message clarifies this is permissions, not product/metafield timing.
+- Shopify size chart upload: checks that the live access token includes `write_files` and lists granted scopes when missing (localhost vs live are separate env — not browser cache).
 
 ## [1.0.0] — 2026-09-08
 

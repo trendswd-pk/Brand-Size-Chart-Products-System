@@ -1,4 +1,8 @@
-import { clearShopifyOAuthTokenCache, getShopifyAccessToken } from '@/lib/shopify'
+import {
+  assertShopifyScope,
+  clearShopifyOAuthTokenCache,
+  getShopifyAccessToken,
+} from '@/lib/shopify'
 
 const SHOPIFY_API_VERSION = '2024-10'
 
@@ -178,10 +182,10 @@ function isShopifyFilesAccessDenied(message: string): boolean {
 function mapSizeChartShopifyAccessError(message: string): string {
   if (isShopifyFilesAccessDenied(message)) {
     return (
-      'Shopify denied size chart file upload (stagedUploadsCreate). This is a permissions issue, not product timing — ' +
-      'the product is created first, then the chart image is uploaded. Enable write_files on the Shopify app, ' +
-      'reinstall/reauthorize, then restart this app (so a fresh access token is issued). After that use Update at Shopify ' +
-      'on the size chart, or Create on Shopify again.'
+      'Shopify denied size chart file upload (stagedUploadsCreate / write_files). ' +
+      'This is a server Shopify permission issue — not browser cache or product timing. ' +
+      'Localhost and live each use their own SHOPIFY_CLIENT_ID env. ' +
+      'On the live host: enable write_files for that app, reinstall/reauthorize on the store, redeploy/restart, then try again.'
     )
   }
   return message
@@ -370,6 +374,7 @@ export async function attachSizeChartImageMetafield(options: {
   productId: string
   image: ShopifySizeChartImageInput
 }): Promise<ShopifySizeChartMetafieldResult> {
+  await assertShopifyScope('write_files')
   const uploaded = await uploadSizeChartPngToShopifyFiles(options.image)
   await setProductSizeChartMetafield(options.productId, uploaded)
   return uploaded
@@ -396,6 +401,7 @@ export async function attachSizeChartImageMetafieldToProducts(options: {
     throw new Error('Select at least one Shopify product.')
   }
 
+  await assertShopifyScope('write_files')
   const uploaded = await uploadSizeChartPngToShopifyFiles(options.image)
   const updatedProductIds: string[] = []
   const failed: Array<{ productId: string; error: string }> = []

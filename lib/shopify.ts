@@ -17,9 +17,22 @@ function getShopifyStoreDomain(): string {
   return store.replace(/^https?:\/\//, '').replace(/\/$/, '')
 }
 
-export async function getShopifyAccessToken(): Promise<string> {
+export type ShopifyAccessTokenInfo = {
+  token: string
+  /** Scopes from client-credentials response; null when using SHOPIFY_ADMIN_ACCESS_TOKEN. */
+  scopes: string[] | null
+}
+
+function parseShopifyScopeList(raw: unknown): string[] {
+  return String(raw ?? '')
+    .split(/[,\s]+/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+}
+
+export async function getShopifyAccessTokenInfo(): Promise<ShopifyAccessTokenInfo> {
   const adminToken = process.env.SHOPIFY_ADMIN_ACCESS_TOKEN?.trim()
-  if (adminToken) return adminToken
+  if (adminToken) return { token: adminToken, scopes: null }
 
   const store = getShopifyStoreDomain()
   const clientId = process.env.SHOPIFY_CLIENT_ID?.trim()
@@ -27,7 +40,7 @@ export async function getShopifyAccessToken(): Promise<string> {
 
   if (!clientId || !clientSecret) {
     throw new Error(
-      'Shopify credentials missing. Set SHOPIFY_CLIENT_ID and SHOPIFY_CLIENT_SECRET (or SHOPIFY_ADMIN_ACCESS_TOKEN) in .env.local.'
+      'Shopify credentials missing. Set SHOPIFY_CLIENT_ID and SHOPIFY_CLIENT_SECRET (or SHOPIFY_ADMIN_ACCESS_TOKEN) in .env.local / hosting env.'
     )
   }
 
@@ -47,6 +60,7 @@ export async function getShopifyAccessToken(): Promise<string> {
   const payload = (await res.json().catch(() => ({}))) as {
     access_token?: string
     expires_in?: number
+    scope?: string
     error?: string
     error_description?: string
   }
@@ -58,13 +72,40 @@ export async function getShopifyAccessToken(): Promise<string> {
   }
 
   const expiresIn = Number(payload.expires_in ?? 86_400)
-  setCachedOAuthToken(store, clientId, payload.access_token, expiresIn)
-  return payload.access_token
+  const scopes = parseShopifyScopeList(payload.scope)
+  setCachedOAuthToken(store, clientId, payload.access_token, expiresIn, scopes)
+  return { token: payload.access_token, scopes }
+}
+
+export async function getShopifyAccessToken(): Promise<string> {
+  const info = await getShopifyAccessTokenInfo()
+  return info.token
+}
+
+/** True when the current token is known to include the scope (unknown → true). */
+export function shopifyTokenHasScope(scopes: string[] | null, needed: string): boolean {
+  if (!scopes) return true
+  const want = needed.trim().toLowerCase()
+  return scopes.some((s) => s.trim().toLowerCase() === want)
+}
+
+export async function assertShopifyScope(needed: string): Promise<void> {
+  clearShopifyOAuthTokenCache()
+  const info = await getShopifyAccessTokenInfo()
+  if (shopifyTokenHasScope(info.scopes, needed)) return
+  const granted = info.scopes?.length ? info.scopes.join(', ') : '(none)'
+  throw new Error(
+    `Shopify access token is missing scope "${needed}". ` +
+      `Granted on this environment: ${granted}. ` +
+      `Enable ${needed} on the Shopify app used by this host’s SHOPIFY_CLIENT_ID, reinstall/reauthorize the app on the store, then redeploy/restart. ` +
+      `Localhost and live each use their own env — browser cache does not affect this.`
+  )
 }
 
 type CachedOAuthToken = {
   token: string
   expiresAt: number
+  scopes: string[]
 }
 
 const oauthTokenCache = new Map<string, CachedOAuthToken>()
@@ -73,19 +114,26 @@ function oauthCacheKey(store: string, clientId: string): string {
   return `${store}::${clientId}`
 }
 
-function getCachedOAuthToken(store: string, clientId: string): string | null {
+function getCachedOAuthToken(store: string, clientId: string): ShopifyAccessTokenInfo | null {
   const entry = oauthTokenCache.get(oauthCacheKey(store, clientId))
   if (!entry) return null
   if (Date.now() >= entry.expiresAt - 60_000) {
     oauthTokenCache.delete(oauthCacheKey(store, clientId))
     return null
   }
-  return entry.token
+  return { token: entry.token, scopes: entry.scopes }
 }
 
-function setCachedOAuthToken(store: string, clientId: string, token: string, expiresInSeconds: number): void {
+function setCachedOAuthToken(
+  store: string,
+  clientId: string,
+  token: string,
+  expiresInSeconds: number,
+  scopes: string[]
+): void {
   oauthTokenCache.set(oauthCacheKey(store, clientId), {
     token,
+    scopes,
     expiresAt: Date.now() + Math.max(60, expiresInSeconds) * 1000,
   })
 }
