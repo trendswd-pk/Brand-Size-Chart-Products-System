@@ -15,12 +15,17 @@ All notable changes to Trends WD Size Chart System are documented here.
 ### Changed
 - Products Details: **Create on Shopify** is hidden for products with status **Updated**.
 - Products Details: after a successful **Create on Shopify**, the product status and any linked size chart status are set to **Updated**.
+- Products Details: bottom-wear length labels use **{Garment} Open at Bottom** (Trouser, Shalwar, Gharara, etc.) in the form preview and Shopify description HTML; shirt/dupatta keep **Length Small Size**.
+- Settings → Variants: **Style Set** table (Maxi, Frock, etc.) for product description shirt styles.
+- Settings → Variants: table cards use a responsive wrap grid (1 / 2 / 3 / 4 columns by screen width), similar to Bootstrap column wrapping.
+- Products Details: shirt garment row includes a Style Set dropdown; selected style is printed in bold in the Shopify body HTML immediately before Cutline.
 
 ### Fixed
 - Products Details: opening Add after saving a product no longer shows the previous product’s details or stale POS Stock autofill; Add remounts a clean form and refreshes the in-memory POS Stock lookup cache.
 - Products Details: clearer Shopify error when `read_locations` is missing; optional `SHOPIFY_LOCATION_ID` env bypass for inventory location.
 - Products Details: editing a product no longer drops a previously linked size chart (race on form open).
 - Women and Kids Size Chart: re-edit no longer re-checks measurement fields (or sizes) the user had cleared — saves only selected measurement keys, and the edit form no longer reseeds from Auto defaults when settings catalogs refresh.
+- Products Details / Size Chart Shopify upload: clearer error when `write_files` is missing (`stagedUploadsCreate` access denied) so size chart metafield failures explain how to reauthorize.
 
 ## [1.0.0] — 2026-09-08
 

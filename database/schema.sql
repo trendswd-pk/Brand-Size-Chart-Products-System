@@ -164,9 +164,26 @@ CREATE TABLE IF NOT EXISTS public.garment_types (
   CONSTRAINT garment_types_slug_unique UNIQUE (slug)
 );
 
+CREATE TABLE IF NOT EXISTS public.style_sets (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  label text NOT NULL,
+  sort_order integer NOT NULL DEFAULT 0,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT style_sets_label_unique UNIQUE (label)
+);
+
 CREATE INDEX IF NOT EXISTS idx_women_sizes_sort ON public.women_sizes (sort_order, label);
 CREATE INDEX IF NOT EXISTS idx_kids_sizes_sort ON public.kids_sizes (sort_order, label);
 CREATE INDEX IF NOT EXISTS idx_garment_types_sort ON public.garment_types (sort_order, label);
+CREATE INDEX IF NOT EXISTS idx_style_sets_sort ON public.style_sets (sort_order, label);
+
+INSERT INTO public.style_sets (label, sort_order)
+VALUES
+  ('Maxi', 1),
+  ('Frock', 2),
+  ('Kurti', 3),
+  ('Kaftan', 4)
+ON CONFLICT (label) DO NOTHING;
 
 -- -----------------------------------------------------------------------------
 -- 4. Measurement fields (Settings → Measurements)
@@ -416,6 +433,7 @@ DROP INDEX IF EXISTS idx_product_details_sku_unique;
 -- -----------------------------------------------------------------------------
 -- 9. Row Level Security (anon client — app enforces auth in API/middleware)
 -- -----------------------------------------------------------------------------
+ALTER TABLE public.style_sets ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.women_sizes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.kids_sizes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.garment_types ENABLE ROW LEVEL SECURITY;
@@ -452,6 +470,15 @@ DROP POLICY IF EXISTS "Allow anon update garment_types" ON public.garment_types;
 CREATE POLICY "Allow anon update garment_types" ON public.garment_types FOR UPDATE TO anon USING (true) WITH CHECK (true);
 DROP POLICY IF EXISTS "Allow anon delete garment_types" ON public.garment_types;
 CREATE POLICY "Allow anon delete garment_types" ON public.garment_types FOR DELETE TO anon USING (true);
+
+DROP POLICY IF EXISTS "Allow anon read style_sets" ON public.style_sets;
+CREATE POLICY "Allow anon read style_sets" ON public.style_sets FOR SELECT TO anon USING (true);
+DROP POLICY IF EXISTS "Allow anon insert style_sets" ON public.style_sets;
+CREATE POLICY "Allow anon insert style_sets" ON public.style_sets FOR INSERT TO anon WITH CHECK (true);
+DROP POLICY IF EXISTS "Allow anon update style_sets" ON public.style_sets;
+CREATE POLICY "Allow anon update style_sets" ON public.style_sets FOR UPDATE TO anon USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS "Allow anon delete style_sets" ON public.style_sets;
+CREATE POLICY "Allow anon delete style_sets" ON public.style_sets FOR DELETE TO anon USING (true);
 
 DROP POLICY IF EXISTS "Allow anon read shirt_measurements" ON public.shirt_measurements;
 CREATE POLICY "Allow anon read shirt_measurements" ON public.shirt_measurements FOR SELECT TO anon USING (true);
@@ -519,6 +546,7 @@ GRANT ALL ON public.user_permissions TO service_role;
 GRANT ALL ON public.women_sizes TO anon, service_role;
 GRANT ALL ON public.kids_sizes TO anon, service_role;
 GRANT ALL ON public.garment_types TO anon, service_role;
+GRANT ALL ON public.style_sets TO anon, service_role;
 GRANT ALL ON public.shirt_measurements TO anon, service_role;
 GRANT ALL ON public.bottom_measurements TO anon, service_role;
 GRANT ALL ON public.dupatta_measurements TO anon, service_role;

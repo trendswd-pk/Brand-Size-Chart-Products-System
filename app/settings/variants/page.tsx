@@ -7,17 +7,22 @@ import { useSizeVariants } from '@/context/SizeVariantsContext'
 import {
   addGarmentType,
   addSizeVariant,
+  addStyleSet,
   deleteGarmentType,
   deleteSizeVariant,
+  deleteStyleSet,
   normalizeGarmentLabel,
   normalizeSizeLabel,
+  normalizeStyleSetLabel,
   updateGarmentType,
   updateSizeVariant,
   updateSizeVariantAutoSelect,
+  updateStyleSet,
   type GarmentTypeRow,
   type MeasurementProfile,
   type SizeVariantRow,
   type SizeVariantTable,
+  type StyleSetRow,
   type VariantTable,
 } from '@/lib/sizeVariants'
 import { sizeChartCheckboxClass } from '@/components/size-chart/sizeChartStyles'
@@ -73,7 +78,7 @@ function VariantSection({
   const cellPad = 'px-3 py-2.5 xl:px-4'
 
   return (
-    <section className="flex h-full min-w-0 flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
+    <section className="flex h-full min-h-[16rem] min-w-0 flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 px-3 py-3 dark:border-gray-700 xl:px-4">
         <div className="min-w-0">
           <h2 className="text-base font-semibold text-gray-900 dark:text-white">{title}</h2>
@@ -198,7 +203,7 @@ function SizeLabelsSection({
   const cellPad = 'px-3 py-2.5 xl:px-4'
 
   return (
-    <section className="flex h-full min-w-0 flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
+    <section className="flex h-full min-h-[16rem] min-w-0 flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 px-3 py-3 dark:border-gray-700 xl:px-4">
         <div className="min-w-0">
           <h2 className="text-base font-semibold text-gray-900 dark:text-white">{title}</h2>
@@ -319,6 +324,7 @@ type ModalKind = VariantTable
 
 type DeleteTarget =
   | { kind: 'garment_types'; row: GarmentTypeRow }
+  | { kind: 'style_sets'; row: StyleSetRow }
   | { kind: SizeVariantTable; row: SizeVariantRow }
 
 export default function VariantsSettingsPage() {
@@ -390,6 +396,17 @@ export default function VariantsSettingsPage() {
         } else {
           await addGarmentType({ label: normalized, measurement_profile: measurementProfile })
         }
+      } else if (modalKind === 'style_sets') {
+        const normalized = normalizeStyleSetLabel(label)
+        if (!normalized) {
+          setFormError('Style name is required.')
+          return
+        }
+        if (editingId) {
+          await updateStyleSet(editingId, normalized)
+        } else {
+          await addStyleSet(normalized)
+        }
       } else {
         const normalized = normalizeSizeLabel(label)
         if (!normalized) {
@@ -432,6 +449,8 @@ export default function VariantsSettingsPage() {
     try {
       if (deleteTarget.kind === 'garment_types') {
         await deleteGarmentType(deleteTarget.row.id)
+      } else if (deleteTarget.kind === 'style_sets') {
+        await deleteStyleSet(deleteTarget.row.id)
       } else {
         await deleteSizeVariant(deleteTarget.kind, deleteTarget.row.id)
       }
@@ -449,13 +468,25 @@ export default function VariantsSettingsPage() {
       ? editingId
         ? 'Edit Garment Type'
         : 'Add Garment Type'
-      : modalKind === 'women_sizes'
+      : modalKind === 'style_sets'
         ? editingId
-          ? 'Edit Women Size'
-          : 'Add Women Size'
-        : editingId
-          ? 'Edit Kids Size'
-          : 'Add Kids Size'
+          ? 'Edit Style'
+          : 'Add Style'
+        : modalKind === 'women_sizes'
+          ? editingId
+            ? 'Edit Women Size'
+            : 'Add Women Size'
+          : editingId
+            ? 'Edit Kids Size'
+            : 'Add Kids Size'
+
+  const openEditStyle = useCallback((row: StyleSetRow) => {
+    setFormError(null)
+    setModalKind('style_sets')
+    setEditingId(row.id)
+    setLabel(row.label)
+    setModalOpen(true)
+  }, [])
 
   const garmentRows = variants.garmentTypeRows.map((row) => ({
     id: row.id,
@@ -470,9 +501,9 @@ export default function VariantsSettingsPage() {
       <div className="mb-6">
         <h1 className="text-2xl font-bold text-gray-900 dark:text-white lg:text-3xl">Variants</h1>
         <p className="mt-2 max-w-4xl text-sm text-gray-600 dark:text-gray-400">
-          Manage garment types and size labels used on Size Chart forms. Set <strong>Auto</strong> on a size to
-          pre-select it when adding a new chart; <strong>Manual</strong> sizes stay available but are not selected by
-          default.
+          Manage garment types, style set options, and size labels used on Size Chart and product description forms.
+          Set <strong>Auto</strong> on a size to pre-select it when adding a new chart; <strong>Manual</strong> sizes
+          stay available but are not selected by default.
         </p>
       </div>
 
@@ -482,8 +513,8 @@ export default function VariantsSettingsPage() {
         </div>
       ) : null}
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
-        <div className="lg:col-span-4">
+      <div className="grid grid-cols-1 items-stretch gap-6 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+        <div className="min-w-0">
           <VariantSection
             title="Garment Type"
             description="Options on Size Chart garment dropdown."
@@ -506,7 +537,7 @@ export default function VariantsSettingsPage() {
           />
         </div>
 
-        <div className="lg:col-span-4">
+        <div className="min-w-0">
           <SizeLabelsSection
             title="Women Sizes"
             description="Size checkboxes on Women Size Chart."
@@ -524,7 +555,7 @@ export default function VariantsSettingsPage() {
           />
         </div>
 
-        <div className="lg:col-span-4">
+        <div className="min-w-0">
           <SizeLabelsSection
             title="Kids Sizes"
             description="Size checkboxes on Kids Size Chart."
@@ -539,6 +570,35 @@ export default function VariantsSettingsPage() {
             onEdit={(row) => openEditSize('kids_sizes', row)}
             onDelete={(row) => setDeleteTarget({ kind: 'kids_sizes', row })}
             onToggleAuto={(row, auto_select) => void handleToggleAuto('kids_sizes', row, auto_select)}
+          />
+        </div>
+
+        <div className="min-w-0">
+          <VariantSection
+            title="Style Set"
+            description="Shirt style dropdown on Products Details description (e.g. Maxi, Frock)."
+            labelColumn="Style"
+            addButtonLabel="Add Style"
+            emptyMessage={allowEdit ? 'No styles yet. Click Add Style.' : 'No styles yet.'}
+            rows={variants.styleSetRows.map((row) => ({
+              id: row.id,
+              label: row.label,
+              created_at: row.created_at,
+              badgeClassName:
+                'inline-flex max-w-full truncate rounded-md border border-violet-200 bg-violet-50 px-2 py-0.5 text-sm font-medium text-violet-900 dark:border-violet-700 dark:bg-violet-900/40 dark:text-violet-100',
+            }))}
+            loading={loading}
+            allowEdit={allowEdit}
+            allowDelete={allowDelete}
+            onAdd={() => openAdd('style_sets')}
+            onEdit={(row) => {
+              const full = variants.styleSetRows.find((r) => r.id === row.id)
+              if (full) openEditStyle(full)
+            }}
+            onDelete={(row) => {
+              const full = variants.styleSetRows.find((r) => r.id === row.id)
+              if (full) setDeleteTarget({ kind: 'style_sets', row: full })
+            }}
           />
         </div>
       </div>
@@ -559,15 +619,27 @@ export default function VariantsSettingsPage() {
                     htmlFor="variant-label"
                     className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300"
                   >
-                    {modalKind === 'garment_types' ? 'Garment Type Name' : 'Size Label'}
+                    {modalKind === 'garment_types'
+                      ? 'Garment Type Name'
+                      : modalKind === 'style_sets'
+                        ? 'Style Name'
+                        : 'Size Label'}
                   </label>
                   <input
                     id="variant-label"
                     type="text"
                     value={label}
                     onChange={(e) => setLabel(e.target.value)}
-                    placeholder={modalKind === 'garment_types' ? 'e.g. Shirt, Kurta' : 'e.g. M, XL, 12-13Y'}
-                    className={modalKind === 'garment_types' ? inputClass : sizeInputClass}
+                    placeholder={
+                      modalKind === 'garment_types'
+                        ? 'e.g. Shirt, Kurta'
+                        : modalKind === 'style_sets'
+                          ? 'e.g. Maxi, Frock'
+                          : 'e.g. M, XL, 12-13Y'
+                    }
+                    className={
+                      modalKind === 'garment_types' || modalKind === 'style_sets' ? inputClass : sizeInputClass
+                    }
                     disabled={submitting}
                     autoFocus
                     required
@@ -618,9 +690,11 @@ export default function VariantsSettingsPage() {
               title={
                 deleteTarget.kind === 'garment_types'
                   ? 'Delete garment type?'
-                  : deleteTarget.kind === 'women_sizes'
-                    ? 'Delete women size?'
-                    : 'Delete kids size?'
+                  : deleteTarget.kind === 'style_sets'
+                    ? 'Delete style?'
+                    : deleteTarget.kind === 'women_sizes'
+                      ? 'Delete women size?'
+                      : 'Delete kids size?'
               }
               subtitle={deleteTarget.row.label}
               onClose={() => !submitting && setDeleteTarget(null)}

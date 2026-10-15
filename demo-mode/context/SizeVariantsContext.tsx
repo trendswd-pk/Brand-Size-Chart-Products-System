@@ -19,6 +19,7 @@ import {
   sizesForCategory,
   type SizeVariants,
   type GarmentTypeRow,
+  type StyleSetRow,
 } from '@/lib/sizeVariants'
 import { SIZE_CHART_CATEGORY, type SizeChartCategory } from '@/lib/sizeCharts'
 
@@ -29,6 +30,7 @@ type SizeVariantsContextValue = {
   sizesForCategory: (category: SizeChartCategory) => string[]
   autoSelectSizesForCategory: (category: SizeChartCategory) => string[]
   garmentTypeRows: GarmentTypeRow[]
+  styleSetRows: StyleSetRow[]
 }
 
 const SizeVariantsContext = createContext<SizeVariantsContextValue | null>(null)
@@ -100,6 +102,7 @@ export function SizeVariantsProvider({ children }: { children: React.ReactNode }
       sizesForCategory: getSizesForCategory,
       autoSelectSizesForCategory: getAutoSelectSizesForCategory,
       garmentTypeRows: variants.garmentTypeRows,
+      styleSetRows: variants.styleSetRows,
     }),
     [variants, loading, refreshVariants, getSizesForCategory, getAutoSelectSizesForCategory]
   )
@@ -121,6 +124,7 @@ export function useSizeVariants(): SizeVariantsContextValue {
       autoSelectSizesForCategory: (category) =>
         autoSelectSizesForCategory(category, DEFAULT_SIZE_VARIANTS),
       garmentTypeRows: DEFAULT_SIZE_VARIANTS.garmentTypeRows,
+      styleSetRows: DEFAULT_SIZE_VARIANTS.styleSetRows,
     }
   }
   return ctx

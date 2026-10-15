@@ -26,10 +26,18 @@ export type GarmentTypeRow = {
   created_at: string
 }
 
+export type StyleSetRow = {
+  id: string
+  label: string
+  sort_order: number
+  created_at: string
+}
+
 export type SizeVariants = {
   womenRows: SizeVariantRow[]
   kidsRows: SizeVariantRow[]
   garmentTypeRows: GarmentTypeRow[]
+  styleSetRows: StyleSetRow[]
   womenSizes: string[]
   kidsSizes: string[]
   garmentTypeSlugs: string[]
@@ -39,6 +47,13 @@ const DEFAULT_GARMENT_TYPE_ROWS: GarmentTypeRow[] = [
   { id: 'default-g-shirt', label: 'Shirt', slug: 'shirt', measurement_profile: 'shirt', sort_order: 1, created_at: '' },
   { id: 'default-g-trouser', label: 'Trouser', slug: 'trouser', measurement_profile: 'bottom', sort_order: 2, created_at: '' },
   { id: 'default-g-shalwar', label: 'Shalwar', slug: 'shalwar', measurement_profile: 'bottom', sort_order: 3, created_at: '' },
+]
+
+const DEFAULT_STYLE_SET_ROWS: StyleSetRow[] = [
+  { id: 'default-ss-1', label: 'Maxi', sort_order: 1, created_at: '' },
+  { id: 'default-ss-2', label: 'Frock', sort_order: 2, created_at: '' },
+  { id: 'default-ss-3', label: 'Kurti', sort_order: 3, created_at: '' },
+  { id: 'default-ss-4', label: 'Kaftan', sort_order: 4, created_at: '' },
 ]
 
 export const DEFAULT_SIZE_VARIANTS: SizeVariants = {
@@ -57,16 +72,21 @@ export const DEFAULT_SIZE_VARIANTS: SizeVariants = {
     created_at: '',
   })),
   garmentTypeRows: DEFAULT_GARMENT_TYPE_ROWS,
+  styleSetRows: DEFAULT_STYLE_SET_ROWS,
   womenSizes: [...DEFAULT_SIZE_LABELS],
   kidsSizes: [...DEFAULT_SIZE_LABELS],
   garmentTypeSlugs: DEFAULT_GARMENT_TYPE_ROWS.map((r) => r.slug),
 }
 
-const SIZE_VARIANTS_CACHE_KEY = 'trends-wd-size-variants-cache-v4'
+const SIZE_VARIANTS_CACHE_KEY = 'trends-wd-size-variants-cache-v5'
 export const SIZE_VARIANTS_UPDATED_EVENT = 'trends-wd-size-variants-updated'
 
 export type SizeVariantTable = 'women_sizes' | 'kids_sizes'
-export type VariantTable = SizeVariantTable | 'garment_types'
+export type VariantTable = SizeVariantTable | 'garment_types' | 'style_sets'
+
+export function normalizeStyleSetLabel(raw: string): string {
+  return normalizeGarmentLabel(raw)
+}
 
 export function normalizeSizeLabel(raw: string): string {
   return String(raw ?? '').trim().toUpperCase()
@@ -131,18 +151,30 @@ function sortRows<T extends { sort_order: number; label: string }>(rows: T[]): T
   return [...rows].sort((a, b) => a.sort_order - b.sort_order || a.label.localeCompare(b.label))
 }
 
+function rowToStyleSet(row: Record<string, unknown>): StyleSetRow {
+  return {
+    id: String(row.id ?? ''),
+    label: normalizeStyleSetLabel(String(row.label ?? '')),
+    sort_order: Number(row.sort_order) || 0,
+    created_at: String(row.created_at ?? ''),
+  }
+}
+
 function buildSizeVariants(
   womenRows: SizeVariantRow[],
   kidsRows: SizeVariantRow[],
-  garmentTypeRows: GarmentTypeRow[]
+  garmentTypeRows: GarmentTypeRow[],
+  styleSetRows: StyleSetRow[] = []
 ): SizeVariants {
   const women = sortRows(womenRows)
   const kids = sortRows(kidsRows)
   const garments = sortRows(garmentTypeRows)
+  const styles = sortRows(styleSetRows)
   return {
     womenRows: women,
     kidsRows: kids,
     garmentTypeRows: garments,
+    styleSetRows: styles,
     womenSizes: women.map((r) => r.label),
     kidsSizes: kids.map((r) => r.label),
     garmentTypeSlugs: garments.map((r) => r.slug),
@@ -160,7 +192,10 @@ export function readCachedSizeVariants(): SizeVariants {
     const garmentTypeRows = Array.isArray(parsed.garmentTypeRows)
       ? parsed.garmentTypeRows
       : DEFAULT_SIZE_VARIANTS.garmentTypeRows
-    return buildSizeVariants(womenRows, kidsRows, garmentTypeRows)
+    const styleSetRows = Array.isArray(parsed.styleSetRows)
+      ? parsed.styleSetRows
+      : DEFAULT_SIZE_VARIANTS.styleSetRows
+    return buildSizeVariants(womenRows, kidsRows, garmentTypeRows, styleSetRows)
   } catch {
     return { ...DEFAULT_SIZE_VARIANTS }
   }
@@ -196,13 +231,24 @@ async function fetchGarmentTypeRows(): Promise<GarmentTypeRow[]> {
   return (data ?? []).map((row) => rowToGarmentType(row as Record<string, unknown>))
 }
 
+async function fetchStyleSetRows(): Promise<StyleSetRow[]> {
+  const { data, error } = await supabase
+    .from('style_sets')
+    .select('id, label, sort_order, created_at')
+    .order('sort_order', { ascending: true })
+    .order('label', { ascending: true })
+  if (error) throw new Error(error.message)
+  return (data ?? []).map((row) => rowToStyleSet(row as Record<string, unknown>))
+}
+
 export async function fetchSizeVariants(): Promise<SizeVariants> {
-  const [womenRows, kidsRows, garmentTypeRows] = await Promise.all([
+  const [womenRows, kidsRows, garmentTypeRows, styleSetRows] = await Promise.all([
     fetchSizeRows('women_sizes'),
     fetchSizeRows('kids_sizes'),
     fetchGarmentTypeRows(),
+    fetchStyleSetRows(),
   ])
-  const variants = buildSizeVariants(womenRows, kidsRows, garmentTypeRows)
+  const variants = buildSizeVariants(womenRows, kidsRows, garmentTypeRows, styleSetRows)
   cacheSizeVariants(variants)
   return variants
 }
@@ -222,6 +268,7 @@ async function nextSortOrder(table: VariantTable): Promise<number> {
 function duplicateLabelMessage(table: VariantTable, label: string): string {
   if (table === 'women_sizes') return `Size "${label}" already exists in Women sizes.`
   if (table === 'kids_sizes') return `Size "${label}" already exists in Kids sizes.`
+  if (table === 'style_sets') return `Style "${label}" already exists in Style Set.`
   return `Garment type "${label}" already exists.`
 }
 
@@ -329,6 +376,43 @@ export async function updateGarmentType(
 
 export async function deleteGarmentType(id: string): Promise<void> {
   const { error } = await supabase.from('garment_types').delete().eq('id', id)
+  if (error) throw new Error(error.message)
+}
+
+export async function addStyleSet(labelRaw: string): Promise<StyleSetRow> {
+  const label = normalizeStyleSetLabel(labelRaw)
+  if (!label) throw new Error('Style name is required.')
+  const sort_order = await nextSortOrder('style_sets')
+  const { data, error } = await supabase
+    .from('style_sets')
+    .insert({ label, sort_order })
+    .select('id, label, sort_order, created_at')
+    .single()
+  if (error) {
+    if (error.code === '23505') throw new Error(duplicateLabelMessage('style_sets', label))
+    throw new Error(error.message)
+  }
+  return rowToStyleSet(data as Record<string, unknown>)
+}
+
+export async function updateStyleSet(id: string, labelRaw: string): Promise<StyleSetRow> {
+  const label = normalizeStyleSetLabel(labelRaw)
+  if (!label) throw new Error('Style name is required.')
+  const { data, error } = await supabase
+    .from('style_sets')
+    .update({ label })
+    .eq('id', id)
+    .select('id, label, sort_order, created_at')
+    .single()
+  if (error) {
+    if (error.code === '23505') throw new Error(duplicateLabelMessage('style_sets', label))
+    throw new Error(error.message)
+  }
+  return rowToStyleSet(data as Record<string, unknown>)
+}
+
+export async function deleteStyleSet(id: string): Promise<void> {
+  const { error } = await supabase.from('style_sets').delete().eq('id', id)
   if (error) throw new Error(error.message)
 }
 

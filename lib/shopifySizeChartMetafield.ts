@@ -159,7 +159,9 @@ async function runShopifyGraphql<T>(query: string, variables?: Record<string, un
   }
 
   if (payload.errors?.length) {
-    throw new Error(payload.errors.map((entry) => entry.message).filter(Boolean).join(' ') || 'Shopify GraphQL error.')
+    const message =
+      payload.errors.map((entry) => entry.message).filter(Boolean).join(' ') || 'Shopify GraphQL error.'
+    throw new Error(mapSizeChartShopifyAccessError(message))
   }
 
   if (!payload.data) {
@@ -167,6 +169,17 @@ async function runShopifyGraphql<T>(query: string, variables?: Record<string, un
   }
 
   return payload.data
+}
+
+function mapSizeChartShopifyAccessError(message: string): string {
+  if (/stagedUploadsCreate|fileCreate|write_files/i.test(message) && /access denied|ACCESS_DENIED/i.test(message)) {
+    return (
+      'Shopify denied size chart file upload. Enable the write_files scope on your Shopify app, ' +
+      'then reinstall/reauthorize the app so the new scope is granted. After that, use Update at Shopify ' +
+      'on the size chart (or Create on Shopify again) to attach the chart image.'
+    )
+  }
+  return message
 }
 
 function sanitizeFilename(raw: string | undefined): string {

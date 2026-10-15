@@ -26,10 +26,18 @@ export type GarmentTypeRow = {
   created_at: string
 }
 
+export type StyleSetRow = {
+  id: string
+  label: string
+  sort_order: number
+  created_at: string
+}
+
 export type SizeVariants = {
   womenRows: SizeVariantRow[]
   kidsRows: SizeVariantRow[]
   garmentTypeRows: GarmentTypeRow[]
+  styleSetRows: StyleSetRow[]
   womenSizes: string[]
   kidsSizes: string[]
   garmentTypeSlugs: string[]
@@ -39,6 +47,13 @@ const DEFAULT_GARMENT_TYPE_ROWS: GarmentTypeRow[] = [
   { id: 'default-g-shirt', label: 'Shirt', slug: 'shirt', measurement_profile: 'shirt', sort_order: 1, created_at: '' },
   { id: 'default-g-trouser', label: 'Trouser', slug: 'trouser', measurement_profile: 'bottom', sort_order: 2, created_at: '' },
   { id: 'default-g-shalwar', label: 'Shalwar', slug: 'shalwar', measurement_profile: 'bottom', sort_order: 3, created_at: '' },
+]
+
+const DEFAULT_STYLE_SET_ROWS: StyleSetRow[] = [
+  { id: 'default-ss-1', label: 'Maxi', sort_order: 1, created_at: '' },
+  { id: 'default-ss-2', label: 'Frock', sort_order: 2, created_at: '' },
+  { id: 'default-ss-3', label: 'Kurti', sort_order: 3, created_at: '' },
+  { id: 'default-ss-4', label: 'Kaftan', sort_order: 4, created_at: '' },
 ]
 
 export const DEFAULT_SIZE_VARIANTS: SizeVariants = {
@@ -57,16 +72,21 @@ export const DEFAULT_SIZE_VARIANTS: SizeVariants = {
     created_at: '',
   })),
   garmentTypeRows: DEFAULT_GARMENT_TYPE_ROWS,
+  styleSetRows: DEFAULT_STYLE_SET_ROWS,
   womenSizes: [...DEFAULT_SIZE_LABELS],
   kidsSizes: [...DEFAULT_SIZE_LABELS],
   garmentTypeSlugs: DEFAULT_GARMENT_TYPE_ROWS.map((r) => r.slug),
 }
 
-const SIZE_VARIANTS_CACHE_KEY = 'trends-wd-size-variants-cache-v4'
+const SIZE_VARIANTS_CACHE_KEY = 'trends-wd-size-variants-cache-v5'
 export const SIZE_VARIANTS_UPDATED_EVENT = 'trends-wd-size-variants-updated'
 
 export type SizeVariantTable = 'women_sizes' | 'kids_sizes'
-export type VariantTable = SizeVariantTable | 'garment_types'
+export type VariantTable = SizeVariantTable | 'garment_types' | 'style_sets'
+
+export function normalizeStyleSetLabel(raw: string): string {
+  return normalizeGarmentLabel(raw)
+}
 
 export function normalizeSizeLabel(raw: string): string {
   return String(raw ?? '').trim().toUpperCase()
@@ -134,15 +154,18 @@ function sortRows<T extends { sort_order: number; label: string }>(rows: T[]): T
 function buildSizeVariants(
   womenRows: SizeVariantRow[],
   kidsRows: SizeVariantRow[],
-  garmentTypeRows: GarmentTypeRow[]
+  garmentTypeRows: GarmentTypeRow[],
+  styleSetRows: StyleSetRow[] = []
 ): SizeVariants {
   const women = sortRows(womenRows)
   const kids = sortRows(kidsRows)
   const garments = sortRows(garmentTypeRows)
+  const styles = sortRows(styleSetRows)
   return {
     womenRows: women,
     kidsRows: kids,
     garmentTypeRows: garments,
+    styleSetRows: styles,
     womenSizes: women.map((r) => r.label),
     kidsSizes: kids.map((r) => r.label),
     garmentTypeSlugs: garments.map((r) => r.slug),
@@ -160,7 +183,10 @@ export function readCachedSizeVariants(): SizeVariants {
     const garmentTypeRows = Array.isArray(parsed.garmentTypeRows)
       ? parsed.garmentTypeRows
       : DEFAULT_SIZE_VARIANTS.garmentTypeRows
-    return buildSizeVariants(womenRows, kidsRows, garmentTypeRows)
+    const styleSetRows = Array.isArray(parsed.styleSetRows)
+      ? parsed.styleSetRows
+      : DEFAULT_SIZE_VARIANTS.styleSetRows
+    return buildSizeVariants(womenRows, kidsRows, garmentTypeRows, styleSetRows)
   } catch {
     return { ...DEFAULT_SIZE_VARIANTS }
   }
@@ -183,7 +209,8 @@ function loadStoredVariants(userId: string): SizeVariants | null {
   return buildSizeVariants(
     Array.isArray(stored.womenRows) ? stored.womenRows : [],
     Array.isArray(stored.kidsRows) ? stored.kidsRows : [],
-    Array.isArray(stored.garmentTypeRows) ? stored.garmentTypeRows : []
+    Array.isArray(stored.garmentTypeRows) ? stored.garmentTypeRows : [],
+    Array.isArray(stored.styleSetRows) ? stored.styleSetRows : DEFAULT_STYLE_SET_ROWS
   )
 }
 
@@ -211,6 +238,7 @@ function nextSortOrderFromRows(rows: Array<{ sort_order: number }>): number {
 function duplicateLabelMessage(table: VariantTable, label: string): string {
   if (table === 'women_sizes') return `Size "${label}" already exists in Women sizes.`
   if (table === 'kids_sizes') return `Size "${label}" already exists in Kids sizes.`
+  if (table === 'style_sets') return `Style "${label}" already exists in Style Set.`
   return `Garment type "${label}" already exists.`
 }
 
@@ -233,7 +261,8 @@ export async function addSizeVariant(table: SizeVariantTable, labelRaw: string):
   const next = buildSizeVariants(
     table === 'women_sizes' ? [...variants.womenRows, row] : variants.womenRows,
     table === 'kids_sizes' ? [...variants.kidsRows, row] : variants.kidsRows,
-    variants.garmentTypeRows
+    variants.garmentTypeRows,
+    variants.styleSetRows
   )
   saveStoredVariants(userId, next)
   return row
@@ -262,7 +291,8 @@ export async function updateSizeVariant(
   const next = buildSizeVariants(
     table === 'women_sizes' ? rows : variants.womenRows,
     table === 'kids_sizes' ? rows : variants.kidsRows,
-    variants.garmentTypeRows
+    variants.garmentTypeRows,
+    variants.styleSetRows
   )
   saveStoredVariants(userId, next)
   return updated
@@ -286,7 +316,8 @@ export async function updateSizeVariantAutoSelect(
   const next = buildSizeVariants(
     table === 'women_sizes' ? rows : variants.womenRows,
     table === 'kids_sizes' ? rows : variants.kidsRows,
-    variants.garmentTypeRows
+    variants.garmentTypeRows,
+    variants.styleSetRows
   )
   saveStoredVariants(userId, next)
   return updated
@@ -298,7 +329,8 @@ export async function deleteSizeVariant(table: SizeVariantTable, id: string): Pr
   const next = buildSizeVariants(
     table === 'women_sizes' ? variants.womenRows.filter((r) => r.id !== id) : variants.womenRows,
     table === 'kids_sizes' ? variants.kidsRows.filter((r) => r.id !== id) : variants.kidsRows,
-    variants.garmentTypeRows
+    variants.garmentTypeRows,
+    variants.styleSetRows
   )
   saveStoredVariants(userId, next)
 }
@@ -327,7 +359,7 @@ export async function addGarmentType(input: GarmentTypeInput): Promise<GarmentTy
     sort_order: nextSortOrderFromRows(variants.garmentTypeRows),
     created_at: new Date().toISOString(),
   }
-  const next = buildSizeVariants(variants.womenRows, variants.kidsRows, [...variants.garmentTypeRows, row])
+  const next = buildSizeVariants(variants.womenRows, variants.kidsRows, [...variants.garmentTypeRows, row], variants.styleSetRows)
   saveStoredVariants(userId, next)
   return row
 }
@@ -357,7 +389,7 @@ export async function updateGarmentType(
     return updated
   })
   if (!updated) throw new Error('Garment type not found.')
-  const next = buildSizeVariants(variants.womenRows, variants.kidsRows, rows)
+  const next = buildSizeVariants(variants.womenRows, variants.kidsRows, rows, variants.styleSetRows)
   saveStoredVariants(userId, next)
   return updated
 }
@@ -368,7 +400,64 @@ export async function deleteGarmentType(id: string): Promise<void> {
   const next = buildSizeVariants(
     variants.womenRows,
     variants.kidsRows,
-    variants.garmentTypeRows.filter((r) => r.id !== id)
+    variants.garmentTypeRows.filter((r) => r.id !== id),
+    variants.styleSetRows
+  )
+  saveStoredVariants(userId, next)
+}
+
+export async function addStyleSet(labelRaw: string): Promise<StyleSetRow> {
+  const label = normalizeStyleSetLabel(labelRaw)
+  if (!label) throw new Error('Style name is required.')
+  const userId = requireUserId()
+  const variants = await fetchSizeVariants()
+  if (variants.styleSetRows.some((r) => r.label.toLowerCase() === label.toLowerCase())) {
+    throw new Error(duplicateLabelMessage('style_sets', label))
+  }
+  const row: StyleSetRow = {
+    id: newId('ss'),
+    label,
+    sort_order: nextSortOrderFromRows(variants.styleSetRows),
+    created_at: new Date().toISOString(),
+  }
+  const next = buildSizeVariants(
+    variants.womenRows,
+    variants.kidsRows,
+    variants.garmentTypeRows,
+    [...variants.styleSetRows, row]
+  )
+  saveStoredVariants(userId, next)
+  return row
+}
+
+export async function updateStyleSet(id: string, labelRaw: string): Promise<StyleSetRow> {
+  const label = normalizeStyleSetLabel(labelRaw)
+  if (!label) throw new Error('Style name is required.')
+  const userId = requireUserId()
+  const variants = await fetchSizeVariants()
+  if (variants.styleSetRows.some((r) => r.id !== id && r.label.toLowerCase() === label.toLowerCase())) {
+    throw new Error(duplicateLabelMessage('style_sets', label))
+  }
+  let updated: StyleSetRow | null = null
+  const rows = variants.styleSetRows.map((r) => {
+    if (r.id !== id) return r
+    updated = { ...r, label }
+    return updated
+  })
+  if (!updated) throw new Error('Style not found.')
+  const next = buildSizeVariants(variants.womenRows, variants.kidsRows, variants.garmentTypeRows, rows)
+  saveStoredVariants(userId, next)
+  return updated
+}
+
+export async function deleteStyleSet(id: string): Promise<void> {
+  const userId = requireUserId()
+  const variants = await fetchSizeVariants()
+  const next = buildSizeVariants(
+    variants.womenRows,
+    variants.kidsRows,
+    variants.garmentTypeRows,
+    variants.styleSetRows.filter((r) => r.id !== id)
   )
   saveStoredVariants(userId, next)
 }

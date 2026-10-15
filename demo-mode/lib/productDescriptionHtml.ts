@@ -8,6 +8,8 @@ export type ProductDescriptionData = {
   selected_garment_types: string[]
   garment_materials: Record<string, string>
   garment_lengths: Record<string, string>
+  /** Selected Style Set label (Settings → Variants), shown bold before Cutline. */
+  style_set: string
   cutline: string
   includes: string
   disclaimer: string
@@ -21,6 +23,14 @@ function escapeHtml(text: string): string {
     .replace(/"/g, '&quot;')
 }
 
+/** Form + Shopify description label for a garment length field. */
+export function garmentLengthFieldLabel(
+  row: Pick<GarmentTypeRow, 'slug' | 'label' | 'measurement_profile'>
+): string {
+  if (row.measurement_profile === 'bottom') return `${row.label} Open at Bottom`
+  return `${row.label} Length Small Size`
+}
+
 export function emptyDescriptionData(garmentTypeRows: GarmentTypeRow[]): ProductDescriptionData {
   const garment_materials: Record<string, string> = {}
   const garment_lengths: Record<string, string> = {}
@@ -32,6 +42,7 @@ export function emptyDescriptionData(garmentTypeRows: GarmentTypeRow[]): Product
     selected_garment_types: [],
     garment_materials,
     garment_lengths,
+    style_set: '',
     cutline: '',
     includes: '',
     disclaimer: DEFAULT_PRODUCT_DISCLAIMER,
@@ -91,6 +102,7 @@ export function normalizeDescriptionData(
   }
 
   if (typeof obj.disclaimer === 'string') base.disclaimer = obj.disclaimer
+  if (typeof obj.style_set === 'string') base.style_set = obj.style_set.trim()
 
   base.selected_garment_types = parseSelectedGarmentTypes(
     obj.selected_garment_types,
@@ -167,6 +179,11 @@ export function buildShopifyBodyHtml(
     }
   }
 
+  const styleSet = data.style_set.trim()
+  if (styleSet) {
+    parts.push(`<p><strong>${escapeHtml(styleSet)}</strong></p>`)
+  }
+
   const cutline = data.cutline.trim()
   if (cutline) {
     parts.push(`<p><strong>Cutline:</strong> ${escapeHtml(cutline)}</p>`)
@@ -181,7 +198,7 @@ export function buildShopifyBodyHtml(
     const length = data.garment_lengths[row.slug]?.trim()
     if (length) {
       parts.push(
-        `<p><strong>${escapeHtml(row.label)} Length Small Size:</strong> ${escapeHtml(length)}</p>`
+        `<p><strong>${escapeHtml(garmentLengthFieldLabel(row))}:</strong> ${escapeHtml(length)}</p>`
       )
     }
   }

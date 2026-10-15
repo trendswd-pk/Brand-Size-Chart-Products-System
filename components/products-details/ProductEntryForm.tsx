@@ -19,6 +19,7 @@ import {
 import {
   buildShopifyBodyHtml,
   emptyDescriptionData,
+  garmentLengthFieldLabel,
   getDescriptionGarmentTypeRows,
   withAutoDescriptionFields,
   type ProductDescriptionData,
@@ -125,7 +126,7 @@ export default function ProductEntryForm({
   onClose,
   onSubmit,
 }: ProductEntryFormProps) {
-  const { garmentTypeRows } = useSizeVariants()
+  const { garmentTypeRows, styleSetRows } = useSizeVariants()
   const [values, setValues] = useState<ProductDetailInput>(EMPTY_VALUES)
   const [descriptionData, setDescriptionData] = useState<ProductDescriptionData>(() =>
     emptyDescriptionData(garmentTypeRows)
@@ -791,7 +792,32 @@ export default function ProductEntryForm({
                         key={row.id}
                         className="min-w-0 rounded-lg border border-gray-200 bg-gray-50/80 p-3 dark:border-gray-600 dark:bg-gray-700/40 sm:p-4"
                       >
-                        <p className="mb-3 text-sm font-semibold text-gray-900 dark:text-gray-100">{row.label}</p>
+                        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                          <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">{row.label}</p>
+                          {row.measurement_profile === 'shirt' ? (
+                            <div className="min-w-[10rem] shrink-0">
+                              <label htmlFor={`shirt-style-set-${row.slug}`} className="sr-only">
+                                Style set
+                              </label>
+                              <select
+                                id={`shirt-style-set-${row.slug}`}
+                                value={descriptionData.style_set}
+                                onChange={(e) =>
+                                  setDescriptionData((prev) => ({ ...prev, style_set: e.target.value }))
+                                }
+                                className={`${inputClass} py-1.5 text-sm`}
+                                disabled={submitting}
+                              >
+                                <option value="">Select style…</option>
+                                {styleSetRows.map((style) => (
+                                  <option key={style.id} value={style.label}>
+                                    {style.label}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          ) : null}
+                        </div>
                         <div className="space-y-3">
                           <div>
                             <label
@@ -815,7 +841,7 @@ export default function ProductEntryForm({
                               htmlFor={`garment-length-${row.slug}`}
                               className="mb-1 block text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400"
                             >
-                              {row.label} Length Small Size
+                              {garmentLengthFieldLabel(row)}
                             </label>
                             <input
                               id={`garment-length-${row.slug}`}

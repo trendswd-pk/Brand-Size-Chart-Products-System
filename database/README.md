@@ -15,7 +15,7 @@ That creates:
 |------|-----------------|
 | Auth | `app_users`, `user_permissions` |
 | Branding | `app_business_profile`, Storage bucket `branding-assets` |
-| Settings | `women_sizes`, `kids_sizes`, `garment_types`, `shirt_measurements`, `bottom_measurements`, `dupatta_measurements` |
+| Settings | `women_sizes`, `kids_sizes`, `garment_types`, `style_sets`, `shirt_measurements`, `bottom_measurements`, `dupatta_measurements` |
 | Size charts | `size_charts` |
 | Products | `product_details` |
 | POS stock | `pos_stock` |
