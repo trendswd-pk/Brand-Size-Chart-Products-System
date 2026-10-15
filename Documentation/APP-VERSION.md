@@ -1,6 +1,6 @@
 # App version
 
-**Trends WD Size Chart System** · **1.0.0** · Released **2026-09-08**
+**Trends WD Size Chart System** · **1.0.1** · Released **2026-10-15**
 
 See also: [Changelog](./CHANGELOG.md)
 

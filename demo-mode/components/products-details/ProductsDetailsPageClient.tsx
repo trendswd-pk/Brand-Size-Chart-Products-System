@@ -26,6 +26,7 @@ import {
 } from '@/lib/productDetails'
 import { downloadProductShopifyCsv, downloadProductsShopifyCsv } from '@/lib/productShopifyExport'
 import { createProductOnShopify, type CreateProductOnShopifyResult } from '@/lib/productShopify'
+import { invalidatePosStockCache } from '@/lib/posStock'
 import {
   DEFAULT_SIZE_CHART_PAGE_SIZE,
   SIZE_CHART_STICKY_ACTION_WIDTH_PX,
@@ -289,6 +290,7 @@ export default function ProductsDetailsPageClient() {
   const [formError, setFormError] = useState<string | null>(null)
 
   const [formOpen, setFormOpen] = useState(false)
+  const [formInstanceKey, setFormInstanceKey] = useState(0)
   const [editing, setEditing] = useState<ProductDetail | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<ProductDetail | null>(null)
   const [statusTarget, setStatusTarget] = useState<ProductDetail | null>(null)
@@ -477,12 +479,17 @@ export default function ProductsDetailsPageClient() {
   const openAdd = () => {
     setFormError(null)
     setEditing(null)
+    // Remount the form and drop in-memory POS Stock cache so the next item code
+    // lookup does not reuse the previously added product's details.
+    setFormInstanceKey((key) => key + 1)
+    invalidatePosStockCache()
     setFormOpen(true)
   }
 
   const openEdit = (row: ProductDetail) => {
     setFormError(null)
     setEditing(row)
+    setFormInstanceKey((key) => key + 1)
     setFormOpen(true)
   }
 
@@ -500,6 +507,7 @@ export default function ProductsDetailsPageClient() {
         setEditing(updated)
       } else {
         const created = await createProductDetail(values, garmentTypeRows)
+        // Stay on the created record so Save can continue editing (variants, etc.).
         setEditing(created)
       }
       await reload()
@@ -963,6 +971,7 @@ export default function ProductsDetailsPageClient() {
       </div>
 
       <ProductEntryForm
+        key={editing?.id ?? `new-${formInstanceKey}`}
         open={formOpen}
         editing={editing}
         submitting={submitting}

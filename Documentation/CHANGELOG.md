@@ -2,6 +2,11 @@
 
 All notable changes to Trends WD Size Chart System are documented here.
 
+## [1.0.1] — 2026-10-15
+
+### Fixed
+- Products Details: opening Add after saving a product no longer shows the previous product’s details or stale POS Stock autofill; Add remounts a clean form and refreshes the in-memory POS Stock lookup cache.
+
 ## [1.0.0] — 2026-09-08
 
 ### Added

@@ -123,13 +123,21 @@ export default function ProductEntryForm({
   const categorySeedRef = useRef('')
   const editingSeedRef = useRef<string | null>(null)
   const posStockDetailsSeedRef = useRef('')
+  const itemCodeRef = useRef('')
   const titleManuallyEditedRef = useRef(false)
+  itemCodeRef.current = String(values.item_code ?? '').trim()
 
   useEffect(() => {
     if (!open) {
       categorySeedRef.current = ''
       editingSeedRef.current = null
+      posStockDetailsSeedRef.current = ''
       titleManuallyEditedRef.current = false
+      setValues(EMPTY_VALUES)
+      setDescriptionData(emptyDescriptionData(garmentTypeRows))
+      setVariantsData(emptyProductVariantsData())
+      setFormError(null)
+      setActiveTab('details')
       return
     }
     setFormError(null)
@@ -137,6 +145,7 @@ export default function ProductEntryForm({
     const editingKey = editing?.id ?? '__new__'
     if (editingSeedRef.current === editingKey) return
     editingSeedRef.current = editingKey
+    posStockDetailsSeedRef.current = ''
 
     if (editing) {
       setValues({
@@ -169,7 +178,6 @@ export default function ProductEntryForm({
   useEffect(() => {
     if (!open) {
       categorySeedRef.current = ''
-      posStockDetailsSeedRef.current = ''
       return
     }
     const normalized = normalizeProductCategory(values.category ?? '')
@@ -192,6 +200,10 @@ export default function ProductEntryForm({
 
   useEffect(() => {
     if (!open) return
+    // Wait until the form has been seeded for this open/edit cycle so a previous
+    // product's item code cannot trigger a POS Stock autofill race.
+    if (!editingSeedRef.current) return
+
     const itemCode = String(values.item_code ?? '').trim()
     if (!itemCode) {
       posStockDetailsSeedRef.current = ''
@@ -199,23 +211,41 @@ export default function ProductEntryForm({
     }
     if (posStockDetailsSeedRef.current === itemCode) return
 
+    // Skip autofill when loading an existing product that already has details.
+    // Still allow lookup after the user changes item code on a new/blank form.
+    if (editing && editingSeedRef.current === editing.id) {
+      const seededCode = String(editing.item_code ?? '').trim()
+      if (seededCode && seededCode === itemCode) {
+        posStockDetailsSeedRef.current = itemCode
+        return
+      }
+    }
+
     let cancelled = false
+    const requestedCode = itemCode
     void (async () => {
       try {
-        const summary = await lookupPosStockByItemCode(itemCode)
+        const summary = await lookupPosStockByItemCode(requestedCode)
         if (cancelled || !summary) return
-        posStockDetailsSeedRef.current = itemCode
+        // Ignore late responses if the user already changed the item code.
+        if (itemCodeRef.current !== requestedCode) return
+        posStockDetailsSeedRef.current = requestedCode
 
-        setValues((prev) => ({
-          ...prev,
-          stuff: summary.stuff || prev.stuff,
-          product_type: summary.product_type || prev.product_type,
-          retail_price:
-            summary.retail_price !== null ? priceInputValue(summary.retail_price) : prev.retail_price,
-          discount_percent:
-            summary.discount_percent !== null ? priceInputValue(summary.discount_percent) : prev.discount_percent,
-          category: prev.category || mapPosStockCategoryToProduct(summary.category) || prev.category,
-        }))
+        setValues((prev) => {
+          if (String(prev.item_code ?? '').trim() !== requestedCode) return prev
+          return {
+            ...prev,
+            stuff: summary.stuff || prev.stuff,
+            product_type: summary.product_type || prev.product_type,
+            retail_price:
+              summary.retail_price !== null ? priceInputValue(summary.retail_price) : prev.retail_price,
+            discount_percent:
+              summary.discount_percent !== null
+                ? priceInputValue(summary.discount_percent)
+                : prev.discount_percent,
+            category: prev.category || mapPosStockCategoryToProduct(summary.category) || prev.category,
+          }
+        })
       } catch {
         // POS Stock lookup is optional for product details.
       }
@@ -224,7 +254,7 @@ export default function ProductEntryForm({
     return () => {
       cancelled = true
     }
-  }, [open, values.item_code])
+  }, [open, editing, values.item_code])
 
   useEffect(() => {
     if (!open) return
