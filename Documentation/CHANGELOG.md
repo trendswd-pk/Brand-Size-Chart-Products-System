@@ -22,6 +22,9 @@ All notable changes to Trends WD Size Chart System are documented here.
 - Products Details: linking a size chart auto-checks matching description garment types and fills Small-size shirt **length** and bottom **open** values into the description length fields.
 - Products Details: bottom open autofill skips values under **10"** (leave blank for manual entry).
 - Products Details: **Load collection** next to Shopify Collections Refresh copies collection handles from another product on the same page list (newest products first).
+- Products Details: variant color codes from POS SKUs use the segment before the trailing size (e.g. `…-N.BLU-L` → `N.BLU`), not the first token after the item code.
+- Products Details: variant SKUs are taken from POS Stock by matching item name + color + size (full SKU, e.g. `…-FTF-N.BLU-S`), instead of building a short item-code + color-code + size string.
+- Products Details: variant Sale Price, Retail Price, and Quantity fill from the same POS Stock row as the matched SKU (color + size), so prices/qty stay in sync with the full POS SKU.
 
 ### Fixed
 - Products Details: opening Add after saving a product no longer shows the previous product’s details or stale POS Stock autofill; Add remounts a clean form and refreshes the in-memory POS Stock lookup cache.

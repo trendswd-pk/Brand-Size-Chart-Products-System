@@ -158,7 +158,7 @@ export function formatVariantLabel(row: ProductVariantRow): string {
   return `${row.color} / ${size}`
 }
 
-/** SKU pattern: {Item Code}-{Color Code}-{Size} e.g. 9792-IG-WHT-S */
+/** Fallback SKU pattern when POS Stock has no match: {Item Code}-{Color Code}-{Size} */
 export function buildVariantSku(itemCode: string, colorCode: string, size: string): string {
   const item = itemCode.trim()
   const code = colorCode.trim().toUpperCase()
@@ -169,15 +169,29 @@ export function buildVariantSku(itemCode: string, colorCode: string, size: strin
   return parts.join('-')
 }
 
+/**
+ * Apply variant SKUs. Prefer full POS Stock SKU (name + color + size) when provided;
+ * otherwise fall back to constructed item-code + color-code + size.
+ */
 export function applyVariantSkus(
   rows: ProductVariantRow[],
   itemCode: string,
-  colorCodes: Record<string, string>
+  colorCodes: Record<string, string>,
+  posSkuByColorSize?: Map<string, string> | null
 ): ProductVariantRow[] {
-  return rows.map((row) => ({
-    ...row,
-    sku: buildVariantSku(itemCode, colorCodes[colorKey(row.color)] ?? '', row.size),
-  }))
+  return rows.map((row) => {
+    const color = row.color.trim()
+    const size = row.size.trim()
+    const posKey = `${color.toLowerCase()}::${size.toUpperCase()}`
+    const fromPos = posSkuByColorSize?.get(posKey)?.trim()
+    if (fromPos) {
+      return { ...row, sku: fromPos }
+    }
+    return {
+      ...row,
+      sku: buildVariantSku(itemCode, colorCodes[colorKey(row.color)] ?? '', row.size),
+    }
+  })
 }
 
 export function countProductVariants(data: ProductVariantsData): number {

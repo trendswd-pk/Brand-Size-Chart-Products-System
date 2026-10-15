@@ -11,6 +11,66 @@ export function filterPosStockByName(items: PosStockItem[], itemCode: string): P
   return items.filter((item) => normalizePosStockName(item.name) === key)
 }
 
+/** Lookup key for POS → variant SKU: color name + size label. */
+export function posStockVariantColorSizeKey(color: string, size: string): string {
+  return `${color.trim().toLowerCase()}::${size.trim().toUpperCase()}`
+}
+
+export type PosStockVariantMatch = {
+  sku: string
+  retail_price: number | null
+  sale_price: number | null
+  quantity: number | null
+}
+
+function finiteOrNull(value: number | null | undefined): number | null {
+  if (value === null || value === undefined || !Number.isFinite(Number(value))) return null
+  return Number(value)
+}
+
+/**
+ * Full POS Stock variant fields keyed by color + size for an item name.
+ * Prefer this over constructing SKUs — POS SKUs can include extra segments
+ * (e.g. `…-FTF-N.BLU-S`), and sale / retail / qty come from the same row.
+ */
+export function buildPosStockVariantDetailsIndexFromRows(rows: PosStockItem[]): Map<string, PosStockVariantMatch> {
+  const map = new Map<string, PosStockVariantMatch>()
+  for (const row of rows) {
+    const color = row.color.trim()
+    const size = row.size.trim()
+    if (!color || !size) continue
+    const key = posStockVariantColorSizeKey(color, size)
+    if (map.has(key)) continue
+    const qty = finiteOrNull(row.quantity)
+    map.set(key, {
+      sku: row.sku.trim(),
+      retail_price: finiteOrNull(row.base_price),
+      sale_price: finiteOrNull(row.sale_price),
+      quantity: qty === null ? null : Math.trunc(qty),
+    })
+  }
+  return map
+}
+
+export function buildPosStockVariantDetailsIndex(
+  items: PosStockItem[],
+  itemCode: string
+): Map<string, PosStockVariantMatch> {
+  return buildPosStockVariantDetailsIndexFromRows(filterPosStockByName(items, itemCode))
+}
+
+export function buildPosStockVariantSkuIndexFromRows(rows: PosStockItem[]): Map<string, string> {
+  const map = new Map<string, string>()
+  for (const [key, match] of buildPosStockVariantDetailsIndexFromRows(rows)) {
+    if (match.sku) map.set(key, match.sku)
+  }
+  return map
+}
+
+export function buildPosStockVariantSkuIndex(items: PosStockItem[], itemCode: string): Map<string, string> {
+  return buildPosStockVariantSkuIndexFromRows(filterPosStockByName(items, itemCode))
+}
+
 function uniqueNonEmptyValues(values: string[]): string[] {
   const seen = new Set<string>()
   const out: string[] = []
@@ -25,13 +85,17 @@ function uniqueNonEmptyValues(values: string[]): string[] {
   return out
 }
 
+/**
+ * Color code from POS SKU: segment immediately before the trailing size.
+ * e.g. `K2P16546-IG-KD-FTF-N.BLU-L` → `N.BLU` (last = size `L` / `22` / `26`…).
+ */
 export function extractColorCodeFromPosRow(itemCode: string, sku: string): string {
-  const item = itemCode.trim().toUpperCase()
+  void itemCode
   const skuUpper = sku.trim().toUpperCase()
-  if (!item || !skuUpper.startsWith(item)) return ''
-  const rest = skuUpper.slice(item.length).replace(/^-/, '')
-  const parts = rest.split('-').filter(Boolean)
-  return parts[0] ?? ''
+  if (!skuUpper) return ''
+  const parts = skuUpper.split('-').filter(Boolean)
+  if (parts.length < 2) return ''
+  return parts[parts.length - 2] ?? ''
 }
 
 export type PosStockNameMatchSummary = {

@@ -6,9 +6,16 @@ import { useSizeVariants } from '@/context/SizeVariantsContext'
 import { sizeChartCheckboxClass } from '@/components/size-chart/sizeChartStyles'
 import { sortSizeLabels } from '@/lib/sizeVariants'
 import { fetchPosStockItemsForLookup, fetchPosStockSkuPriceIndex, normalizePosStockSku } from '@/lib/posStock'
-import { summarizePosStockByName } from '@/lib/posStockProductLookup'
+import {
+  buildPosStockVariantDetailsIndex,
+  buildPosStockVariantDetailsIndexFromRows,
+  posStockVariantColorSizeKey,
+  summarizePosStockByName,
+  type PosStockVariantMatch,
+} from '@/lib/posStockProductLookup'
 import {
   applyVariantSkus,
+  buildVariantSku,
   formatVariantLabel,
   resolveSizeChartCategory,
   syncProductVariantRows,
@@ -71,6 +78,65 @@ function computeSalePriceFromRetail(retailRaw: string, discountRaw: string): str
   if (!Number.isFinite(retail) || retail < 0) return ''
   const safeDiscount = Number.isFinite(discount) ? Math.min(Math.max(discount, 0), 100) : 0
   return formatMoneyInput(retail - (retail * safeDiscount) / 100)
+}
+
+type PosMatchedPriceFields = { retail: string; sale: string; quantity: string }
+
+/** Apply POS Stock SKU + sale + retail + quantity by color + size (same row as the SKU). */
+function applyPosStockVariantFields(
+  rows: ProductVariantRow[],
+  itemCode: string,
+  colorCodes: Record<string, string>,
+  detailsByColorSize: Map<string, PosStockVariantMatch> | null
+): { rows: ProductVariantRow[]; matchedPrices: Map<string, PosMatchedPriceFields> } {
+  const matchedPrices = new Map<string, PosMatchedPriceFields>()
+  if (!detailsByColorSize || detailsByColorSize.size === 0) {
+    return {
+      rows: applyVariantSkus(rows, itemCode, colorCodes, null),
+      matchedPrices,
+    }
+  }
+
+  const nextRows = rows.map((row) => {
+    const match = detailsByColorSize.get(posStockVariantColorSizeKey(row.color, row.size))
+    if (!match) {
+      return {
+        ...row,
+        sku: buildVariantSku(itemCode, colorCodes[colorCodeKey(row.color)] ?? '', row.size),
+      }
+    }
+
+    const sku =
+      match.sku.trim() ||
+      buildVariantSku(itemCode, colorCodes[colorCodeKey(row.color)] ?? '', row.size)
+    const retail =
+      match.retail_price !== null && Number.isFinite(match.retail_price)
+        ? formatMoneyInput(match.retail_price)
+        : ''
+    const sale =
+      match.sale_price !== null && Number.isFinite(match.sale_price)
+        ? formatMoneyInput(match.sale_price)
+        : ''
+    const quantity =
+      match.quantity !== null && Number.isFinite(match.quantity)
+        ? formatQuantityInput(match.quantity)
+        : ''
+
+    const skuKey = normalizePosStockSku(sku)
+    if (skuKey && (retail || sale || quantity !== '')) {
+      matchedPrices.set(skuKey, { retail, sale, quantity })
+    }
+
+    return {
+      ...row,
+      sku,
+      retail_price: retail !== '' ? retail : row.retail_price,
+      sale_price: sale !== '' ? sale : row.sale_price,
+      quantity: quantity !== '' ? quantity : row.quantity,
+    }
+  })
+
+  return { rows: nextRows, matchedPrices }
 }
 
 function OptionValueEditor({
@@ -309,6 +375,14 @@ export default function ProductVariantsTab({
     [data.rows]
   )
 
+  /** Color/size/color-code matrix (excludes SKU) so POS SKU resolve re-runs only when needed. */
+  const variantMatrixSignature = useMemo(
+    () =>
+      `${itemCode.trim()}\n${JSON.stringify(data.color_codes)}\n` +
+      data.rows.map((row) => `${row.color.trim()}\t${row.size.trim()}`).join('\n'),
+    [itemCode, data.color_codes, data.rows]
+  )
+
   const hasPosStockPricesForRow = (row: ProductVariantRow): boolean => {
     const key = normalizePosStockSku(row.sku)
     return Boolean(key && posStockPricesBySkuRef.current.has(key))
@@ -423,11 +497,6 @@ export default function ProductVariantsTab({
         }
         const nextSizes = sizesChanged ? sortSizeLabels(mergedSizes, sizeLabels) : current.sizes
 
-        if (!colorsChanged && !codesChanged && !sizesChanged) {
-          posStockVariantsSeedRef.current = seedKey
-          return
-        }
-
         posStockVariantsSeedRef.current = seedKey
         const next: ProductVariantsData = {
           ...current,
@@ -436,9 +505,30 @@ export default function ProductVariantsTab({
           sizes: sizesChanged ? nextSizes : current.sizes,
         }
         const syncedRows = syncProductVariantRows(next.colors, next.sizes, next.rows)
+        const detailsIndex = buildPosStockVariantDetailsIndexFromRows(summary.rows)
+        const applied = applyPosStockVariantFields(syncedRows, code, next.color_codes, detailsIndex)
+        if (applied.matchedPrices.size > 0) {
+          posStockPricesBySkuRef.current = new Map([
+            ...posStockPricesBySkuRef.current,
+            ...applied.matchedPrices,
+          ])
+        }
+        const rowsOut = withDefaultPrices(applied.rows, defaultSalePrice, defaultRetailPrice)
+        const unchanged =
+          !colorsChanged &&
+          !codesChanged &&
+          !sizesChanged &&
+          rowsOut.every(
+            (row, index) =>
+              row.sku === current.rows[index]?.sku &&
+              row.retail_price === current.rows[index]?.retail_price &&
+              row.sale_price === current.rows[index]?.sale_price &&
+              row.quantity === current.rows[index]?.quantity
+          )
+        if (unchanged) return
         onChange({
           ...next,
-          rows: withDefaultPrices(syncedRows, defaultSalePrice, defaultRetailPrice),
+          rows: rowsOut,
         })
       } catch {
         // POS Stock lookup is optional for variants.
@@ -452,11 +542,50 @@ export default function ProductVariantsTab({
 
   useEffect(() => {
     if (data.rows.length === 0) return
-    const nextRows = applyVariantSkus(data.rows, itemCode, data.color_codes)
-    const same = nextRows.every((row, index) => row.sku === data.rows[index]?.sku)
-    if (same) return
-    onChange({ ...data, rows: nextRows })
-  }, [data, itemCode, onChange])
+
+    let cancelled = false
+    void (async () => {
+      const code = itemCode.trim()
+      let detailsIndex: Map<string, PosStockVariantMatch> | null = null
+      if (code) {
+        try {
+          const items = await fetchPosStockItemsForLookup()
+          if (cancelled) return
+          detailsIndex = buildPosStockVariantDetailsIndex(items, code)
+        } catch {
+          detailsIndex = null
+        }
+      }
+      if (cancelled) return
+
+      const current = dataRef.current
+      const applied = applyPosStockVariantFields(
+        current.rows,
+        itemCode,
+        current.color_codes,
+        detailsIndex
+      )
+      if (applied.matchedPrices.size > 0) {
+        posStockPricesBySkuRef.current = new Map([
+          ...posStockPricesBySkuRef.current,
+          ...applied.matchedPrices,
+        ])
+      }
+      const same = applied.rows.every(
+        (row, index) =>
+          row.sku === current.rows[index]?.sku &&
+          row.retail_price === current.rows[index]?.retail_price &&
+          row.sale_price === current.rows[index]?.sale_price &&
+          row.quantity === current.rows[index]?.quantity
+      )
+      if (same) return
+      onChange({ ...current, rows: applied.rows })
+    })()
+
+    return () => {
+      cancelled = true
+    }
+  }, [variantMatrixSignature, itemCode, onChange])
 
   useEffect(() => {
     if (!variantSkuSignature) return
@@ -467,8 +596,9 @@ export default function ProductVariantsTab({
         const index = await fetchPosStockSkuPriceIndex()
         if (cancelled) return
 
-        const matched = new Map<string, { retail: string; sale: string; quantity: string }>()
-        const nextRows = data.rows.map((row) => {
+        const current = dataRef.current
+        const matched = new Map<string, PosMatchedPriceFields>(posStockPricesBySkuRef.current)
+        const nextRows = current.rows.map((row) => {
           const key = normalizePosStockSku(row.sku)
           if (!key) return row
           const details = index.get(key)
@@ -487,14 +617,14 @@ export default function ProductVariantsTab({
               ? formatQuantityInput(details.quantity)
               : ''
 
-          if (!retail && !sale && !quantity) return row
+          if (!retail && !sale && quantity === '') return row
 
           matched.set(key, { retail, sale, quantity })
           return {
             ...row,
-            retail_price: retail || row.retail_price,
-            sale_price: sale || row.sale_price,
-            quantity: quantity || row.quantity,
+            retail_price: retail !== '' ? retail : row.retail_price,
+            sale_price: sale !== '' ? sale : row.sale_price,
+            quantity: quantity !== '' ? quantity : row.quantity,
           }
         })
 
@@ -502,21 +632,21 @@ export default function ProductVariantsTab({
 
         const changed = nextRows.some(
           (row, index) =>
-            row.retail_price !== data.rows[index]?.retail_price ||
-            row.sale_price !== data.rows[index]?.sale_price ||
-            row.quantity !== data.rows[index]?.quantity
+            row.retail_price !== current.rows[index]?.retail_price ||
+            row.sale_price !== current.rows[index]?.sale_price ||
+            row.quantity !== current.rows[index]?.quantity
         )
         if (!changed) return
-        onChange({ ...data, rows: nextRows })
+        onChange({ ...current, rows: nextRows })
       } catch {
-        posStockPricesBySkuRef.current = new Map()
+        // Keep any prices already matched from color/size POS resolve.
       }
     })()
 
     return () => {
       cancelled = true
     }
-  }, [variantSkuSignature, data, onChange])
+  }, [variantSkuSignature, onChange])
 
   useEffect(() => {
     const baseRetail = Number(defaultRetailPrice ?? '')
@@ -545,7 +675,11 @@ export default function ProductVariantsTab({
     if (data.rows.length === 0) return
     const nextRows = data.rows.map((row) => {
       if (hasPosStockPricesForRow(row)) {
-        return { ...row, sale_price: posStockSaleForRow(row) }
+        const posSale = posStockSaleForRow(row)
+        // Prefer POS sale when present; otherwise keep row (or compute from retail + discount).
+        if (posSale !== '') return { ...row, sale_price: posSale }
+        const computed = computeSalePriceFromRetail(row.retail_price, discountPercent)
+        return computed !== '' ? { ...row, sale_price: computed } : row
       }
       return {
         ...row,
@@ -709,7 +843,7 @@ export default function ProductVariantsTab({
                       type="text"
                       value={row.sku}
                       readOnly
-                      placeholder={itemCode.trim() ? 'Auto from item code + color + size' : 'Set item code on Details tab'}
+                      placeholder={itemCode.trim() ? 'Auto from POS Stock (item name + color + size)' : 'Set item code on Details tab'}
                       className={`${tableInputClass} cursor-default bg-gray-50 dark:bg-gray-600/50`}
                       disabled={disabled}
                       tabIndex={-1}
