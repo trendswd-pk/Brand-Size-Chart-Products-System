@@ -1033,6 +1033,13 @@ export default function ProductsDetailsPageClient() {
         editing={editing}
         duplicateFrom={duplicateFrom}
         submitting={submitting}
+        productCollectionSources={products.map((row) => ({
+          id: row.id,
+          title: row.title,
+          item_code: row.item_code,
+          collection_handles: row.collection_handles ?? '',
+          updated_at: row.updated_at,
+        }))}
         onClose={closeForm}
         onSubmit={handleSubmit}
       />

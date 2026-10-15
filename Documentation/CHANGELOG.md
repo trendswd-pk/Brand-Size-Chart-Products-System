@@ -19,6 +19,9 @@ All notable changes to Trends WD Size Chart System are documented here.
 - Settings → Variants: **Style Set** table (Maxi, Frock, etc.) for product description shirt styles.
 - Settings → Variants: table cards use a responsive wrap grid (1 / 2 / 3 / 4 columns by screen width), similar to Bootstrap column wrapping.
 - Products Details: shirt garment row includes a Style Set dropdown; selected style is printed in bold in the Shopify body HTML immediately before Cutline.
+- Products Details: linking a size chart auto-checks matching description garment types and fills Small-size shirt **length** and bottom **open** values into the description length fields.
+- Products Details: bottom open autofill skips values under **10"** (leave blank for manual entry).
+- Products Details: **Load collection** next to Shopify Collections Refresh copies collection handles from another product on the same page list (newest products first).
 
 ### Fixed
 - Products Details: opening Add after saving a product no longer shows the previous product’s details or stale POS Stock autofill; Add remounts a clean form and refreshes the in-memory POS Stock lookup cache.

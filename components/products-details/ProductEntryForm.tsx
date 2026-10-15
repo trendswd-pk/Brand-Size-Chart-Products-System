@@ -37,7 +37,10 @@ import ProductVariantsTab from '@/components/products-details/ProductVariantsTab
 import type { ProductDetail, ProductDetailInput, ProductStatus } from '@/lib/productDetails'
 import { PRODUCT_STATUS } from '@/lib/productDetails'
 import { fetchSizeChartById, fetchSizeCharts, type SizeChart } from '@/lib/sizeCharts'
-import ShopifyCollectionMultiSelect from '@/components/products-details/ShopifyCollectionMultiSelect'
+import { buildDescriptionPrefillFromSizeChart } from '@/lib/productSizeChartPrefill'
+import ShopifyCollectionMultiSelect, {
+  type ProductCollectionSource,
+} from '@/components/products-details/ShopifyCollectionMultiSelect'
 
 const inputClass =
   'w-full px-3 py-2 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500'
@@ -69,6 +72,8 @@ export type ProductEntryFormProps = {
   editing: ProductDetail | null
   duplicateFrom?: ProductDuplicatePrefill | null
   submitting?: boolean
+  /** Current Products Details list — used to copy collections from another product. */
+  productCollectionSources?: ProductCollectionSource[]
   onClose: () => void
   onSubmit: (values: ProductDetailInput) => Promise<void>
 }
@@ -123,6 +128,7 @@ export default function ProductEntryForm({
   editing,
   duplicateFrom = null,
   submitting = false,
+  productCollectionSources = [],
   onClose,
   onSubmit,
 }: ProductEntryFormProps) {
@@ -433,6 +439,39 @@ export default function ProductEntryForm({
     }))
   }
 
+  const applySizeChartDescriptionPrefill = (chart: SizeChart | null | undefined) => {
+    if (!chart) return
+    const prefill = buildDescriptionPrefillFromSizeChart(chart, garmentTypeRows)
+    setDescriptionData((prev) =>
+      withAutoDescriptionFields(
+        {
+          ...prev,
+          selected_garment_types: prefill.selected_garment_types,
+          garment_lengths: {
+            ...prev.garment_lengths,
+            ...prefill.garment_lengths,
+          },
+        },
+        garmentTypeRows
+      )
+    )
+  }
+
+  const handleSizeChartChange = (chartId: string) => {
+    setValues((prev) => ({ ...prev, size_chart_id: chartId }))
+    if (!chartId.trim()) return
+    const fromOptions = sizeChartOptions.find((chart) => chart.id === chartId)
+    if (fromOptions) {
+      applySizeChartDescriptionPrefill(fromOptions)
+      return
+    }
+    void fetchSizeChartById(chartId)
+      .then((chart) => applySizeChartDescriptionPrefill(chart))
+      .catch(() => {
+        /* ignore — chart link still saved; description stays as-is */
+      })
+  }
+
   const toggleDescriptionGarmentType = (slug: string, checked: boolean) => {
     setDescriptionData((prev) => {
       const selected = new Set(prev.selected_garment_types)
@@ -700,7 +739,7 @@ export default function ProductEntryForm({
                     <select
                       id="product-size-chart"
                       value={String(values.size_chart_id ?? '')}
-                      onChange={(e) => setValues((prev) => ({ ...prev, size_chart_id: e.target.value }))}
+                      onChange={(e) => handleSizeChartChange(e.target.value)}
                       className={inputClass}
                       disabled={submitting || !sizeChartCategory || sizeChartsLoading}
                     >
@@ -721,8 +760,14 @@ export default function ProductEntryForm({
                       ))}
                     </select>
                     <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                      Link a chart from the {sizeChartCategory === 'kids' ? 'Kids' : sizeChartCategory === 'women' ? 'Women' : 'Women or Kids'}{' '}
-                      size chart list for this product.
+                      Link a chart from the{' '}
+                      {sizeChartCategory === 'kids'
+                        ? 'Kids'
+                        : sizeChartCategory === 'women'
+                          ? 'Women'
+                          : 'Women or Kids'}{' '}
+                      size chart list. Selecting a chart also checks matching description garment types and fills
+                      Small-size shirt length / bottom opening from the chart.
                     </p>
                   </div>
                 </div>
@@ -732,6 +777,8 @@ export default function ProductEntryForm({
                   value={String(values.collection_handles ?? '')}
                   onChange={(next) => setValues((prev) => ({ ...prev, collection_handles: next }))}
                   disabled={submitting}
+                  productCollectionSources={productCollectionSources}
+                  excludeProductId={editing?.id ?? duplicateFrom?.sourceId ?? null}
                 />
 
                 <p className="text-xs text-gray-500 dark:text-gray-400">

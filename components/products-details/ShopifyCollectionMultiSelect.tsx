@@ -1,7 +1,7 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
-import { Check, Loader2, RefreshCw, Search, X } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Check, FolderInput, Loader2, RefreshCw, Search, X } from 'lucide-react'
 import {
   fetchShopifyCollectionsForProductForm,
   type ShopifyCollectionOption,
@@ -11,11 +11,24 @@ import {
   parseCollectionHandles,
 } from '@/lib/productDetails'
 
+export type ProductCollectionSource = {
+  id: string
+  title: string
+  item_code: string
+  collection_handles: string
+  /** ISO timestamp — newest products appear first in Load collection. */
+  updated_at?: string
+}
+
 type ShopifyCollectionMultiSelectProps = {
   value: string
   onChange: (next: string) => void
   disabled?: boolean
   open?: boolean
+  /** Products from this page that already have collections — used by Load collection. */
+  productCollectionSources?: ProductCollectionSource[]
+  /** Exclude the product currently being edited from the load list. */
+  excludeProductId?: string | null
 }
 
 export default function ShopifyCollectionMultiSelect({
@@ -23,12 +36,17 @@ export default function ShopifyCollectionMultiSelect({
   onChange,
   disabled = false,
   open = true,
+  productCollectionSources = [],
+  excludeProductId = null,
 }: ShopifyCollectionMultiSelectProps) {
   const [collections, setCollections] = useState<ShopifyCollectionOption[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [loadedOnce, setLoadedOnce] = useState(false)
+  const [loadMenuOpen, setLoadMenuOpen] = useState(false)
+  const [loadQuery, setLoadQuery] = useState('')
+  const loadMenuRef = useRef<HTMLDivElement>(null)
 
   const selectedHandles = useMemo(() => parseCollectionHandles(value), [value])
   const selectedSet = useMemo(() => new Set(selectedHandles), [selectedHandles])
@@ -55,6 +73,53 @@ export default function ShopifyCollectionMultiSelect({
     void loadCollections(false)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- load once when form opens
   }, [open])
+
+  useEffect(() => {
+    if (!open) {
+      setLoadMenuOpen(false)
+      setLoadQuery('')
+    }
+  }, [open])
+
+  useEffect(() => {
+    if (!loadMenuOpen) return
+    const onPointerDown = (event: MouseEvent) => {
+      const target = event.target as Node | null
+      if (loadMenuRef.current && target && !loadMenuRef.current.contains(target)) {
+        setLoadMenuOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', onPointerDown)
+    return () => document.removeEventListener('mousedown', onPointerDown)
+  }, [loadMenuOpen])
+
+  const loadSources = useMemo(() => {
+    const exclude = String(excludeProductId ?? '').trim()
+    return productCollectionSources
+      .filter((row) => {
+        if (exclude && row.id === exclude) return false
+        return parseCollectionHandles(row.collection_handles).length > 0
+      })
+      .slice()
+      .sort((a, b) => {
+        const aTime = Date.parse(String(a.updated_at ?? '')) || 0
+        const bTime = Date.parse(String(b.updated_at ?? '')) || 0
+        if (aTime !== bTime) return bTime - aTime
+        // Stable fallback: keep page list order (already newest-first from fetch).
+        return 0
+      })
+  }, [productCollectionSources, excludeProductId])
+
+  const filteredLoadSources = useMemo(() => {
+    const q = loadQuery.trim().toLowerCase()
+    if (!q) return loadSources
+    return loadSources.filter(
+      (row) =>
+        row.title.toLowerCase().includes(q) ||
+        row.item_code.toLowerCase().includes(q) ||
+        row.collection_handles.toLowerCase().includes(q)
+    )
+  }, [loadSources, loadQuery])
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -90,29 +155,108 @@ export default function ShopifyCollectionMultiSelect({
     onChange('')
   }
 
+  const applyFromProduct = (row: ProductCollectionSource) => {
+    if (disabled) return
+    const handles = formatCollectionHandles(row.collection_handles)
+    if (!handles) return
+    onChange(handles)
+    setLoadMenuOpen(false)
+    setLoadQuery('')
+  }
+
   return (
     <div className="min-w-0 space-y-2">
-      <div className="flex items-end justify-between gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-2">
         <label
           htmlFor="product-collection-search"
           className="block text-sm font-medium text-gray-700 dark:text-gray-300"
         >
           Shopify Collections
         </label>
-        <button
-          type="button"
-          onClick={() => void loadCollections(true)}
-          disabled={disabled || loading}
-          className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-primary-700 hover:bg-primary-50 focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:text-primary-300 dark:hover:bg-primary-900/30"
-          title="Refresh collections from Shopify"
-        >
-          {loading ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
-          ) : (
-            <RefreshCw className="h-3.5 w-3.5" aria-hidden />
-          )}
-          Refresh
-        </button>
+        <div className="flex flex-wrap items-center justify-end gap-1.5">
+          <div className="relative" ref={loadMenuRef}>
+            <button
+              type="button"
+              onClick={() => setLoadMenuOpen((prev) => !prev)}
+              disabled={disabled || loadSources.length === 0}
+              className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-primary-700 hover:bg-primary-50 focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:text-primary-300 dark:hover:bg-primary-900/30"
+              title={
+                loadSources.length === 0
+                  ? 'No other products on this page have collections yet'
+                  : 'Copy collections from another product on this page'
+              }
+            >
+              <FolderInput className="h-3.5 w-3.5" aria-hidden />
+              Load collection
+            </button>
+            {loadMenuOpen ? (
+              <div className="absolute right-0 z-20 mt-1 w-[min(22rem,calc(100vw-3rem))] overflow-hidden rounded-md border border-gray-200 bg-white shadow-lg dark:border-gray-600 dark:bg-gray-800">
+                <div className="border-b border-gray-200 px-2.5 py-2 dark:border-gray-600">
+                  <p className="mb-1.5 text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                    From products on this page
+                  </p>
+                  <div className="flex items-center gap-2 rounded-md border border-gray-200 bg-gray-50 px-2 py-1.5 dark:border-gray-600 dark:bg-gray-700/50">
+                    <Search className="h-3.5 w-3.5 shrink-0 text-gray-400" aria-hidden />
+                    <input
+                      type="search"
+                      value={loadQuery}
+                      onChange={(e) => setLoadQuery(e.target.value)}
+                      placeholder="Search title or item code…"
+                      className="min-w-0 flex-1 bg-transparent text-xs text-gray-900 placeholder:text-gray-400 focus:outline-none dark:text-gray-100"
+                      autoComplete="off"
+                    />
+                  </div>
+                </div>
+                <ul className="max-h-56 overflow-y-auto overscroll-contain py-1">
+                  {filteredLoadSources.length === 0 ? (
+                    <li className="px-3 py-4 text-center text-xs text-gray-500 dark:text-gray-400">
+                      No matching products with collections.
+                    </li>
+                  ) : (
+                    filteredLoadSources.map((row) => {
+                      const handles = parseCollectionHandles(row.collection_handles)
+                      return (
+                        <li key={row.id}>
+                          <button
+                            type="button"
+                            onClick={() => applyFromProduct(row)}
+                            className="flex w-full flex-col gap-0.5 px-3 py-2 text-left hover:bg-primary-50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-500 dark:hover:bg-primary-900/20"
+                          >
+                            <span className="truncate text-sm font-medium text-gray-900 dark:text-gray-100">
+                              {row.title || row.item_code || 'Untitled product'}
+                            </span>
+                            <span className="truncate text-[11px] text-gray-500 dark:text-gray-400">
+                              {row.item_code ? `${row.item_code} · ` : ''}
+                              {handles.length} collection{handles.length === 1 ? '' : 's'}
+                            </span>
+                            <span className="truncate font-mono text-[10px] text-gray-400 dark:text-gray-500">
+                              {handles.slice(0, 4).join(', ')}
+                              {handles.length > 4 ? '…' : ''}
+                            </span>
+                          </button>
+                        </li>
+                      )
+                    })
+                  )}
+                </ul>
+              </div>
+            ) : null}
+          </div>
+          <button
+            type="button"
+            onClick={() => void loadCollections(true)}
+            disabled={disabled || loading}
+            className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-primary-700 hover:bg-primary-50 focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:text-primary-300 dark:hover:bg-primary-900/30"
+            title="Refresh collections from Shopify"
+          >
+            {loading ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+            ) : (
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden />
+            )}
+            Refresh
+          </button>
+        </div>
       </div>
 
       {selectedHandles.length > 0 ? (
@@ -246,7 +390,8 @@ export default function ShopifyCollectionMultiSelect({
       ) : null}
 
       <p className="text-xs text-gray-500 dark:text-gray-400">
-        Select one or more custom collections. On Create on Shopify, the product is added to these collections.
+        Select collections from Shopify, or use <strong>Load collection</strong> to copy the set already saved on
+        another product from this page. On Create on Shopify, the product is added to these collections.
       </p>
 
       {/* Keep unknown saved handles selectable until Shopify list loads or if missing from store */}
