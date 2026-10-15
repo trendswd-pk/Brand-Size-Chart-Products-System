@@ -90,6 +90,11 @@ function setCachedOAuthToken(store: string, clientId: string, token: string, exp
   })
 }
 
+/** Drop cached client-credentials tokens (e.g. after Shopify app scopes change). */
+export function clearShopifyOAuthTokenCache(): void {
+  oauthTokenCache.clear()
+}
+
 export function normalizeShopifySku(value: string | null | undefined): string {
   return String(value ?? '').trim().toUpperCase()
 }

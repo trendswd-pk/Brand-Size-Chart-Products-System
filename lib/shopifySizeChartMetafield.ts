@@ -1,4 +1,4 @@
-import { getShopifyAccessToken } from '@/lib/shopify'
+import { clearShopifyOAuthTokenCache, getShopifyAccessToken } from '@/lib/shopify'
 
 const SHOPIFY_API_VERSION = '2024-10'
 
@@ -171,12 +171,17 @@ async function runShopifyGraphql<T>(query: string, variables?: Record<string, un
   return payload.data
 }
 
+function isShopifyFilesAccessDenied(message: string): boolean {
+  return /stagedUploadsCreate|fileCreate|write_files/i.test(message) && /access denied|ACCESS_DENIED/i.test(message)
+}
+
 function mapSizeChartShopifyAccessError(message: string): string {
-  if (/stagedUploadsCreate|fileCreate|write_files/i.test(message) && /access denied|ACCESS_DENIED/i.test(message)) {
+  if (isShopifyFilesAccessDenied(message)) {
     return (
-      'Shopify denied size chart file upload. Enable the write_files scope on your Shopify app, ' +
-      'then reinstall/reauthorize the app so the new scope is granted. After that, use Update at Shopify ' +
-      'on the size chart (or Create on Shopify again) to attach the chart image.'
+      'Shopify denied size chart file upload (stagedUploadsCreate). This is a permissions issue, not product timing — ' +
+      'the product is created first, then the chart image is uploaded. Enable write_files on the Shopify app, ' +
+      'reinstall/reauthorize, then restart this app (so a fresh access token is issued). After that use Update at Shopify ' +
+      'on the size chart, or Create on Shopify again.'
     )
   }
   return message
@@ -212,15 +217,13 @@ async function waitUntilFileReady(fileId: string): Promise<string | null> {
   throw new Error('Timed out waiting for Shopify to finish processing the size chart image.')
 }
 
-async function uploadSizeChartPngToShopifyFiles(
-  input: ShopifySizeChartImageInput
-): Promise<ShopifySizeChartMetafieldResult> {
-  const filename = sanitizeFilename(input.filename)
-  const buffer = Buffer.from(input.base64, 'base64')
-  if (buffer.byteLength < 32) {
-    throw new Error('Size chart image payload is empty or invalid.')
-  }
+type StagedUploadTarget = {
+  url: string
+  resourceUrl: string
+  parameters?: Array<{ name?: string | null; value?: string | null }> | null
+}
 
+async function createStagedUploadTarget(filename: string, byteLength: number): Promise<StagedUploadTarget> {
   const stagedData = await runShopifyGraphql<StagedUploadsCreateResponse>(STAGED_UPLOADS_CREATE, {
     input: [
       {
@@ -228,7 +231,7 @@ async function uploadSizeChartPngToShopifyFiles(
         mimeType: 'image/png',
         httpMethod: 'POST',
         resource: 'FILE',
-        fileSize: String(buffer.byteLength),
+        fileSize: String(byteLength),
       },
     ],
   })
@@ -243,6 +246,35 @@ async function uploadSizeChartPngToShopifyFiles(
   const target = stagedData.stagedUploadsCreate?.stagedTargets?.[0]
   if (!target?.url || !target.resourceUrl) {
     throw new Error('Shopify staged upload returned no upload target.')
+  }
+  return {
+    url: target.url,
+    resourceUrl: target.resourceUrl,
+    parameters: target.parameters,
+  }
+}
+
+async function uploadSizeChartPngToShopifyFiles(
+  input: ShopifySizeChartImageInput
+): Promise<ShopifySizeChartMetafieldResult> {
+  const filename = sanitizeFilename(input.filename)
+  const buffer = Buffer.from(input.base64, 'base64')
+  if (buffer.byteLength < 32) {
+    throw new Error('Size chart image payload is empty or invalid.')
+  }
+
+  let target: StagedUploadTarget
+  try {
+    target = await createStagedUploadTarget(filename, buffer.byteLength)
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err)
+    // Stale client-credentials token often lacks newly added scopes (write_files).
+    if (isShopifyFilesAccessDenied(message)) {
+      clearShopifyOAuthTokenCache()
+      target = await createStagedUploadTarget(filename, buffer.byteLength)
+    } else {
+      throw err
+    }
   }
 
   const form = new FormData()

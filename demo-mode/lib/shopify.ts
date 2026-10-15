@@ -7,3 +7,7 @@ export function normalizeShopifySku(sku: string): string {
 export async function getShopifyAccessToken(): Promise<never> {
   throw new Error('Demo Mode: Shopify disabled')
 }
+
+export function clearShopifyOAuthTokenCache(): void {
+  // no-op in Demo Mode
+}
