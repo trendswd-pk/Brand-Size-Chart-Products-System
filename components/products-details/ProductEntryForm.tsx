@@ -35,6 +35,8 @@ import { lookupPosStockByItemCode, mapPosStockCategoryToProduct } from '@/lib/po
 import ProductVariantsTab from '@/components/products-details/ProductVariantsTab'
 import type { ProductDetail, ProductDetailInput, ProductStatus } from '@/lib/productDetails'
 import { PRODUCT_STATUS } from '@/lib/productDetails'
+import { fetchSizeChartById, fetchSizeCharts, type SizeChart } from '@/lib/sizeCharts'
+import ShopifyCollectionMultiSelect from '@/components/products-details/ShopifyCollectionMultiSelect'
 
 const inputClass =
   'w-full px-3 py-2 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500'
@@ -54,9 +56,17 @@ const PRODUCT_FORM_TABS = [
 
 type ProductFormTabId = (typeof PRODUCT_FORM_TABS)[number]['id']
 
+/** Prefill for Duplicate: only Description + Shopify Collections are copied. */
+export type ProductDuplicatePrefill = {
+  sourceId: string
+  description_data: ProductDescriptionData
+  collection_handles: string
+}
+
 export type ProductEntryFormProps = {
   open: boolean
   editing: ProductDetail | null
+  duplicateFrom?: ProductDuplicatePrefill | null
   submitting?: boolean
   onClose: () => void
   onSubmit: (values: ProductDetailInput) => Promise<void>
@@ -73,6 +83,8 @@ const EMPTY_VALUES: ProductDetailInput = {
   sale_price: '',
   retail_price: '',
   variant_grams: '',
+  size_chart_id: '',
+  collection_handles: '',
 }
 
 function priceInputValue(value: number | null | undefined): string {
@@ -108,6 +120,7 @@ function buildAutoProductTitle(
 export default function ProductEntryForm({
   open,
   editing,
+  duplicateFrom = null,
   submitting = false,
   onClose,
   onSubmit,
@@ -120,12 +133,16 @@ export default function ProductEntryForm({
   const [variantsData, setVariantsData] = useState<ProductVariantsData>(() => emptyProductVariantsData())
   const [formError, setFormError] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState<ProductFormTabId>('details')
+  const [sizeChartOptions, setSizeChartOptions] = useState<SizeChart[]>([])
+  const [sizeChartsLoading, setSizeChartsLoading] = useState(false)
   const categorySeedRef = useRef('')
   const editingSeedRef = useRef<string | null>(null)
   const posStockDetailsSeedRef = useRef('')
   const itemCodeRef = useRef('')
   const titleManuallyEditedRef = useRef(false)
   itemCodeRef.current = String(values.item_code ?? '').trim()
+
+  const sizeChartCategory = resolveSizeChartCategory(String(values.category ?? ''))
 
   useEffect(() => {
     if (!open) {
@@ -142,7 +159,7 @@ export default function ProductEntryForm({
     }
     setFormError(null)
 
-    const editingKey = editing?.id ?? '__new__'
+    const editingKey = editing?.id ?? (duplicateFrom ? `dup-${duplicateFrom.sourceId}` : '__new__')
     if (editingSeedRef.current === editingKey) return
     editingSeedRef.current = editingKey
     posStockDetailsSeedRef.current = ''
@@ -159,21 +176,96 @@ export default function ProductEntryForm({
         sale_price: priceInputValue(editing.sale_price),
         retail_price: priceInputValue(editing.retail_price),
         variant_grams: priceInputValue(editing.variant_grams),
+        size_chart_id: editing.size_chart_id ?? '',
+        collection_handles: editing.collection_handles ?? '',
       })
       titleManuallyEditedRef.current = true
       setDescriptionData(withAutoDescriptionFields(editing.description_data, garmentTypeRows))
       setVariantsData(editing.variants_data)
+    } else if (duplicateFrom) {
+      // Duplicate: keep Description + Collections only; everything else starts blank.
+      setValues({
+        ...EMPTY_VALUES,
+        collection_handles: duplicateFrom.collection_handles ?? '',
+      })
+      titleManuallyEditedRef.current = false
+      setDescriptionData(
+        withAutoDescriptionFields(
+          structuredClone(duplicateFrom.description_data),
+          garmentTypeRows
+        )
+      )
+      setVariantsData(emptyProductVariantsData())
+      setActiveTab('details')
     } else {
       setValues(EMPTY_VALUES)
       titleManuallyEditedRef.current = false
       setDescriptionData(emptyDescriptionData(garmentTypeRows))
       setVariantsData(emptyProductVariantsData())
     }
-  }, [open, editing, garmentTypeRows])
+  }, [open, editing, duplicateFrom, garmentTypeRows])
 
   useEffect(() => {
     if (open) setActiveTab('details')
   }, [open])
+
+  useEffect(() => {
+    if (!open) {
+      setSizeChartOptions([])
+      setSizeChartsLoading(false)
+      return
+    }
+    // Wait until category is known. Do not clear size_chart_id here — on edit open the
+    // category seeds one tick later, and clearing would drop a saved link.
+    if (!sizeChartCategory) {
+      setSizeChartOptions([])
+      setSizeChartsLoading(false)
+      return
+    }
+
+    let cancelled = false
+    setSizeChartsLoading(true)
+    void (async () => {
+      try {
+        const charts = await fetchSizeCharts(sizeChartCategory)
+        if (cancelled) return
+
+        // Prefer current form value; fall back to editing record while the form is seeding.
+        const linkedId =
+          String(values.size_chart_id ?? '').trim() || String(editing?.size_chart_id ?? '').trim()
+        let options = charts
+        if (linkedId && !options.some((chart) => chart.id === linkedId)) {
+          const linked = await fetchSizeChartById(linkedId)
+          if (cancelled) return
+          if (linked) {
+            if (linked.category === sizeChartCategory) {
+              options = [linked, ...options]
+            } else {
+              // Linked chart belongs to the other category — drop the stale link.
+              setValues((prev) =>
+                String(prev.size_chart_id ?? '').trim() === linkedId
+                  ? { ...prev, size_chart_id: '' }
+                  : prev
+              )
+            }
+          }
+        }
+
+        setSizeChartOptions(options)
+      } catch {
+        if (!cancelled) setSizeChartOptions([])
+      } finally {
+        if (!cancelled) setSizeChartsLoading(false)
+      }
+    })()
+
+    return () => {
+      cancelled = true
+    }
+    // values.size_chart_id intentionally omitted — re-fetch on open/category only; linked id
+    // is read from editing + current values inside the effect.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- avoid refetch loop on every field keystroke
+  }, [open, sizeChartCategory, editing?.size_chart_id])
 
   useEffect(() => {
     if (!open) {
@@ -360,7 +452,12 @@ export default function ProductEntryForm({
       <div className={`${formModalPanelClass} w-full min-w-0 max-w-4xl`} onClick={(e) => e.stopPropagation()}>
         <form onSubmit={handleFormSubmit} className="flex min-h-0 min-w-0 w-full flex-1 flex-col">
           <FormModalHeader
-            title={editing ? 'Edit Product' : 'Add Product'}
+            title={editing ? 'Edit Product' : duplicateFrom ? 'Duplicate Product' : 'Add Product'}
+            subtitle={
+              duplicateFrom
+                ? 'Description and Shopify Collections are copied. Fill the rest and save as a new product.'
+                : undefined
+            }
             onClose={onClose}
             closeDisabled={submitting}
           />
@@ -457,7 +554,15 @@ export default function ProductEntryForm({
                     <select
                       id="product-category"
                       value={normalizeProductCategory(values.category ?? '')}
-                      onChange={(e) => setValues((prev) => ({ ...prev, category: e.target.value }))}
+                      onChange={(e) => {
+                        const nextCategory = e.target.value
+                        setValues((prev) => ({
+                          ...prev,
+                          category: nextCategory,
+                          // Category drives which charts are valid — clear link on change.
+                          size_chart_id: '',
+                        }))
+                      }}
                       className={inputClass}
                       disabled={submitting}
                     >
@@ -584,10 +689,53 @@ export default function ProductEntryForm({
                       disabled={submitting}
                     />
                   </div>
+                  <div className="min-w-0">
+                    <label
+                      htmlFor="product-size-chart"
+                      className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300"
+                    >
+                      Size Chart
+                    </label>
+                    <select
+                      id="product-size-chart"
+                      value={String(values.size_chart_id ?? '')}
+                      onChange={(e) => setValues((prev) => ({ ...prev, size_chart_id: e.target.value }))}
+                      className={inputClass}
+                      disabled={submitting || !sizeChartCategory || sizeChartsLoading}
+                    >
+                      <option value="">
+                        {!sizeChartCategory
+                          ? 'Select Women or Kids category first'
+                          : sizeChartsLoading
+                            ? 'Loading size charts…'
+                            : sizeChartOptions.length === 0
+                              ? `No ${sizeChartCategory === 'kids' ? 'Kids' : 'Women'} size charts yet`
+                              : 'No size chart linked'}
+                      </option>
+                      {sizeChartOptions.map((chart) => (
+                        <option key={chart.id} value={chart.id}>
+                          {chart.article_code}
+                          {chart.status ? ` · ${chart.status}` : ''}
+                        </option>
+                      ))}
+                    </select>
+                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                      Link a chart from the {sizeChartCategory === 'kids' ? 'Kids' : sizeChartCategory === 'women' ? 'Women' : 'Women or Kids'}{' '}
+                      size chart list for this product.
+                    </p>
+                  </div>
                 </div>
 
+                <ShopifyCollectionMultiSelect
+                  open={open}
+                  value={String(values.collection_handles ?? '')}
+                  onChange={(next) => setValues((prev) => ({ ...prev, collection_handles: next }))}
+                  disabled={submitting}
+                />
+
                 <p className="text-xs text-gray-500 dark:text-gray-400">
-                  Title is used as the bold header line in Shopify description. Category drives Variants size presets.
+                  Title is used as the bold header line in Shopify description. Category drives Variants size presets and
+                  which size charts you can link.
                 </p>
               </div>
             ) : null}

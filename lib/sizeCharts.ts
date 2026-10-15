@@ -301,6 +301,15 @@ export async function fetchSizeCharts(
   return (data ?? []).map((row) => rowToSizeChart(row as Record<string, unknown>))
 }
 
+export async function fetchSizeChartById(id: string): Promise<SizeChart | null> {
+  const chartId = String(id ?? '').trim()
+  if (!chartId) return null
+  const { data, error } = await supabase.from('size_charts').select(SIZE_CHART_SELECT).eq('id', chartId).maybeSingle()
+  if (error) throw new Error(error.message)
+  if (!data) return null
+  return rowToSizeChart(data as Record<string, unknown>)
+}
+
 function buildDbPayload(input: SizeChartInput, catalog: MeasurementFieldsCatalog) {
   const garment_types = [...input.garment_types]
   const selected_sizes = sanitizeSelectedSizes(input.selected_sizes, garment_types)

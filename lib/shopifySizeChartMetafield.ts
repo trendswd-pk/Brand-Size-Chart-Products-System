@@ -1,0 +1,324 @@
+import { getShopifyAccessToken } from '@/lib/shopify'
+
+const SHOPIFY_API_VERSION = '2024-10'
+
+/** Custom product metafield for the linked size chart image (Shopify Admin definition). */
+export const SHOPIFY_PRODUCT_SIZE_CHART_METAFIELD = {
+  namespace: 'custom',
+  key: 'products_size_chart',
+  type: 'file_reference',
+} as const
+
+const STAGED_UPLOADS_CREATE = `
+  mutation StagedUploadsCreate($input: [StagedUploadInput!]!) {
+    stagedUploadsCreate(input: $input) {
+      stagedTargets {
+        url
+        resourceUrl
+        parameters {
+          name
+          value
+        }
+      }
+      userErrors {
+        field
+        message
+      }
+    }
+  }
+`
+
+const FILE_CREATE = `
+  mutation FileCreate($files: [FileCreateInput!]!) {
+    fileCreate(files: $files) {
+      files {
+        id
+        fileStatus
+        ... on MediaImage {
+          id
+          image {
+            url
+          }
+        }
+      }
+      userErrors {
+        field
+        message
+      }
+    }
+  }
+`
+
+const FILE_STATUS_QUERY = `
+  query FileStatus($id: ID!) {
+    node(id: $id) {
+      ... on File {
+        id
+        fileStatus
+        ... on MediaImage {
+          image {
+            url
+          }
+        }
+      }
+    }
+  }
+`
+
+const METAFIELDS_SET = `
+  mutation MetafieldsSet($metafields: [MetafieldsSetInput!]!) {
+    metafieldsSet(metafields: $metafields) {
+      metafields {
+        id
+        namespace
+        key
+      }
+      userErrors {
+        field
+        message
+        code
+      }
+    }
+  }
+`
+
+type StagedUploadsCreateResponse = {
+  stagedUploadsCreate?: {
+    stagedTargets?: Array<{
+      url?: string | null
+      resourceUrl?: string | null
+      parameters?: Array<{ name?: string | null; value?: string | null }> | null
+    } | null> | null
+    userErrors?: Array<{ field?: string[] | null; message?: string | null }> | null
+  }
+}
+
+type FileCreateResponse = {
+  fileCreate?: {
+    files?: Array<{
+      id?: string | null
+      fileStatus?: string | null
+      image?: { url?: string | null } | null
+    } | null> | null
+    userErrors?: Array<{ field?: string[] | null; message?: string | null }> | null
+  }
+}
+
+type FileStatusResponse = {
+  node?: {
+    id?: string | null
+    fileStatus?: string | null
+    image?: { url?: string | null } | null
+  } | null
+}
+
+type MetafieldsSetResponse = {
+  metafieldsSet?: {
+    metafields?: Array<{ id?: string | null; namespace?: string | null; key?: string | null }> | null
+    userErrors?: Array<{ field?: string[] | null; message?: string | null; code?: string | null }> | null
+  }
+}
+
+export type ShopifySizeChartImageInput = {
+  /** Raw base64 PNG (no data-URL prefix). */
+  base64: string
+  filename?: string
+  alt?: string
+}
+
+export type ShopifySizeChartMetafieldResult = {
+  fileId: string
+  imageUrl: string | null
+}
+
+function getShopifyStoreDomain(): string {
+  const store = process.env.SHOPIFY_STORE_DOMAIN?.trim()
+  if (!store) throw new Error('SHOPIFY_STORE_DOMAIN is not configured.')
+  return store.replace(/^https?:\/\//, '').replace(/\/$/, '')
+}
+
+async function runShopifyGraphql<T>(query: string, variables?: Record<string, unknown>): Promise<T> {
+  const store = getShopifyStoreDomain()
+  const token = await getShopifyAccessToken()
+  const res = await fetch(`https://${store}/admin/api/${SHOPIFY_API_VERSION}/graphql.json`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Shopify-Access-Token': token,
+    },
+    body: JSON.stringify({ query, variables }),
+  })
+
+  const payload = (await res.json().catch(() => ({}))) as {
+    data?: T
+    errors?: Array<{ message?: string }>
+  }
+
+  if (!res.ok) {
+    throw new Error(`Shopify API error (${res.status}).`)
+  }
+
+  if (payload.errors?.length) {
+    throw new Error(payload.errors.map((entry) => entry.message).filter(Boolean).join(' ') || 'Shopify GraphQL error.')
+  }
+
+  if (!payload.data) {
+    throw new Error('Shopify GraphQL returned no data.')
+  }
+
+  return payload.data
+}
+
+function sanitizeFilename(raw: string | undefined): string {
+  const safe = String(raw ?? '')
+    .trim()
+    .replace(/[^a-zA-Z0-9._-]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+  if (!safe) return 'size-chart.png'
+  return safe.toLowerCase().endsWith('.png') ? safe : `${safe}.png`
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+async function waitUntilFileReady(fileId: string): Promise<string | null> {
+  const started = Date.now()
+  const timeoutMs = 45_000
+
+  while (Date.now() - started < timeoutMs) {
+    const data = await runShopifyGraphql<FileStatusResponse>(FILE_STATUS_QUERY, { id: fileId })
+    const status = String(data.node?.fileStatus ?? '').toUpperCase()
+    if (status === 'READY') return data.node?.image?.url ?? null
+    if (status === 'FAILED') {
+      throw new Error('Shopify failed to process the size chart image.')
+    }
+    await sleep(700)
+  }
+
+  throw new Error('Timed out waiting for Shopify to finish processing the size chart image.')
+}
+
+async function uploadSizeChartPngToShopifyFiles(
+  input: ShopifySizeChartImageInput
+): Promise<ShopifySizeChartMetafieldResult> {
+  const filename = sanitizeFilename(input.filename)
+  const buffer = Buffer.from(input.base64, 'base64')
+  if (buffer.byteLength < 32) {
+    throw new Error('Size chart image payload is empty or invalid.')
+  }
+
+  const stagedData = await runShopifyGraphql<StagedUploadsCreateResponse>(STAGED_UPLOADS_CREATE, {
+    input: [
+      {
+        filename,
+        mimeType: 'image/png',
+        httpMethod: 'POST',
+        resource: 'FILE',
+        fileSize: String(buffer.byteLength),
+      },
+    ],
+  })
+
+  const stagedErrors = stagedData.stagedUploadsCreate?.userErrors ?? []
+  if (stagedErrors.length > 0) {
+    throw new Error(
+      stagedErrors.map((entry) => entry.message).filter(Boolean).join(' ') || 'Shopify staged upload failed.'
+    )
+  }
+
+  const target = stagedData.stagedUploadsCreate?.stagedTargets?.[0]
+  if (!target?.url || !target.resourceUrl) {
+    throw new Error('Shopify staged upload returned no upload target.')
+  }
+
+  const form = new FormData()
+  for (const param of target.parameters ?? []) {
+    if (!param?.name) continue
+    form.append(param.name, param.value ?? '')
+  }
+  form.append('file', new Blob([buffer], { type: 'image/png' }), filename)
+
+  const uploadRes = await fetch(target.url, { method: 'POST', body: form })
+  if (!uploadRes.ok) {
+    throw new Error(`Failed to upload size chart image to Shopify storage (${uploadRes.status}).`)
+  }
+
+  const fileData = await runShopifyGraphql<FileCreateResponse>(FILE_CREATE, {
+    files: [
+      {
+        alt: input.alt?.trim() || 'Product size chart',
+        contentType: 'IMAGE',
+        originalSource: target.resourceUrl,
+      },
+    ],
+  })
+
+  const fileErrors = fileData.fileCreate?.userErrors ?? []
+  if (fileErrors.length > 0) {
+    throw new Error(fileErrors.map((entry) => entry.message).filter(Boolean).join(' ') || 'Shopify file create failed.')
+  }
+
+  const file = fileData.fileCreate?.files?.[0]
+  const fileId = file?.id
+  if (!fileId) throw new Error('Shopify file create returned no file id.')
+
+  const readyImageUrl = await waitUntilFileReady(fileId)
+
+  return {
+    fileId,
+    imageUrl: readyImageUrl || file.image?.url || null,
+  }
+}
+
+export async function attachSizeChartImageMetafield(options: {
+  productId: string
+  image: ShopifySizeChartImageInput
+}): Promise<ShopifySizeChartMetafieldResult> {
+  const uploaded = await uploadSizeChartPngToShopifyFiles(options.image)
+
+  const setFileReference = await runShopifyGraphql<MetafieldsSetResponse>(METAFIELDS_SET, {
+    metafields: [
+      {
+        ownerId: options.productId,
+        namespace: SHOPIFY_PRODUCT_SIZE_CHART_METAFIELD.namespace,
+        key: SHOPIFY_PRODUCT_SIZE_CHART_METAFIELD.key,
+        type: SHOPIFY_PRODUCT_SIZE_CHART_METAFIELD.type,
+        value: uploaded.fileId,
+      },
+    ],
+  })
+
+  const fileRefErrors = setFileReference.metafieldsSet?.userErrors ?? []
+  if (!fileRefErrors.length && setFileReference.metafieldsSet?.metafields?.length) {
+    return uploaded
+  }
+
+  // Fallback for stores that defined the metafield as URL instead of File.
+  if (uploaded.imageUrl) {
+    const setUrl = await runShopifyGraphql<MetafieldsSetResponse>(METAFIELDS_SET, {
+      metafields: [
+        {
+          ownerId: options.productId,
+          namespace: SHOPIFY_PRODUCT_SIZE_CHART_METAFIELD.namespace,
+          key: SHOPIFY_PRODUCT_SIZE_CHART_METAFIELD.key,
+          type: 'url',
+          value: uploaded.imageUrl,
+        },
+      ],
+    })
+    const urlErrors = setUrl.metafieldsSet?.userErrors ?? []
+    if (!urlErrors.length && setUrl.metafieldsSet?.metafields?.length) {
+      return uploaded
+    }
+    throw new Error(
+      [...fileRefErrors, ...urlErrors].map((entry) => entry.message).filter(Boolean).join(' ') ||
+        'Failed to set custom.products_size_chart metafield.'
+    )
+  }
+
+  throw new Error(
+    fileRefErrors.map((entry) => entry.message).filter(Boolean).join(' ') ||
+      'Failed to set custom.products_size_chart metafield.'
+  )
+}

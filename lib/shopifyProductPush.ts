@@ -1,4 +1,4 @@
-import type { ProductDetail } from '@/lib/productDetails'
+import { parseCollectionHandles, type ProductDetail } from '@/lib/productDetails'
 import type { ProductVariantRow } from '@/lib/productVariants'
 import { getShopifyAccessToken } from '@/lib/shopify'
 import {
@@ -9,6 +9,10 @@ import {
   SHOPIFY_PRODUCT_CREATE_STATUS,
   SHOPIFY_PRODUCT_VENDOR,
 } from '@/lib/productShopifyExport'
+import {
+  attachSizeChartImageMetafield,
+  type ShopifySizeChartImageInput,
+} from '@/lib/shopifySizeChartMetafield'
 
 const SHOPIFY_API_VERSION = '2024-10'
 
@@ -49,6 +53,30 @@ const PRODUCT_SET_MUTATION = `
   }
 `
 
+const COLLECTION_BY_HANDLE_QUERY = `
+  query CollectionByHandle($handle: String!) {
+    collectionByHandle(handle: $handle) {
+      id
+      handle
+      title
+    }
+  }
+`
+
+const PRODUCT_UPDATE_MUTATION = `
+  mutation ProductUpdate($product: ProductUpdateInput!) {
+    productUpdate(product: $product) {
+      product {
+        id
+      }
+      userErrors {
+        field
+        message
+      }
+    }
+  }
+`
+
 type ProductByHandleResponse = {
   productByHandle?: { id?: string | null; handle?: string | null } | null
 }
@@ -71,6 +99,25 @@ export type ShopifyProductCreateResult = {
   handle: string
   title: string
   adminUrl: string
+  sizeChartMetafield?: 'set' | 'skipped' | 'failed'
+  sizeChartImageUrl?: string | null
+  sizeChartWarning?: string
+  collectionsJoined?: string[]
+  collectionsMissing?: string[]
+  collectionsWarning?: string
+  productStatus?: string
+  sizeChartStatus?: string | null
+}
+
+type CollectionByHandleResponse = {
+  collectionByHandle?: { id?: string | null; handle?: string | null; title?: string | null } | null
+}
+
+type ProductUpdateResponse = {
+  productUpdate?: {
+    product?: { id?: string | null } | null
+    userErrors?: Array<{ field?: string[] | null; message?: string | null }>
+  }
 }
 
 let cachedPrimaryLocationId: string | null = null
@@ -262,14 +309,43 @@ export function buildShopifyProductSetInput(product: ProductDetail, locationId: 
   return input
 }
 
+function normalizeShopifyLocationId(raw: string): string {
+  const value = raw.trim()
+  if (!value) return ''
+  if (value.startsWith('gid://shopify/Location/')) return value
+  if (/^\d+$/.test(value)) return `gid://shopify/Location/${value}`
+  return value
+}
+
+function resolveConfiguredShopifyLocationId(): string | null {
+  const fromEnv = normalizeShopifyLocationId(process.env.SHOPIFY_LOCATION_ID ?? '')
+  return fromEnv || null
+}
+
 async function fetchPrimaryShopifyLocationId(): Promise<string> {
   if (cachedPrimaryLocationId) return cachedPrimaryLocationId
 
-  const data: PrimaryLocationResponse = await runShopifyGraphql<PrimaryLocationResponse>(PRIMARY_LOCATION_QUERY)
-  const locationId = data.locations?.edges?.[0]?.node?.id
-  if (!locationId) throw new Error('No Shopify location found for inventory.')
-  cachedPrimaryLocationId = locationId
-  return locationId
+  const configured = resolveConfiguredShopifyLocationId()
+  if (configured) {
+    cachedPrimaryLocationId = configured
+    return configured
+  }
+
+  try {
+    const data: PrimaryLocationResponse = await runShopifyGraphql<PrimaryLocationResponse>(PRIMARY_LOCATION_QUERY)
+    const locationId = data.locations?.edges?.[0]?.node?.id
+    if (!locationId) throw new Error('No Shopify location found for inventory.')
+    cachedPrimaryLocationId = locationId
+    return locationId
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err)
+    if (/access denied for locations field/i.test(message) || /ACCESS_DENIED/i.test(message)) {
+      throw new Error(
+        'Shopify denied access to locations. Enable the read_locations scope on your Shopify app (and write_inventory if needed), then reinstall/reauthorize the app — or set SHOPIFY_LOCATION_ID in .env.local to your location GID/numeric id (Settings → Locations in Shopify Admin).'
+      )
+    }
+    throw err
+  }
 }
 
 async function assertShopifyHandleAvailable(handle: string): Promise<void> {
@@ -281,7 +357,56 @@ async function assertShopifyHandleAvailable(handle: string): Promise<void> {
   }
 }
 
-export async function createShopifyProductFromDetail(product: ProductDetail): Promise<ShopifyProductCreateResult> {
+async function resolveCollectionIdsByHandles(handles: string[]): Promise<{
+  ids: string[]
+  joined: string[]
+  missing: string[]
+}> {
+  const ids: string[] = []
+  const joined: string[] = []
+  const missing: string[] = []
+
+  for (const handle of handles) {
+    try {
+      const data = await runShopifyGraphql<CollectionByHandleResponse>(COLLECTION_BY_HANDLE_QUERY, { handle })
+      const collectionId = data.collectionByHandle?.id
+      if (!collectionId) {
+        missing.push(handle)
+        continue
+      }
+      ids.push(collectionId)
+      joined.push(handle)
+    } catch {
+      missing.push(handle)
+    }
+  }
+
+  return { ids, joined, missing }
+}
+
+async function joinProductCollections(productId: string, collectionIds: string[]): Promise<void> {
+  if (collectionIds.length === 0) return
+
+  const data = await runShopifyGraphql<ProductUpdateResponse>(PRODUCT_UPDATE_MUTATION, {
+    product: {
+      id: productId,
+      collectionsToJoin: collectionIds,
+    },
+  })
+
+  const userErrors = data.productUpdate?.userErrors ?? []
+  if (userErrors.length > 0) {
+    throw new Error(
+      userErrors.map((entry) => entry.message).filter(Boolean).join(' ') ||
+        'Failed to add product to Shopify collections.'
+    )
+  }
+}
+
+export async function createShopifyProductFromDetail(
+  product: ProductDetail,
+  options?: { sizeChartImage?: ShopifySizeChartImageInput | null }
+): Promise<ShopifyProductCreateResult> {
   const title = product.title.trim()
   if (!title) throw new Error('Product title is required.')
 
@@ -301,10 +426,57 @@ export async function createShopifyProductFromDetail(product: ProductDetail): Pr
   const productId = created?.id
   if (!productId) throw new Error('Shopify product create returned no product.')
 
-  return {
+  const result: ShopifyProductCreateResult = {
     productId,
     handle: created.handle ?? handle,
     title: created.title ?? title,
     adminUrl: shopifyProductAdminUrl(productId),
+    sizeChartMetafield: 'skipped',
+    collectionsJoined: [],
+    collectionsMissing: [],
   }
+
+  const collectionHandles = parseCollectionHandles(product.collection_handles)
+  if (collectionHandles.length > 0) {
+    try {
+      const resolved = await resolveCollectionIdsByHandles(collectionHandles)
+      result.collectionsJoined = resolved.joined
+      result.collectionsMissing = resolved.missing
+      if (resolved.ids.length > 0) {
+        await joinProductCollections(productId, resolved.ids)
+      }
+      if (resolved.missing.length > 0) {
+        result.collectionsWarning = `Collections not found in Shopify (create them first): ${resolved.missing.join(', ')}`
+      }
+    } catch (err) {
+      result.collectionsWarning =
+        err instanceof Error
+          ? err.message
+          : 'Product was created, but collection assignment failed.'
+    }
+  }
+
+  const sizeChartImage = options?.sizeChartImage
+  if (sizeChartImage?.base64) {
+    try {
+      const attached = await attachSizeChartImageMetafield({
+        productId,
+        image: {
+          base64: sizeChartImage.base64,
+          filename: sizeChartImage.filename,
+          alt: sizeChartImage.alt || `${title} size chart`,
+        },
+      })
+      result.sizeChartMetafield = 'set'
+      result.sizeChartImageUrl = attached.imageUrl
+    } catch (err) {
+      result.sizeChartMetafield = 'failed'
+      result.sizeChartWarning =
+        err instanceof Error
+          ? err.message
+          : 'Product was created, but the size chart image metafield could not be set.'
+    }
+  }
+
+  return result
 }

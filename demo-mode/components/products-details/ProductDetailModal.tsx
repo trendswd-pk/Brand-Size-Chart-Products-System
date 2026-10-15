@@ -1,5 +1,6 @@
 'use client'
 
+import { useEffect, useState } from 'react'
 import {
   FormModalBody,
   FormModalFooter,
@@ -11,6 +12,7 @@ import {
 import { formatDisplayDate } from '@/lib/dateFormat'
 import { formatProductPrice, normalizeProductStatus, productStatusBadgeClass, type ProductDetail } from '@/lib/productDetails'
 import { countProductVariants, formatVariantLabel } from '@/lib/productVariants'
+import { fetchSizeChartById } from '@/lib/sizeCharts'
 
 type ProductDetailModalProps = {
   open: boolean
@@ -28,9 +30,39 @@ function DetailField({ label, value }: { label: string; value: string }) {
 }
 
 export default function ProductDetailModal({ open, product, onClose }: ProductDetailModalProps) {
+  const [linkedChartLabel, setLinkedChartLabel] = useState('')
+
+  useEffect(() => {
+    if (!open || !product?.size_chart_id) {
+      setLinkedChartLabel('')
+      return
+    }
+
+    let cancelled = false
+    void (async () => {
+      try {
+        const chart = await fetchSizeChartById(product.size_chart_id as string)
+        if (cancelled) return
+        if (!chart) {
+          setLinkedChartLabel('Linked chart unavailable')
+          return
+        }
+        const categoryLabel = chart.category === 'kids' ? 'Kids' : 'Women'
+        setLinkedChartLabel(`${chart.article_code} (${categoryLabel})`)
+      } catch {
+        if (!cancelled) setLinkedChartLabel('Linked chart unavailable')
+      }
+    })()
+
+    return () => {
+      cancelled = true
+    }
+  }, [open, product?.size_chart_id])
+
   if (!open || !product) return null
 
   const variantCount = countProductVariants(product.variants_data)
+  const sizeChartValue = !product.size_chart_id ? '' : linkedChartLabel || 'Loading…'
 
   return (
     <div className={formModalOverlayClass} role="dialog" aria-modal="true" onClick={onClose}>
@@ -62,6 +94,8 @@ export default function ProductDetailModal({ open, product, onClose }: ProductDe
                   : `${product.variant_grams} g`
               }
             />
+            <DetailField label="Size Chart" value={sizeChartValue} />
+            <DetailField label="Shopify Collections" value={product.collection_handles} />
             <DetailField label="Variants" value={variantCount > 0 ? String(variantCount) : '—'} />
             <DetailField label="Created" value={formatDisplayDate(product.created_at)} />
             <DetailField label="Updated" value={formatDisplayDate(product.updated_at)} />

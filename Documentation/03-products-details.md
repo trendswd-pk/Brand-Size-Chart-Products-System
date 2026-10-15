@@ -1,6 +1,6 @@
 # Products Details
 
-**Version:** 1.0.0 · **Route:** `/products-details`
+**Version:** 1.0.1 · **Route:** `/products-details`
 
 ## Who can access
 
@@ -14,7 +14,7 @@ Users with **Products Details** view permission. Add/edit/delete require edit or
 
 ## What this page does
 
-Manages the product catalog: item codes, titles, pricing, description fields, variants, status workflow, and Shopify-oriented export/create actions.
+Manages the product catalog: item codes, titles, pricing, description fields, variants, linked Women/Kids size charts, status workflow, and Shopify-oriented export/create actions.
 
 ## Layout at a glance
 
@@ -27,8 +27,9 @@ Manages the product catalog: item codes, titles, pricing, description fields, va
 
 1. Search by item code, title, stuff, category, type, or status.
 2. Open **Filter** to narrow by status, category, stuff, type, or discount.
-3. Select **Add** to create a product (Details and Variants tabs).
-4. Use row actions to open a product, change status (**Pending → Processing → Updated**), or export.
+3. Select **Add** to create a product (Details, Description, and Variants tabs).
+4. On Details, choose **Category** (Women or Kids), optionally link a matching **Size Chart**, and pick **Shopify Collections** from the searchable multi-select (handles like `formal`, `new-arrival`, `frock`).
+5. Use row actions to open a product, **Duplicate** (copies Description + Collections only into a new form), change status (**Pending → Processing → Updated**), export, or **Create on Shopify** (joins the selected collections; when a size chart is linked, its image is pushed to metafield `custom.products_size_chart`).
 
 ## Status workflow
 
@@ -46,4 +47,6 @@ Manages the product catalog: item codes, titles, pricing, description fields, va
 ## Related
 
 - [Dashboard](./02-dashboard.md)
+- [Women Size Chart](./04-women-size-chart.md)
+- [Kids Size Chart](./05-kids-size-chart.md)
 - [POS Stock](./06-pos-stock.md)

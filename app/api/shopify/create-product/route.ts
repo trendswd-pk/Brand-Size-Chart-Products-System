@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getCookieName, verifySession } from '@/lib/auth'
 import type { ProductDetail } from '@/lib/productDetails'
-import { PRODUCT_STATUS, normalizeProductStatus } from '@/lib/productDetails'
+import { PRODUCT_STATUS, formatCollectionHandles, normalizeProductStatus } from '@/lib/productDetails'
 import { normalizeDescriptionData } from '@/lib/productDescriptionHtml'
 import { normalizeProductVariantsData } from '@/lib/productVariants'
 import { createShopifyProductFromDetail } from '@/lib/shopifyProductPush'
+import { SIZE_CHART_STATUS } from '@/lib/sizeCharts'
 import { getSupabaseAdmin } from '@/lib/supabase-server'
 
 export const maxDuration = 300
@@ -16,7 +17,7 @@ const NO_STORE_HEADERS = {
 const PRODUCTS_DETAILS_PAGE_KEY = 'products-details'
 
 const PRODUCT_DETAIL_SELECT =
-  'id, title, item_code, stuff, product_type, category, status, discount_percent, sale_price, retail_price, variant_grams, body_html, description_data, variants_data, created_at, updated_at'
+  'id, title, item_code, stuff, product_type, category, status, discount_percent, sale_price, retail_price, variant_grams, size_chart_id, collection_handles, body_html, description_data, variants_data, created_at, updated_at'
 
 function unauthorized() {
   return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers: NO_STORE_HEADERS })
@@ -53,6 +54,7 @@ function rowToProductDetail(row: Record<string, unknown>): ProductDetail {
   const sale = row.sale_price
   const retail = row.retail_price
   const grams = row.variant_grams
+  const sizeChartId = parseOptionalText(row.size_chart_id)
   return {
     id: String(row.id ?? ''),
     title: parseOptionalText(row.title),
@@ -65,6 +67,8 @@ function rowToProductDetail(row: Record<string, unknown>): ProductDetail {
     sale_price: sale === null || sale === undefined || sale === '' ? null : Number(sale),
     retail_price: retail === null || retail === undefined || retail === '' ? null : Number(retail),
     variant_grams: grams === null || grams === undefined || grams === '' ? null : Number(grams),
+    size_chart_id: sizeChartId || null,
+    collection_handles: formatCollectionHandles(row.collection_handles),
     body_html: String(row.body_html ?? ''),
     description_data: normalizeDescriptionData(row.description_data, []),
     variants_data: normalizeProductVariantsData(row.variants_data),
@@ -78,10 +82,20 @@ export async function POST(request: NextRequest) {
   if (!session) return unauthorized()
   if (!(await canEditProductsDetails(session.userId, session.role))) return forbidden()
 
-  let productId: string | undefined
+  let productId = ''
+  let sizeChartImageBase64 = ''
+  let sizeChartImageFilename = ''
   try {
-    const body = (await request.json().catch(() => ({}))) as { id?: string }
+    const body = (await request.json().catch(() => ({}))) as {
+      id?: string
+      sizeChartImageBase64?: string
+      sizeChartImageFilename?: string
+    }
     productId = typeof body.id === 'string' ? body.id.trim() : ''
+    sizeChartImageBase64 =
+      typeof body.sizeChartImageBase64 === 'string' ? body.sizeChartImageBase64.trim() : ''
+    sizeChartImageFilename =
+      typeof body.sizeChartImageFilename === 'string' ? body.sizeChartImageFilename.trim() : ''
   } catch {
     productId = ''
   }
@@ -103,9 +117,48 @@ export async function POST(request: NextRequest) {
     }
 
     const product = rowToProductDetail(data as Record<string, unknown>)
-    const result = await createShopifyProductFromDetail(product)
+    const result = await createShopifyProductFromDetail(product, {
+      sizeChartImage: sizeChartImageBase64
+        ? {
+            base64: sizeChartImageBase64,
+            filename: sizeChartImageFilename || undefined,
+            alt: `${product.title} size chart`,
+          }
+        : null,
+    })
 
-    return NextResponse.json(result, { headers: NO_STORE_HEADERS })
+    // Product is live on Shopify — mark it Updated so Create on Shopify is hidden.
+    const { error: productStatusError } = await getSupabaseAdmin()
+      .from('product_details')
+      .update({ status: PRODUCT_STATUS.updated })
+      .eq('id', productId)
+    if (productStatusError) {
+      throw new Error(
+        `Shopify product created, but failed to set product status to Updated: ${productStatusError.message}`
+      )
+    }
+
+    // Linked size chart is in use on Shopify — mark it Updated too.
+    if (product.size_chart_id) {
+      const { error: chartStatusError } = await getSupabaseAdmin()
+        .from('size_charts')
+        .update({ status: SIZE_CHART_STATUS.updated })
+        .eq('id', product.size_chart_id)
+      if (chartStatusError) {
+        throw new Error(
+          `Shopify product created, but failed to set linked size chart status to Updated: ${chartStatusError.message}`
+        )
+      }
+    }
+
+    return NextResponse.json(
+      {
+        ...result,
+        productStatus: PRODUCT_STATUS.updated,
+        sizeChartStatus: product.size_chart_id ? SIZE_CHART_STATUS.updated : null,
+      },
+      { headers: NO_STORE_HEADERS }
+    )
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : 'Failed to create product on Shopify.' },

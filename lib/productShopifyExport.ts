@@ -1,4 +1,4 @@
-import type { ProductDetail } from '@/lib/productDetails'
+import { parseCollectionHandles, type ProductDetail } from '@/lib/productDetails'
 import type { ProductVariantRow } from '@/lib/productVariants'
 
 const SHOPIFY_EXPORT_VENDOR = 'Trends WD'
@@ -17,6 +17,7 @@ const SHOPIFY_CSV_HEADERS = [
   'Type',
   'Tags',
   'Published',
+  'Collection',
   'Option1 Name',
   'Option1 Value',
   'Option2 Name',
@@ -46,6 +47,7 @@ const PRODUCT_LEVEL_COLUMNS = new Set<string>([
   'Type',
   'Tags',
   'Published',
+  'Collection',
   'Gift Card',
   'Status',
   'Image Src',
@@ -101,6 +103,9 @@ export const SHOPIFY_PRODUCT_CREATE_STATUS = 'DRAFT' as const
 
 function buildProductLevelFields(product: ProductDetail, handle: string): Record<string, string> {
   const tags = [product.category, product.stuff].filter(Boolean).join(', ')
+  // Shopify CSV accepts one Collection per row; put the first handle on the product row.
+  // Extra handles are added as follow-up rows with the same Handle.
+  const collections = parseCollectionHandles(product.collection_handles)
   return {
     Handle: handle,
     Title: product.title,
@@ -110,6 +115,7 @@ function buildProductLevelFields(product: ProductDetail, handle: string): Record
     Type: product.product_type.trim(),
     Tags: tags,
     Published: 'TRUE',
+    Collection: collections[0] ?? '',
     'Gift Card': 'FALSE',
     Status: 'active',
     'Image Src': '',
@@ -179,6 +185,17 @@ function buildCsvRow(values: Record<string, string>): string {
   return SHOPIFY_CSV_HEADERS.map((header) => escapeCsvCell(values[header] ?? '')).join(',')
 }
 
+function appendExtraCollectionRows(
+  lines: string[],
+  handle: string,
+  product: ProductDetail
+): void {
+  const collections = parseCollectionHandles(product.collection_handles)
+  for (let i = 1; i < collections.length; i++) {
+    lines.push(buildCsvRow({ Handle: handle, Collection: collections[i] ?? '' }))
+  }
+}
+
 export function productToShopifyCsv(product: ProductDetail): string {
   const handle = productToShopifyHandle(product.title, product.item_code)
   const productFields = buildProductLevelFields(product, handle)
@@ -189,6 +206,7 @@ export function productToShopifyCsv(product: ProductDetail): string {
 
   if (variantRows.length === 0) {
     lines.push(buildCsvRow({ ...productFields, ...buildDefaultVariantFields(product) }))
+    appendExtraCollectionRows(lines, handle, product)
     return lines.join('\n')
   }
 
@@ -211,6 +229,7 @@ export function productToShopifyCsv(product: ProductDetail): string {
     lines.push(buildCsvRow(followUpRow))
   })
 
+  appendExtraCollectionRows(lines, handle, product)
   return lines.join('\n')
 }
 

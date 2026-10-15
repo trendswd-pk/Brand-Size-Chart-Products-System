@@ -1,8 +1,17 @@
 import type { ShopifyProductCreateResult } from '@/lib/shopifyProductPush'
 
+export type CreateProductOnShopifyInput = {
+  id: string
+  /** Raw base64 PNG for the linked size chart (no data-URL prefix). */
+  sizeChartImageBase64?: string
+  sizeChartImageFilename?: string
+}
+
 export type CreateProductOnShopifyResult = ShopifyProductCreateResult
 
-export async function createProductOnShopify(input: { id: string }): Promise<CreateProductOnShopifyResult> {
+export async function createProductOnShopify(
+  input: CreateProductOnShopifyInput
+): Promise<CreateProductOnShopifyResult> {
   const res = await fetch('/api/shopify/create-product', {
     method: 'POST',
     credentials: 'include',

@@ -302,6 +302,13 @@ export async function fetchSizeCharts(
     .sort((a, b) => a.article_code.localeCompare(b.article_code))
 }
 
+export async function fetchSizeChartById(id: string): Promise<SizeChart | null> {
+  const chartId = String(id ?? '').trim()
+  if (!chartId) return null
+  const userId = requireUserId()
+  return loadSizeCharts(userId).find((chart) => chart.id === chartId) ?? null
+}
+
 function buildDbPayload(input: SizeChartInput, catalog: MeasurementFieldsCatalog) {
   const garment_types = [...input.garment_types]
   const selected_sizes = sanitizeSelectedSizes(input.selected_sizes, garment_types)

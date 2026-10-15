@@ -2,11 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronLeft, ChevronRight, CheckCircle2, Eye, Filter, Loader2, MoreVertical, Pencil, Plus, ShoppingBag, Tag, Trash2, Download } from 'lucide-react'
+import { ChevronLeft, ChevronRight, CheckCircle2, Copy, Eye, Filter, Loader2, MoreVertical, Pencil, Plus, ShoppingBag, Tag, Trash2, Download } from 'lucide-react'
 import { ShipmentsSearchField } from '@/components/ShipmentsSearchField'
 import { useAuth } from '@/context/AuthContext'
 import { useSizeVariants } from '@/context/SizeVariantsContext'
-import ProductEntryForm from '@/components/products-details/ProductEntryForm'
+import ProductEntryForm, {
+  type ProductDuplicatePrefill,
+} from '@/components/products-details/ProductEntryForm'
 import ProductDetailModal from '@/components/products-details/ProductDetailModal'
 import ProductStatusModal from '@/components/products-details/ProductStatusModal'
 import { formatDisplayDate } from '@/lib/dateFormat'
@@ -27,6 +29,9 @@ import {
 import { downloadProductShopifyCsv, downloadProductsShopifyCsv } from '@/lib/productShopifyExport'
 import { createProductOnShopify, type CreateProductOnShopifyResult } from '@/lib/productShopify'
 import { invalidatePosStockCache } from '@/lib/posStock'
+import { fetchSizeChartById } from '@/lib/sizeCharts'
+import { buildSizeChartPngPayload } from '@/lib/sizeChartExport'
+import { useMeasurementFields } from '@/context/MeasurementFieldsContext'
 import {
   DEFAULT_SIZE_CHART_PAGE_SIZE,
   SIZE_CHART_STICKY_ACTION_WIDTH_PX,
@@ -279,7 +284,8 @@ type ShopifyCreateModalState =
 
 export default function ProductsDetailsPageClient() {
   const { canEdit, canDelete } = useAuth()
-  const { garmentTypeRows } = useSizeVariants()
+  const { garmentTypeRows, sizesForCategory } = useSizeVariants()
+  const { catalog: measurementCatalog } = useMeasurementFields()
   const allowEdit = canEdit(PAGE_KEY)
   const allowDelete = canDelete(PAGE_KEY)
 
@@ -292,6 +298,7 @@ export default function ProductsDetailsPageClient() {
   const [formOpen, setFormOpen] = useState(false)
   const [formInstanceKey, setFormInstanceKey] = useState(0)
   const [editing, setEditing] = useState<ProductDetail | null>(null)
+  const [duplicateFrom, setDuplicateFrom] = useState<ProductDuplicatePrefill | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<ProductDetail | null>(null)
   const [statusTarget, setStatusTarget] = useState<ProductDetail | null>(null)
   const [detailProduct, setDetailProduct] = useState<ProductDetail | null>(null)
@@ -422,8 +429,12 @@ export default function ProductsDetailsPageClient() {
       }
       const rect = e.currentTarget.getBoundingClientRect()
       const spaceBelow = window.innerHeight - rect.bottom
+      const canCreateOnShopify =
+        allowEdit && normalizeProductStatus(row.status) !== PRODUCT_STATUS.updated
       let menuItems = 2
+      // Edit + Status + Duplicate
       if (allowEdit) menuItems += 3
+      if (canCreateOnShopify) menuItems += 1
       if (allowDelete) menuItems += 1
       const dropdownH = menuItems * 40 + 12
       const above = spaceBelow < dropdownH + 16
@@ -441,8 +452,37 @@ export default function ProductsDetailsPageClient() {
     setShopifyCreateModal({ phase: 'creating', product: row })
     setFormError(null)
     try {
-      const result = await createProductOnShopify({ id: row.id })
-      setShopifyCreateModal({ phase: 'success', product: row, result })
+      let sizeChartImageBase64: string | undefined
+      let sizeChartImageFilename: string | undefined
+
+      if (row.size_chart_id) {
+        const chart = await fetchSizeChartById(row.size_chart_id)
+        if (!chart) {
+          throw new Error('Linked size chart was not found. Re-link the chart and try again.')
+        }
+        const png = await buildSizeChartPngPayload({
+          chart,
+          garmentTypeOptions: garmentTypeRows,
+          catalog: measurementCatalog,
+          sizeLabels: sizesForCategory(chart.category),
+          title: chart.category === 'kids' ? 'Kids Dress Size Chart' : "Women's Dress Size Chart",
+          layout: chart.category === 'kids' ? 'kids' : 'women',
+        })
+        sizeChartImageBase64 = png.base64
+        sizeChartImageFilename = png.filename
+      }
+
+      const result = await createProductOnShopify({
+        id: row.id,
+        sizeChartImageBase64,
+        sizeChartImageFilename,
+      })
+      await reload()
+      setShopifyCreateModal({
+        phase: 'success',
+        product: { ...row, status: PRODUCT_STATUS.updated },
+        result,
+      })
     } catch (err) {
       setShopifyCreateModal({
         phase: 'error',
@@ -479,6 +519,7 @@ export default function ProductsDetailsPageClient() {
   const openAdd = () => {
     setFormError(null)
     setEditing(null)
+    setDuplicateFrom(null)
     // Remount the form and drop in-memory POS Stock cache so the next item code
     // lookup does not reuse the previously added product's details.
     setFormInstanceKey((key) => key + 1)
@@ -488,8 +529,22 @@ export default function ProductsDetailsPageClient() {
 
   const openEdit = (row: ProductDetail) => {
     setFormError(null)
+    setDuplicateFrom(null)
     setEditing(row)
     setFormInstanceKey((key) => key + 1)
+    setFormOpen(true)
+  }
+
+  const openDuplicate = (row: ProductDetail) => {
+    setFormError(null)
+    setEditing(null)
+    setDuplicateFrom({
+      sourceId: row.id,
+      description_data: structuredClone(row.description_data),
+      collection_handles: row.collection_handles ?? '',
+    })
+    setFormInstanceKey((key) => key + 1)
+    invalidatePosStockCache()
     setFormOpen(true)
   }
 
@@ -497,6 +552,7 @@ export default function ProductsDetailsPageClient() {
     if (submitting) return
     setFormOpen(false)
     setEditing(null)
+    setDuplicateFrom(null)
   }
 
   const handleSubmit = async (values: ProductDetailInput) => {
@@ -508,6 +564,7 @@ export default function ProductsDetailsPageClient() {
       } else {
         const created = await createProductDetail(values, garmentTypeRows)
         // Stay on the created record so Save can continue editing (variants, etc.).
+        setDuplicateFrom(null)
         setEditing(created)
       }
       await reload()
@@ -971,9 +1028,10 @@ export default function ProductsDetailsPageClient() {
       </div>
 
       <ProductEntryForm
-        key={editing?.id ?? `new-${formInstanceKey}`}
+        key={editing?.id ?? (duplicateFrom ? `dup-${duplicateFrom.sourceId}-${formInstanceKey}` : `new-${formInstanceKey}`)}
         open={formOpen}
         editing={editing}
+        duplicateFrom={duplicateFrom}
         submitting={submitting}
         onClose={closeForm}
         onSubmit={handleSubmit}
@@ -1110,6 +1168,19 @@ export default function ProductsDetailsPageClient() {
                         type="button"
                         onClick={() => {
                           closeActionDropdown()
+                          openDuplicate(row)
+                        }}
+                        className="flex w-full items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700"
+                      >
+                        <Copy className="h-4 w-4" aria-hidden />
+                        Duplicate
+                      </button>
+                    ) : null}
+                    {allowEdit ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          closeActionDropdown()
                           setStatusTarget(row)
                         }}
                         className="flex w-full items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700"
@@ -1118,7 +1189,7 @@ export default function ProductsDetailsPageClient() {
                         Status
                       </button>
                     ) : null}
-                    {allowEdit ? (
+                    {allowEdit && normalizeProductStatus(row.status) !== PRODUCT_STATUS.updated ? (
                       <button
                         type="button"
                         disabled={creatingOnShopifyRowId === row.id}
@@ -1216,6 +1287,35 @@ export default function ProductsDetailsPageClient() {
                         </p>
                       </div>
                     </div>
+                    <p className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">
+                      Product status set to <strong>Updated</strong>
+                      {shopifyCreateModal.product.size_chart_id
+                        ? '; linked size chart status set to Updated.'
+                        : '.'}
+                    </p>
+                    {shopifyCreateModal.result.collectionsJoined &&
+                    shopifyCreateModal.result.collectionsJoined.length > 0 ? (
+                      <p className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">
+                        Added to collections:{' '}
+                        <span className="font-mono">{shopifyCreateModal.result.collectionsJoined.join(', ')}</span>
+                      </p>
+                    ) : null}
+                    {shopifyCreateModal.result.collectionsWarning ? (
+                      <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+                        {shopifyCreateModal.result.collectionsWarning}
+                      </p>
+                    ) : null}
+                    {shopifyCreateModal.result.sizeChartMetafield === 'set' ? (
+                      <p className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">
+                        Size chart image saved to Shopify metafield <span className="font-mono">custom.products_size_chart</span>.
+                      </p>
+                    ) : null}
+                    {shopifyCreateModal.result.sizeChartMetafield === 'failed' &&
+                    shopifyCreateModal.result.sizeChartWarning ? (
+                      <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+                        Product created, but size chart metafield failed: {shopifyCreateModal.result.sizeChartWarning}
+                      </p>
+                    ) : null}
                     <dl className="space-y-2 text-sm">
                       <div>
                         <dt className="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">

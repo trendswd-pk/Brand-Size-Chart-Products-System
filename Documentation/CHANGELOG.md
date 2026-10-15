@@ -4,8 +4,21 @@ All notable changes to Trends WD Size Chart System are documented here.
 
 ## [1.0.1] — 2026-10-15
 
+### Added
+- Products Details: link a Women or Kids size chart on the product form (next to Variant Grams), filtered by the product category; linked chart appears in the product detail view.
+- Products Details: Create on Shopify generates the linked size chart as a PNG, uploads it to Shopify Files, and saves it on the product metafield `custom.products_size_chart`.
+- Products Details: Shopify Collections field for comma-separated collection handles (e.g. `formal, new-arrival, frock`); Create on Shopify joins those custom collections, and CSV export includes them.
+- Products Details: searchable multi-select for Shopify collections (loads live from Shopify; chips for selected handles).
+- Products Details: **Duplicate** action copies Description and Shopify Collections into a new editable product form (other fields stay blank).
+
+### Changed
+- Products Details: **Create on Shopify** is hidden for products with status **Updated**.
+- Products Details: after a successful **Create on Shopify**, the product status and any linked size chart status are set to **Updated**.
+
 ### Fixed
 - Products Details: opening Add after saving a product no longer shows the previous product’s details or stale POS Stock autofill; Add remounts a clean form and refreshes the in-memory POS Stock lookup cache.
+- Products Details: clearer Shopify error when `read_locations` is missing; optional `SHOPIFY_LOCATION_ID` env bypass for inventory location.
+- Products Details: editing a product no longer drops a previously linked size chart (race on form open).
 
 ## [1.0.0] — 2026-09-08
 

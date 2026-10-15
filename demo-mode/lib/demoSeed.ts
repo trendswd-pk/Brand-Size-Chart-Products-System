@@ -72,6 +72,8 @@ function buildProducts(): ProductDetail[] {
       sale_price: 4500,
       retail_price: 5000,
       variant_grams: 280,
+      size_chart_id: 'seed-sc-1',
+      collection_handles: 'new-arrival, formal',
       body_html: '',
       description_data: {
         selected_garment_types: ['shirt'],
@@ -111,6 +113,8 @@ function buildProducts(): ProductDetail[] {
       sale_price: 2800,
       retail_price: 2800,
       variant_grams: 320,
+      size_chart_id: 'seed-sc-2',
+      collection_handles: 'new-arrival, formal',
       body_html: '',
       description_data: {
         selected_garment_types: ['trouser'],
@@ -150,6 +154,8 @@ function buildProducts(): ProductDetail[] {
       sale_price: 3200,
       retail_price: 3400,
       variant_grams: 220,
+      size_chart_id: 'seed-sc-4',
+      collection_handles: 'new-arrival, formal',
       body_html: '',
       description_data: {
         selected_garment_types: ['shirt', 'shalwar'],
@@ -189,6 +195,8 @@ function buildProducts(): ProductDetail[] {
       sale_price: 1800,
       retail_price: 1800,
       variant_grams: 120,
+      size_chart_id: null,
+      collection_handles: 'accessories',
       body_html: '',
       description_data: {
         selected_garment_types: ['dupatta'],
@@ -224,6 +232,8 @@ function buildProducts(): ProductDetail[] {
       sale_price: 4250,
       retail_price: 5000,
       variant_grams: 400,
+      size_chart_id: 'seed-sc-5',
+      collection_handles: 'new-arrival, formal',
       body_html: '',
       description_data: {
         selected_garment_types: ['shirt'],
@@ -261,6 +271,8 @@ function buildProducts(): ProductDetail[] {
       sale_price: 7500,
       retail_price: 7500,
       variant_grams: 550,
+      size_chart_id: 'seed-sc-3',
+      collection_handles: 'new-arrival, formal',
       body_html: '',
       description_data: {
         selected_garment_types: ['shirt', 'shalwar', 'dupatta'],

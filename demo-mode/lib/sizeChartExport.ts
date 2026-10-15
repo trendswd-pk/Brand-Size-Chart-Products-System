@@ -326,7 +326,15 @@ function buildExportModel(
     : buildWomenExportModel(options, sections)
 }
 
-export async function downloadSizeChartPng(options: SizeChartExportOptions): Promise<void> {
+export type SizeChartPngPayload = {
+  dataUrl: string
+  /** Raw base64 without the data-URL prefix. */
+  base64: string
+  filename: string
+  byteLength: number
+}
+
+export async function buildSizeChartPngPayload(options: SizeChartExportOptions): Promise<SizeChartPngPayload> {
   if (typeof document === 'undefined') {
     throw new Error('Size chart export is only available in the browser.')
   }
@@ -343,10 +351,18 @@ export async function downloadSizeChartPng(options: SizeChartExportOptions): Pro
 
   const model = buildExportModel(options, sections)
   const canvas = renderExportTable(model)
-
+  const dataUrl = canvas.toDataURL('image/png')
+  const base64 = dataUrl.replace(/^data:image\/png;base64,/, '')
+  const byteLength = Math.floor((base64.length * 3) / 4) - (base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0)
   const filename = `${sanitizeExportFilename(options.chart.article_code)}.png`
+
+  return { dataUrl, base64, filename, byteLength }
+}
+
+export async function downloadSizeChartPng(options: SizeChartExportOptions): Promise<void> {
+  const { dataUrl, filename } = await buildSizeChartPngPayload(options)
   const link = document.createElement('a')
   link.download = filename
-  link.href = canvas.toDataURL('image/png')
+  link.href = dataUrl
   link.click()
 }

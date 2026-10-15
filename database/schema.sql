@@ -245,6 +245,8 @@ CREATE TABLE IF NOT EXISTS public.product_details (
   sale_price numeric(12, 2),
   retail_price numeric(12, 2),
   variant_grams numeric(10, 2),
+  size_chart_id uuid REFERENCES public.size_charts (id) ON DELETE SET NULL,
+  collection_handles text NOT NULL DEFAULT '',
   body_html text NOT NULL DEFAULT '',
   description_data jsonb NOT NULL DEFAULT '{}'::jsonb,
   variants_data jsonb NOT NULL DEFAULT '{"colors":[],"color_codes":{},"sizes":[],"rows":[],"price_adjustment":"","discount_percent":""}'::jsonb,
@@ -256,6 +258,7 @@ CREATE INDEX IF NOT EXISTS idx_product_details_title ON public.product_details (
 CREATE INDEX IF NOT EXISTS idx_product_details_item_code ON public.product_details (item_code);
 CREATE INDEX IF NOT EXISTS idx_product_details_status ON public.product_details (status);
 CREATE INDEX IF NOT EXISTS idx_product_details_category ON public.product_details (category);
+CREATE INDEX IF NOT EXISTS idx_product_details_size_chart_id ON public.product_details (size_chart_id);
 CREATE INDEX IF NOT EXISTS idx_product_details_updated ON public.product_details (updated_at DESC);
 
 -- -----------------------------------------------------------------------------
@@ -350,9 +353,26 @@ ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS discount_percent num
 ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS sale_price numeric(12, 2);
 ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS retail_price numeric(12, 2);
 ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS variant_grams numeric(10, 2);
+ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS size_chart_id uuid;
+ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS collection_handles text NOT NULL DEFAULT '';
 ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS body_html text NOT NULL DEFAULT '';
 ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS description_data jsonb NOT NULL DEFAULT '{}'::jsonb;
 ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS variants_data jsonb NOT NULL DEFAULT '{"colors":[],"color_codes":{},"sizes":[],"rows":[],"price_adjustment":"","discount_percent":""}'::jsonb;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_constraint
+    WHERE conname = 'product_details_size_chart_id_fkey'
+  ) THEN
+    ALTER TABLE public.product_details
+      ADD CONSTRAINT product_details_size_chart_id_fkey
+      FOREIGN KEY (size_chart_id) REFERENCES public.size_charts (id) ON DELETE SET NULL;
+  END IF;
+END $$;
+
+CREATE INDEX IF NOT EXISTS idx_product_details_size_chart_id ON public.product_details (size_chart_id);
 
 ALTER TABLE public.pos_stock ADD COLUMN IF NOT EXISTS shopify_status text;
 ALTER TABLE public.pos_stock ADD COLUMN IF NOT EXISTS shopify_quantity integer;

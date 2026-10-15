@@ -57,6 +57,9 @@ export type ProductDetail = {
   sale_price: number | null
   retail_price: number | null
   variant_grams: number | null
+  size_chart_id: string | null
+  /** Comma-separated Shopify custom collection handles, e.g. "formal, new-arrival, frock". */
+  collection_handles: string
   body_html: string
   description_data: ProductDescriptionData
   variants_data: ProductVariantsData
@@ -75,12 +78,14 @@ export type ProductDetailInput = {
   sale_price?: string | number | null
   retail_price?: string | number | null
   variant_grams?: string | number | null
+  size_chart_id?: string | null
+  collection_handles?: string | null
   description_data?: ProductDescriptionData
   variants_data?: ProductVariantsData
 }
 
 const PRODUCT_DETAIL_SELECT =
-  'id, title, item_code, stuff, product_type, category, status, discount_percent, sale_price, retail_price, variant_grams, body_html, description_data, variants_data, created_at, updated_at'
+  'id, title, item_code, stuff, product_type, category, status, discount_percent, sale_price, retail_price, variant_grams, size_chart_id, collection_handles, body_html, description_data, variants_data, created_at, updated_at'
 
 function parseOptionalText(value: unknown): string {
   return String(value ?? '').trim()
@@ -93,6 +98,42 @@ function parsePrice(value: unknown, label: string): number | null {
   const n = Number(raw)
   if (!Number.isFinite(n) || n < 0) throw new Error(`${label} must be a valid number.`)
   return Math.round(n * 100) / 100
+}
+
+function parseOptionalId(value: unknown): string | null {
+  const raw = String(value ?? '').trim()
+  return raw || null
+}
+
+/** Normalize a single Shopify collection handle (lowercase, hyphenated). */
+export function normalizeCollectionHandle(raw: string): string {
+  return String(raw ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/[_\s]+/g, '-')
+    .replace(/[^a-z0-9-]+/g, '')
+    .replace(/-+/g, '-')
+    .replace(/^-+|-+$/g, '')
+}
+
+/** Parse comma / newline separated collection handles into a unique list. */
+export function parseCollectionHandles(raw: unknown): string[] {
+  const text = String(raw ?? '').trim()
+  if (!text) return []
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const part of text.split(/[,;\n]+/)) {
+    const handle = normalizeCollectionHandle(part)
+    if (!handle || seen.has(handle)) continue
+    seen.add(handle)
+    out.push(handle)
+  }
+  return out
+}
+
+/** Store collection handles as a stable comma-separated string. */
+export function formatCollectionHandles(raw: unknown): string {
+  return parseCollectionHandles(raw).join(', ')
 }
 
 function rowToProductDetail(row: Record<string, unknown>, garmentTypeRows: GarmentTypeRow[]): ProductDetail {
@@ -114,6 +155,8 @@ function rowToProductDetail(row: Record<string, unknown>, garmentTypeRows: Garme
     sale_price: sale === null || sale === undefined || sale === '' ? null : Number(sale),
     retail_price: retail === null || retail === undefined || retail === '' ? null : Number(retail),
     variant_grams: grams === null || grams === undefined || grams === '' ? null : Number(grams),
+    size_chart_id: parseOptionalId(row.size_chart_id),
+    collection_handles: formatCollectionHandles(row.collection_handles),
     body_html: String(row.body_html ?? ''),
     description_data,
     variants_data,
@@ -147,6 +190,8 @@ function buildPayload(input: ProductDetailInput, garmentTypeRows: GarmentTypeRow
     sale_price: parsePrice(input.sale_price, 'Sale price'),
     retail_price: parsePrice(input.retail_price, 'Retail price'),
     variant_grams: parsePrice(input.variant_grams, 'Variant grams'),
+    size_chart_id: parseOptionalId(input.size_chart_id),
+    collection_handles: formatCollectionHandles(input.collection_handles),
     body_html,
     description_data,
     variants_data,

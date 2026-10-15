@@ -1,0 +1,264 @@
+'use client'
+
+import { useEffect, useMemo, useState } from 'react'
+import { Check, Loader2, RefreshCw, Search, X } from 'lucide-react'
+import {
+  fetchShopifyCollectionsForProductForm,
+  type ShopifyCollectionOption,
+} from '@/lib/shopifyCollectionsClient'
+import {
+  formatCollectionHandles,
+  parseCollectionHandles,
+} from '@/lib/productDetails'
+
+type ShopifyCollectionMultiSelectProps = {
+  value: string
+  onChange: (next: string) => void
+  disabled?: boolean
+  open?: boolean
+}
+
+export default function ShopifyCollectionMultiSelect({
+  value,
+  onChange,
+  disabled = false,
+  open = true,
+}: ShopifyCollectionMultiSelectProps) {
+  const [collections, setCollections] = useState<ShopifyCollectionOption[]>([])
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [query, setQuery] = useState('')
+  const [loadedOnce, setLoadedOnce] = useState(false)
+
+  const selectedHandles = useMemo(() => parseCollectionHandles(value), [value])
+  const selectedSet = useMemo(() => new Set(selectedHandles), [selectedHandles])
+
+  const loadCollections = async (force = false) => {
+    if (loading) return
+    if (loadedOnce && !force) return
+    setLoading(true)
+    setError(null)
+    try {
+      const rows = await fetchShopifyCollectionsForProductForm()
+      setCollections(rows)
+      setLoadedOnce(true)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load collections.')
+      if (!loadedOnce) setCollections([])
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    if (!open) return
+    void loadCollections(false)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- load once when form opens
+  }, [open])
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    if (!q) return collections
+    return collections.filter(
+      (row) =>
+        row.title.toLowerCase().includes(q) ||
+        row.handle.toLowerCase().includes(q)
+    )
+  }, [collections, query])
+
+  const titleByHandle = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const row of collections) map.set(row.handle, row.title)
+    return map
+  }, [collections])
+
+  const toggleHandle = (handle: string) => {
+    if (disabled) return
+    const next = new Set(selectedHandles)
+    if (next.has(handle)) next.delete(handle)
+    else next.add(handle)
+    onChange(formatCollectionHandles([...next]))
+  }
+
+  const removeHandle = (handle: string) => {
+    if (disabled) return
+    onChange(formatCollectionHandles(selectedHandles.filter((h) => h !== handle)))
+  }
+
+  const clearAll = () => {
+    if (disabled) return
+    onChange('')
+  }
+
+  return (
+    <div className="min-w-0 space-y-2">
+      <div className="flex items-end justify-between gap-3">
+        <label
+          htmlFor="product-collection-search"
+          className="block text-sm font-medium text-gray-700 dark:text-gray-300"
+        >
+          Shopify Collections
+        </label>
+        <button
+          type="button"
+          onClick={() => void loadCollections(true)}
+          disabled={disabled || loading}
+          className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-primary-700 hover:bg-primary-50 focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:text-primary-300 dark:hover:bg-primary-900/30"
+          title="Refresh collections from Shopify"
+        >
+          {loading ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+          ) : (
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden />
+          )}
+          Refresh
+        </button>
+      </div>
+
+      {selectedHandles.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-1.5 rounded-md border border-gray-200 bg-gray-50/80 p-2 dark:border-gray-600 dark:bg-gray-700/40">
+          {selectedHandles.map((handle) => (
+            <span
+              key={handle}
+              className="inline-flex max-w-full items-center gap-1 rounded-full border border-primary-200 bg-primary-50 py-0.5 pl-2.5 pr-1 text-xs font-medium text-primary-800 dark:border-primary-800 dark:bg-primary-900/40 dark:text-primary-200"
+            >
+              <span className="truncate">{titleByHandle.get(handle) || handle}</span>
+              <span className="font-mono text-[10px] text-primary-600/80 dark:text-primary-300/80">
+                {handle}
+              </span>
+              <button
+                type="button"
+                onClick={() => removeHandle(handle)}
+                disabled={disabled}
+                className="rounded-full p-0.5 text-primary-700 hover:bg-primary-100 focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:opacity-50 dark:text-primary-200 dark:hover:bg-primary-800/60"
+                aria-label={`Remove ${handle}`}
+              >
+                <X className="h-3.5 w-3.5" aria-hidden />
+              </button>
+            </span>
+          ))}
+          <button
+            type="button"
+            onClick={clearAll}
+            disabled={disabled}
+            className="ml-auto text-xs font-medium text-gray-500 hover:text-gray-800 focus:outline-none focus:underline disabled:opacity-50 dark:text-gray-400 dark:hover:text-gray-200"
+          >
+            Clear all
+          </button>
+        </div>
+      ) : null}
+
+      <div className="overflow-hidden rounded-md border border-gray-300 bg-white shadow-sm dark:border-gray-600 dark:bg-gray-700">
+        <div className="flex items-center gap-2 border-b border-gray-200 px-3 py-2 dark:border-gray-600">
+          <Search className="h-4 w-4 shrink-0 text-gray-400" aria-hidden />
+          <input
+            id="product-collection-search"
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search by title or handle…"
+            className="min-w-0 flex-1 bg-transparent text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none dark:text-gray-100 dark:placeholder:text-gray-500"
+            disabled={disabled}
+            autoComplete="off"
+          />
+          {selectedHandles.length > 0 ? (
+            <span className="shrink-0 rounded-full bg-primary-100 px-2 py-0.5 text-[11px] font-semibold text-primary-800 dark:bg-primary-900/50 dark:text-primary-200">
+              {selectedHandles.length} selected
+            </span>
+          ) : null}
+        </div>
+
+        <div
+          className="max-h-52 overflow-y-auto overscroll-contain"
+          role="listbox"
+          aria-multiselectable="true"
+          aria-label="Shopify collections"
+        >
+          {loading && collections.length === 0 ? (
+            <div className="flex items-center justify-center gap-2 px-3 py-8 text-sm text-gray-500 dark:text-gray-400">
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+              Loading collections from Shopify…
+            </div>
+          ) : error && collections.length === 0 ? (
+            <div className="space-y-2 px-3 py-6 text-center">
+              <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
+              <button
+                type="button"
+                onClick={() => void loadCollections(true)}
+                className="text-sm font-medium text-primary-700 hover:underline dark:text-primary-300"
+              >
+                Try again
+              </button>
+            </div>
+          ) : filtered.length === 0 ? (
+            <div className="px-3 py-8 text-center text-sm text-gray-500 dark:text-gray-400">
+              {collections.length === 0
+                ? 'No collections found in Shopify.'
+                : 'No collections match your search.'}
+            </div>
+          ) : (
+            <ul className="divide-y divide-gray-100 dark:divide-gray-600/80">
+              {filtered.map((row) => {
+                const checked = selectedSet.has(row.handle)
+                return (
+                  <li key={row.id}>
+                    <button
+                      type="button"
+                      role="option"
+                      aria-selected={checked}
+                      disabled={disabled}
+                      onClick={() => toggleHandle(row.handle)}
+                      className={`flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-500 disabled:cursor-not-allowed disabled:opacity-50 ${
+                        checked
+                          ? 'bg-primary-50/80 dark:bg-primary-900/25'
+                          : 'hover:bg-gray-50 dark:hover:bg-gray-600/40'
+                      }`}
+                    >
+                      <span
+                        className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
+                          checked
+                            ? 'border-primary-600 bg-primary-600 text-white'
+                            : 'border-gray-300 bg-white dark:border-gray-500 dark:bg-gray-700'
+                        }`}
+                        aria-hidden
+                      >
+                        {checked ? <Check className="h-3 w-3" strokeWidth={3} /> : null}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-medium text-gray-900 dark:text-gray-100">
+                          {row.title}
+                        </span>
+                        <span className="block truncate font-mono text-[11px] text-gray-500 dark:text-gray-400">
+                          {row.handle}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </div>
+      </div>
+
+      {error && collections.length > 0 ? (
+        <p className="text-xs text-amber-700 dark:text-amber-300">{error}</p>
+      ) : null}
+
+      <p className="text-xs text-gray-500 dark:text-gray-400">
+        Select one or more custom collections. On Create on Shopify, the product is added to these collections.
+      </p>
+
+      {/* Keep unknown saved handles selectable until Shopify list loads or if missing from store */}
+      {selectedHandles.some((h) => !titleByHandle.has(h)) && loadedOnce ? (
+        <p className="text-xs text-amber-700 dark:text-amber-300">
+          Some saved handles are not in the current Shopify list:{' '}
+          <span className="font-mono">
+            {selectedHandles.filter((h) => !titleByHandle.has(h)).join(', ')}
+          </span>
+          . They stay selected until you remove them.
+        </p>
+      ) : null}
+    </div>
+  )
+}
