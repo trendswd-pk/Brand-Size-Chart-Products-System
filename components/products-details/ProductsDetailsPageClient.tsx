@@ -1290,7 +1290,8 @@ export default function ProductsDetailsPageClient() {
                       <div className="min-w-0 text-sm text-emerald-900 dark:text-emerald-100">
                         <p className="font-medium">Product created successfully.</p>
                         <p className="mt-1 text-emerald-800 dark:text-emerald-200">
-                          Your product was created on Shopify as a draft. Review and publish it from Shopify Admin when ready.
+                          Created as <strong>Draft</strong> with sales channels enabled. Set status to Active in Shopify
+                          Admin when ready to go live.
                         </p>
                       </div>
                     </div>
@@ -1300,6 +1301,20 @@ export default function ProductsDetailsPageClient() {
                         ? '; linked size chart status set to Updated.'
                         : '.'}
                     </p>
+                    {shopifyCreateModal.result.publicationsEnabled &&
+                    shopifyCreateModal.result.publicationsEnabled.length > 0 ? (
+                      <p className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">
+                        Sales channels enabled:{' '}
+                        <span className="font-mono">
+                          {shopifyCreateModal.result.publicationsEnabled.join(', ')}
+                        </span>
+                      </p>
+                    ) : null}
+                    {shopifyCreateModal.result.publicationsWarning ? (
+                      <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+                        {shopifyCreateModal.result.publicationsWarning}
+                      </p>
+                    ) : null}
                     {shopifyCreateModal.result.collectionsJoined &&
                     shopifyCreateModal.result.collectionsJoined.length > 0 ? (
                       <p className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">

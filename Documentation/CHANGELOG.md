@@ -18,6 +18,7 @@ All notable changes to Trends WD Size Chart System are documented here.
 - Products Details: **Load collection** also searches Shopify products (type 2+ characters) and copies that product’s collection handles into the form — not only products already on this page.
 - Products Details: **Load collection** menu uses **This page** / **Shopify** tabs to choose where to pick a product for copying collections.
 - Products Details: new product forms (and Duplicate / Load collection on create) pre-select the **New Arrival** (`new-arrival`) collection so it does not need to be chosen every time.
+- Products Details: **Create on Shopify** keeps Status **Draft** and auto-enables all sales channels / catalogs (Publishing), so channels do not need to be turned on manually in Shopify Admin.
 
 ### Fixed
 - Products Details: size chart auto-match uses the number after the last letter (`K2P16551` → `16551`), not all digits stripped (`216551`), so charts like article `16551` link correctly.

@@ -400,7 +400,7 @@ export default function ProductEntryForm({
     if (posStockDetailsSeedRef.current === itemCode) return
 
     const isEditingSameItemCode =
-      Boolean(editing) &&
+      editing != null &&
       editingSeedRef.current === editing.id &&
       String(editing.item_code ?? '').trim() === itemCode
 

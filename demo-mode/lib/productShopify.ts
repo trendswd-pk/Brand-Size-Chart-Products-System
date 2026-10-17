@@ -43,6 +43,7 @@ export async function createProductOnShopify(
     adminUrl: '#',
     sizeChartMetafield: hasSizeChart ? 'set' : 'skipped',
     sizeChartImageUrl: hasSizeChart ? 'https://cdn.shopify.com/demo-size-chart.png' : null,
+    publicationsEnabled: ['Online Store', 'Point of Sale', 'Shop'],
     productStatus: PRODUCT_STATUS.updated,
     sizeChartStatus,
   }

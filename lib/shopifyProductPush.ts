@@ -77,6 +77,39 @@ const PRODUCT_UPDATE_MUTATION = `
   }
 `
 
+const PUBLICATIONS_QUERY = `
+  query ShopifyPublications($cursor: String) {
+    publications(first: 50, after: $cursor) {
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+      edges {
+        node {
+          id
+          name
+        }
+      }
+    }
+  }
+`
+
+const PUBLISHABLE_PUBLISH_MUTATION = `
+  mutation PublishablePublish($id: ID!, $input: [PublicationInput!]!) {
+    publishablePublish(id: $id, input: $input) {
+      publishable {
+        ... on Product {
+          id
+        }
+      }
+      userErrors {
+        field
+        message
+      }
+    }
+  }
+`
+
 type ProductByHandleResponse = {
   productByHandle?: { id?: string | null; handle?: string | null } | null
 }
@@ -105,6 +138,9 @@ export type ShopifyProductCreateResult = {
   collectionsJoined?: string[]
   collectionsMissing?: string[]
   collectionsWarning?: string
+  /** Sales-channel publication names the product was enabled on (product stays DRAFT). */
+  publicationsEnabled?: string[]
+  publicationsWarning?: string
   productStatus?: string
   sizeChartStatus?: string | null
 }
@@ -116,6 +152,22 @@ type CollectionByHandleResponse = {
 type ProductUpdateResponse = {
   productUpdate?: {
     product?: { id?: string | null } | null
+    userErrors?: Array<{ field?: string[] | null; message?: string | null }>
+  }
+}
+
+type PublicationsResponse = {
+  publications?: {
+    pageInfo?: { hasNextPage?: boolean; endCursor?: string | null }
+    edges?: Array<{
+      node?: { id?: string | null; name?: string | null } | null
+    } | null>
+  }
+}
+
+type PublishablePublishResponse = {
+  publishablePublish?: {
+    publishable?: { id?: string | null } | null
     userErrors?: Array<{ field?: string[] | null; message?: string | null }>
   }
 }
@@ -403,6 +455,58 @@ async function joinProductCollections(productId: string, collectionIds: string[]
   }
 }
 
+async function fetchShopifyPublicationIds(): Promise<Array<{ id: string; name: string }>> {
+  const out: Array<{ id: string; name: string }> = []
+  let cursor: string | null = null
+  let pages = 0
+
+  while (pages < 4) {
+    pages += 1
+    const data: PublicationsResponse = await runShopifyGraphql<PublicationsResponse>(
+      PUBLICATIONS_QUERY,
+      { cursor }
+    )
+    for (const edge of data.publications?.edges ?? []) {
+      const id = String(edge?.node?.id ?? '').trim()
+      if (!id) continue
+      out.push({
+        id,
+        name: String(edge?.node?.name ?? '').trim() || id,
+      })
+    }
+    const hasNextPage = Boolean(data.publications?.pageInfo?.hasNextPage)
+    const endCursor: string | null = data.publications?.pageInfo?.endCursor ?? null
+    if (!hasNextPage || !endCursor) break
+    cursor = endCursor
+  }
+
+  return out
+}
+
+/**
+ * Enable the product on all Shopify sales channels / catalogs (Publishing).
+ * Product status stays DRAFT — channels are enabled but the product is not live until Active.
+ */
+async function publishProductToAllSalesChannels(productId: string): Promise<string[]> {
+  const publications = await fetchShopifyPublicationIds()
+  if (publications.length === 0) return []
+
+  const data = await runShopifyGraphql<PublishablePublishResponse>(PUBLISHABLE_PUBLISH_MUTATION, {
+    id: productId,
+    input: publications.map((row) => ({ publicationId: row.id })),
+  })
+
+  const userErrors = data.publishablePublish?.userErrors ?? []
+  if (userErrors.length > 0) {
+    throw new Error(
+      userErrors.map((entry) => entry.message).filter(Boolean).join(' ') ||
+        'Failed to enable Shopify sales channels for the product.'
+    )
+  }
+
+  return publications.map((row) => row.name)
+}
+
 export async function createShopifyProductFromDetail(
   product: ProductDetail,
   options?: { sizeChartImage?: ShopifySizeChartImageInput | null }
@@ -434,6 +538,23 @@ export async function createShopifyProductFromDetail(
     sizeChartMetafield: 'skipped',
     collectionsJoined: [],
     collectionsMissing: [],
+    publicationsEnabled: [],
+  }
+
+  // Keep status DRAFT (set in productSet input) but enable all sales channels / catalogs.
+  try {
+    result.publicationsEnabled = await publishProductToAllSalesChannels(productId)
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err)
+    if (/access denied|ACCESS_DENIED|write_publications|read_publications/i.test(message)) {
+      result.publicationsWarning =
+        'Product was created as Draft, but sales channels could not be enabled. Add read_publications and write_publications on your Shopify app, then reinstall/reauthorize.'
+    } else {
+      result.publicationsWarning =
+        err instanceof Error
+          ? err.message
+          : 'Product was created as Draft, but sales-channel publishing failed.'
+    }
   }
 
   const collectionHandles = parseCollectionHandles(product.collection_handles)
