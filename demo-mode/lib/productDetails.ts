@@ -102,6 +102,9 @@ function parseOptionalId(value: unknown): string | null {
   return raw || null
 }
 
+/** Always pre-selected when creating a new Products Details row. */
+export const DEFAULT_NEW_PRODUCT_COLLECTION_HANDLE = 'new-arrival'
+
 /** Normalize a single Shopify collection handle (lowercase, hyphenated). */
 export function normalizeCollectionHandle(raw: string): string {
   return String(raw ?? '')
@@ -131,6 +134,22 @@ export function parseCollectionHandles(raw: unknown): string[] {
 /** Store collection handles as a stable comma-separated string. */
 export function formatCollectionHandles(raw: unknown): string {
   return parseCollectionHandles(raw).join(', ')
+}
+
+/** Merge required handles into a collection list (required first, then existing unique). */
+export function ensureCollectionHandles(raw: unknown, required: string[]): string {
+  const requiredNorm = required
+    .map((h) => normalizeCollectionHandle(h))
+    .filter(Boolean)
+  const existing = parseCollectionHandles(raw)
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const handle of [...requiredNorm, ...existing]) {
+    if (seen.has(handle)) continue
+    seen.add(handle)
+    out.push(handle)
+  }
+  return out.join(', ')
 }
 
 function rowToProductDetail(row: Record<string, unknown>, garmentTypeRows: GarmentTypeRow[]): ProductDetail {

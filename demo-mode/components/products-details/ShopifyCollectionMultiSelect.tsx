@@ -7,6 +7,11 @@ import {
   type ShopifyCollectionOption,
 } from '@/lib/shopifyCollectionsClient'
 import {
+  searchShopifyProductsWithCollections,
+  type ShopifyProductWithCollections,
+} from '@/lib/shopifyProductsClient'
+import {
+  ensureCollectionHandles,
   formatCollectionHandles,
   parseCollectionHandles,
 } from '@/lib/productDetails'
@@ -31,6 +36,11 @@ type ShopifyCollectionMultiSelectProps = {
   productCollectionSources?: ProductCollectionSource[]
   /** Exclude the product currently being edited from the load list. */
   excludeProductId?: string | null
+  /**
+   * Handles that must stay in the selection after Load collection (e.g. new-arrival on create).
+   * Merged in front of loaded handles; does not block manual remove.
+   */
+  ensureHandles?: string[]
 }
 
 export default function ShopifyCollectionMultiSelect({
@@ -41,6 +51,7 @@ export default function ShopifyCollectionMultiSelect({
   required = false,
   productCollectionSources = [],
   excludeProductId = null,
+  ensureHandles = [],
 }: ShopifyCollectionMultiSelectProps) {
   const [collections, setCollections] = useState<ShopifyCollectionOption[]>([])
   const [loading, setLoading] = useState(false)
@@ -49,6 +60,10 @@ export default function ShopifyCollectionMultiSelect({
   const [loadedOnce, setLoadedOnce] = useState(false)
   const [loadMenuOpen, setLoadMenuOpen] = useState(false)
   const [loadQuery, setLoadQuery] = useState('')
+  const [loadSourceTab, setLoadSourceTab] = useState<'page' | 'shopify'>('page')
+  const [shopifyResults, setShopifyResults] = useState<ShopifyProductWithCollections[]>([])
+  const [shopifyLoading, setShopifyLoading] = useState(false)
+  const [shopifyError, setShopifyError] = useState<string | null>(null)
   const loadMenuRef = useRef<HTMLDivElement>(null)
 
   const selectedHandles = useMemo(() => parseCollectionHandles(value), [value])
@@ -81,6 +96,10 @@ export default function ShopifyCollectionMultiSelect({
     if (!open) {
       setLoadMenuOpen(false)
       setLoadQuery('')
+      setLoadSourceTab('page')
+      setShopifyResults([])
+      setShopifyError(null)
+      setShopifyLoading(false)
     }
   }, [open])
 
@@ -95,6 +114,46 @@ export default function ShopifyCollectionMultiSelect({
     document.addEventListener('mousedown', onPointerDown)
     return () => document.removeEventListener('mousedown', onPointerDown)
   }, [loadMenuOpen])
+
+  useEffect(() => {
+    if (!loadMenuOpen || loadSourceTab !== 'shopify') {
+      setShopifyResults([])
+      setShopifyError(null)
+      setShopifyLoading(false)
+      return
+    }
+    const q = loadQuery.trim()
+    if (q.length < 2) {
+      setShopifyResults([])
+      setShopifyError(null)
+      setShopifyLoading(false)
+      return
+    }
+
+    let cancelled = false
+    setShopifyLoading(true)
+    setShopifyError(null)
+    const timer = window.setTimeout(() => {
+      void searchShopifyProductsWithCollections(q)
+        .then((rows) => {
+          if (cancelled) return
+          setShopifyResults(rows)
+        })
+        .catch((err) => {
+          if (cancelled) return
+          setShopifyResults([])
+          setShopifyError(err instanceof Error ? err.message : 'Shopify search failed.')
+        })
+        .finally(() => {
+          if (!cancelled) setShopifyLoading(false)
+        })
+    }, 300)
+
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+    }
+  }, [loadMenuOpen, loadSourceTab, loadQuery])
 
   const loadSources = useMemo(() => {
     const exclude = String(excludeProductId ?? '').trim()
@@ -158,14 +217,34 @@ export default function ShopifyCollectionMultiSelect({
     onChange('')
   }
 
-  const applyFromProduct = (row: ProductCollectionSource) => {
-    if (disabled) return
-    const handles = formatCollectionHandles(row.collection_handles)
-    if (!handles) return
-    onChange(handles)
+  const closeLoadMenu = () => {
     setLoadMenuOpen(false)
     setLoadQuery('')
+    setLoadSourceTab('page')
+    setShopifyResults([])
+    setShopifyError(null)
   }
+
+  const applyLoadedHandles = (raw: unknown) => {
+    if (disabled) return
+    const handles =
+      ensureHandles.length > 0
+        ? ensureCollectionHandles(raw, ensureHandles)
+        : formatCollectionHandles(raw)
+    if (!handles) return
+    onChange(handles)
+    closeLoadMenu()
+  }
+
+  const applyFromProduct = (row: ProductCollectionSource) => {
+    applyLoadedHandles(row.collection_handles)
+  }
+
+  const applyFromShopifyProduct = (row: ShopifyProductWithCollections) => {
+    applyLoadedHandles(row.collection_handles.join(', '))
+  }
+
+  const shopifySearchReady = loadQuery.trim().length >= 2
 
   return (
     <div className="min-w-0 space-y-2">
@@ -193,13 +272,9 @@ export default function ShopifyCollectionMultiSelect({
             <button
               type="button"
               onClick={() => setLoadMenuOpen((prev) => !prev)}
-              disabled={disabled || loadSources.length === 0}
+              disabled={disabled}
               className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-primary-700 hover:bg-primary-50 focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:text-primary-300 dark:hover:bg-primary-900/30"
-              title={
-                loadSources.length === 0
-                  ? 'No other products on this page have collections yet'
-                  : 'Copy collections from another product on this page'
-              }
+              title="Copy collections from another product on this page or search Shopify"
             >
               <FolderInput className="h-3.5 w-3.5" aria-hidden />
               Load collection
@@ -207,53 +282,144 @@ export default function ShopifyCollectionMultiSelect({
             {loadMenuOpen ? (
               <div className="absolute right-0 z-20 mt-1 w-[min(22rem,calc(100vw-3rem))] overflow-hidden rounded-md border border-gray-200 bg-white shadow-lg dark:border-gray-600 dark:bg-gray-800">
                 <div className="border-b border-gray-200 px-2.5 py-2 dark:border-gray-600">
-                  <p className="mb-1.5 text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
-                    From products on this page
-                  </p>
+                  <div
+                    className="mb-1.5 grid grid-cols-2 gap-1 rounded-md bg-gray-100 p-0.5 dark:bg-gray-700/80"
+                    role="tablist"
+                    aria-label="Collection source"
+                  >
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={loadSourceTab === 'page'}
+                      onClick={() => {
+                        setLoadSourceTab('page')
+                        setLoadQuery('')
+                      }}
+                      className={`rounded px-2 py-1 text-[11px] font-semibold uppercase tracking-wide transition-colors focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-500 ${
+                        loadSourceTab === 'page'
+                          ? 'bg-white text-primary-700 shadow-sm dark:bg-gray-800 dark:text-primary-300'
+                          : 'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200'
+                      }`}
+                    >
+                      This page
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={loadSourceTab === 'shopify'}
+                      onClick={() => {
+                        setLoadSourceTab('shopify')
+                        setLoadQuery('')
+                      }}
+                      className={`rounded px-2 py-1 text-[11px] font-semibold uppercase tracking-wide transition-colors focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-500 ${
+                        loadSourceTab === 'shopify'
+                          ? 'bg-white text-primary-700 shadow-sm dark:bg-gray-800 dark:text-primary-300'
+                          : 'text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200'
+                      }`}
+                    >
+                      Shopify
+                    </button>
+                  </div>
                   <div className="flex items-center gap-2 rounded-md border border-gray-200 bg-gray-50 px-2 py-1.5 dark:border-gray-600 dark:bg-gray-700/50">
                     <Search className="h-3.5 w-3.5 shrink-0 text-gray-400" aria-hidden />
                     <input
                       type="search"
                       value={loadQuery}
                       onChange={(e) => setLoadQuery(e.target.value)}
-                      placeholder="Search title or item code…"
+                      placeholder={
+                        loadSourceTab === 'shopify'
+                          ? 'Search Shopify products…'
+                          : 'Search title or item code…'
+                      }
                       className="min-w-0 flex-1 bg-transparent text-xs text-gray-900 placeholder:text-gray-400 focus:outline-none dark:text-gray-100"
                       autoComplete="off"
                     />
                   </div>
                 </div>
-                <ul className="max-h-56 overflow-y-auto overscroll-contain py-1">
-                  {filteredLoadSources.length === 0 ? (
-                    <li className="px-3 py-4 text-center text-xs text-gray-500 dark:text-gray-400">
-                      No matching products with collections.
-                    </li>
-                  ) : (
-                    filteredLoadSources.map((row) => {
-                      const handles = parseCollectionHandles(row.collection_handles)
-                      return (
-                        <li key={row.id}>
-                          <button
-                            type="button"
-                            onClick={() => applyFromProduct(row)}
-                            className="flex w-full flex-col gap-0.5 px-3 py-2 text-left hover:bg-primary-50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-500 dark:hover:bg-primary-900/20"
-                          >
-                            <span className="truncate text-sm font-medium text-gray-900 dark:text-gray-100">
-                              {row.title || row.item_code || 'Untitled product'}
-                            </span>
-                            <span className="truncate text-[11px] text-gray-500 dark:text-gray-400">
-                              {row.item_code ? `${row.item_code} · ` : ''}
-                              {handles.length} collection{handles.length === 1 ? '' : 's'}
-                            </span>
-                            <span className="truncate font-mono text-[10px] text-gray-400 dark:text-gray-500">
-                              {handles.slice(0, 4).join(', ')}
-                              {handles.length > 4 ? '…' : ''}
-                            </span>
-                          </button>
+                <div className="max-h-72 overflow-y-auto overscroll-contain">
+                  {loadSourceTab === 'page' ? (
+                    <ul className="py-1" role="tabpanel">
+                      {filteredLoadSources.length === 0 ? (
+                        <li className="px-3 py-3 text-center text-xs text-gray-500 dark:text-gray-400">
+                          {loadSources.length === 0
+                            ? 'No products on this page have collections yet.'
+                            : 'No matching products on this page.'}
                         </li>
-                      )
-                    })
+                      ) : (
+                        filteredLoadSources.map((row) => {
+                          const handles = parseCollectionHandles(row.collection_handles)
+                          return (
+                            <li key={row.id}>
+                              <button
+                                type="button"
+                                onClick={() => applyFromProduct(row)}
+                                className="flex w-full flex-col gap-0.5 px-3 py-2 text-left hover:bg-primary-50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-500 dark:hover:bg-primary-900/20"
+                              >
+                                <span className="truncate text-sm font-medium text-gray-900 dark:text-gray-100">
+                                  {row.title || row.item_code || 'Untitled product'}
+                                </span>
+                                <span className="truncate text-[11px] text-gray-500 dark:text-gray-400">
+                                  {row.item_code ? `${row.item_code} · ` : ''}
+                                  {handles.length} collection{handles.length === 1 ? '' : 's'}
+                                </span>
+                                <span className="truncate font-mono text-[10px] text-gray-400 dark:text-gray-500">
+                                  {handles.slice(0, 4).join(', ')}
+                                  {handles.length > 4 ? '…' : ''}
+                                </span>
+                              </button>
+                            </li>
+                          )
+                        })
+                      )}
+                    </ul>
+                  ) : (
+                    <ul className="py-1" role="tabpanel">
+                      {!shopifySearchReady ? (
+                        <li className="px-3 py-3 text-center text-xs text-gray-500 dark:text-gray-400">
+                          Type at least 2 characters to search Shopify products.
+                        </li>
+                      ) : shopifyLoading ? (
+                        <li className="flex items-center justify-center gap-2 px-3 py-4 text-xs text-gray-500 dark:text-gray-400">
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                          Searching Shopify…
+                        </li>
+                      ) : shopifyError ? (
+                        <li className="px-3 py-3 text-center text-xs text-red-600 dark:text-red-400">
+                          {shopifyError}
+                        </li>
+                      ) : shopifyResults.length === 0 ? (
+                        <li className="px-3 py-3 text-center text-xs text-gray-500 dark:text-gray-400">
+                          No Shopify products with collections match this search.
+                        </li>
+                      ) : (
+                        shopifyResults.map((row) => {
+                          const handles = row.collection_handles
+                          return (
+                            <li key={row.id}>
+                              <button
+                                type="button"
+                                onClick={() => applyFromShopifyProduct(row)}
+                                className="flex w-full flex-col gap-0.5 px-3 py-2 text-left hover:bg-primary-50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary-500 dark:hover:bg-primary-900/20"
+                              >
+                                <span className="truncate text-sm font-medium text-gray-900 dark:text-gray-100">
+                                  {row.title || row.handle || 'Untitled product'}
+                                </span>
+                                <span className="truncate text-[11px] text-gray-500 dark:text-gray-400">
+                                  {row.handle ? `${row.handle} · ` : ''}
+                                  {handles.length} collection{handles.length === 1 ? '' : 's'}
+                                </span>
+                                <span className="truncate font-mono text-[10px] text-gray-400 dark:text-gray-500">
+                                  {handles.slice(0, 4).join(', ')}
+                                  {handles.length > 4 ? '…' : ''}
+                                </span>
+                              </button>
+                            </li>
+                          )
+                        })
+                      )}
+                    </ul>
                   )}
-                </ul>
+                </div>
               </div>
             ) : null}
           </div>
@@ -405,8 +571,9 @@ export default function ShopifyCollectionMultiSelect({
       ) : null}
 
       <p className="text-xs text-gray-500 dark:text-gray-400">
-        Select collections from Shopify, or use <strong>Load collection</strong> to copy the set already saved on
-        another product from this page. On Create on Shopify, the product is added to these collections.
+        Select collections from Shopify, or use <strong>Load collection</strong> with the{' '}
+        <strong>This page</strong> / <strong>Shopify</strong> tabs to copy collections from another product.
+        On Create on Shopify, the product is added to these collections.
       </p>
 
       {/* Keep unknown saved handles selectable until Shopify list loads or if missing from store */}

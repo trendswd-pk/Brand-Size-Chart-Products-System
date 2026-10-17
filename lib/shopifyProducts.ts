@@ -9,6 +9,10 @@ export type ShopifyProductOption = {
   status: string
 }
 
+export type ShopifyProductWithCollections = ShopifyProductOption & {
+  collection_handles: string[]
+}
+
 const PRODUCTS_SEARCH_QUERY = `
   query ShopifyProductsSearch($query: String, $cursor: String) {
     products(first: 50, after: $cursor, query: $query, sortKey: TITLE) {
@@ -122,6 +126,110 @@ export async function fetchShopifyProductOptions(search = ''): Promise<ShopifyPr
     if (!hasNextPage || !endCursor) break
     // Without a search term, one page (50) is enough for the picker.
     if (!query) break
+    cursor = endCursor
+  }
+
+  return out
+}
+
+const PRODUCTS_WITH_COLLECTIONS_QUERY = `
+  query ShopifyProductsWithCollections($query: String, $cursor: String) {
+    products(first: 25, after: $cursor, query: $query, sortKey: UPDATED_AT, reverse: true) {
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+      edges {
+        node {
+          id
+          title
+          handle
+          status
+          collections(first: 50) {
+            edges {
+              node {
+                handle
+                title
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+`
+
+type ProductsWithCollectionsResponse = {
+  products?: {
+    pageInfo?: { hasNextPage?: boolean; endCursor?: string | null }
+    edges?: Array<{
+      node?: {
+        id?: string | null
+        title?: string | null
+        handle?: string | null
+        status?: string | null
+        collections?: {
+          edges?: Array<{
+            node?: { handle?: string | null; title?: string | null } | null
+          } | null>
+        } | null
+      } | null
+    } | null>
+  }
+}
+
+/**
+ * Search Shopify products and return those that already have custom collections,
+ * for copying collection handles into Products Details.
+ */
+export async function fetchShopifyProductsWithCollections(
+  search = ''
+): Promise<ShopifyProductWithCollections[]> {
+  const q = search.trim()
+  if (!q) return []
+
+  const out: ShopifyProductWithCollections[] = []
+  let cursor: string | null = null
+  let pages = 0
+  const query = buildProductSearchQuery(q)
+
+  while (pages < 3) {
+    pages += 1
+    const data: ProductsWithCollectionsResponse = await runShopifyGraphql<ProductsWithCollectionsResponse>(
+      PRODUCTS_WITH_COLLECTIONS_QUERY,
+      {
+        query: query ?? null,
+        cursor,
+      }
+    )
+
+    for (const edge of data.products?.edges ?? []) {
+      const node = edge?.node
+      const id = String(node?.id ?? '').trim()
+      if (!id) continue
+      const handles: string[] = []
+      const seen = new Set<string>()
+      for (const collectionEdge of node?.collections?.edges ?? []) {
+        const handle = String(collectionEdge?.node?.handle ?? '')
+          .trim()
+          .toLowerCase()
+        if (!handle || seen.has(handle)) continue
+        seen.add(handle)
+        handles.push(handle)
+      }
+      if (handles.length === 0) continue
+      out.push({
+        id,
+        title: String(node?.title ?? '').trim() || id,
+        handle: String(node?.handle ?? '').trim(),
+        status: String(node?.status ?? '').trim() || 'UNKNOWN',
+        collection_handles: handles,
+      })
+    }
+
+    const hasNextPage = Boolean(data.products?.pageInfo?.hasNextPage)
+    const endCursor = data.products?.pageInfo?.endCursor ?? null
+    if (!hasNextPage || !endCursor) break
     cursor = endCursor
   }
 

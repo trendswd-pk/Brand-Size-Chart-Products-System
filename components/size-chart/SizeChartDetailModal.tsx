@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { X } from 'lucide-react'
+import { Store, Wand2, X } from 'lucide-react'
 import { useMeasurementFields } from '@/context/MeasurementFieldsContext'
 import { formatDisplayDate } from '@/lib/dateFormat'
 import {
@@ -38,6 +38,13 @@ type SizeChartDetailModalProps = {
   sizeLabels: string[]
   garmentTypeOptions: GarmentTypeRow[]
   onClose: () => void
+  /** Extra overlay classes (e.g. `!z-[60]` when stacked above another modal). */
+  overlayClassName?: string
+  /** When set, WAIST Defaults is shown and persists defaults for the active garment. */
+  onApplyWaistDefaults?: (chart: SizeChart, garmentType: GarmentType) => Promise<void> | void
+  applyingWaistDefaults?: boolean
+  /** Opens the existing Update at Shopify product picker for this chart. */
+  onUpdateAtShopify?: (chart: SizeChart) => void
 }
 
 type DetailSection = {
@@ -62,8 +69,10 @@ function buildDetailSections(
         if (String(value).trim()) keysWithData.add(key)
       }
     }
+    // Women charts can show an empty WAIST row so the Defaults button is reachable.
+    const includeEmptyWaist = chart.category === 'women'
     const fields = catalogFields
-      .filter((f) => keysWithData.has(f.key))
+      .filter((f) => keysWithData.has(f.key) || (includeEmptyWaist && f.key === 'waist'))
       .map((f) => ({ key: f.key, label: f.label }))
     return { type: gt, sizes, fields }
   })
@@ -82,6 +91,10 @@ export default function SizeChartDetailModal({
   sizeLabels,
   garmentTypeOptions,
   onClose,
+  overlayClassName = '',
+  onApplyWaistDefaults,
+  applyingWaistDefaults = false,
+  onUpdateAtShopify,
 }: SizeChartDetailModalProps) {
   const { catalog } = useMeasurementFields()
   const [activeGarmentTab, setActiveGarmentTab] = useState<GarmentType | null>(null)
@@ -107,7 +120,7 @@ export default function SizeChartDetailModal({
 
   return (
     <div
-      className={sizeChartFormOverlayClass}
+      className={`${sizeChartFormOverlayClass} ${overlayClassName}`.trim()}
       role="dialog"
       aria-modal="true"
       aria-labelledby="size-chart-detail-title"
@@ -128,7 +141,18 @@ export default function SizeChartDetailModal({
               <span> · Updated {formatDisplayDate(chart.updated_at)}</span>
             </p>
           </div>
-          <div className="flex shrink-0 items-start gap-2">
+          <div className="flex shrink-0 flex-wrap items-start justify-end gap-2">
+            {onUpdateAtShopify ? (
+              <button
+                type="button"
+                onClick={() => onUpdateAtShopify(chart)}
+                className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-white/25 focus:outline-none focus:ring-2 focus:ring-white/50"
+                title="Upload this size chart PNG to selected Shopify products"
+              >
+                <Store className="h-3.5 w-3.5" aria-hidden />
+                Update at Shopify
+              </button>
+            ) : null}
             <div className="flex min-w-[88px] flex-col items-center">
               <span
                 className={`rounded-full px-3 py-1.5 text-xs font-semibold shadow-sm ${statusBadgeClass(status)}`}
@@ -199,7 +223,23 @@ export default function SizeChartDetailModal({
                           {activeSection.fields.map((field, rowIdx) => (
                             <tr key={field.key} className={sizeChartBodyRowClass(rowIdx)}>
                               <th scope="row" className={sizeChartStickyMeasureClass(rowIdx)}>
-                                {field.label}
+                                <div className="flex items-center justify-between gap-1.5">
+                                  <span className="min-w-0 truncate">{field.label}</span>
+                                  {field.key === 'waist' && onApplyWaistDefaults ? (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        void onApplyWaistDefaults(chart, activeSection.type)
+                                      }
+                                      disabled={applyingWaistDefaults}
+                                      title="Fill default waist: S 28-30, M 30-32, L 32-34, XL 34-36"
+                                      className="inline-flex shrink-0 items-center gap-0.5 rounded border border-gray-300 bg-white px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary-700 hover:bg-primary-50 focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:opacity-50 dark:border-gray-500 dark:bg-gray-700 dark:text-primary-300 dark:hover:bg-primary-900/30"
+                                    >
+                                      <Wand2 className="h-3 w-3" aria-hidden />
+                                      {applyingWaistDefaults ? 'Saving…' : 'Defaults'}
+                                    </button>
+                                  ) : null}
+                                </div>
                               </th>
                               {activeSection.sizes.map((size) => {
                                 const value =

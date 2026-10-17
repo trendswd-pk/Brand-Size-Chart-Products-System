@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Settings2 } from 'lucide-react'
+import { Settings2, Wand2 } from 'lucide-react'
 import {
   emptyFullMeasurements,
   garmentTypeLabel,
@@ -48,6 +48,7 @@ import {
   sizeChartTheadRowClass,
 } from '@/components/size-chart/sizeChartStyles'
 import { defaultNewChartGarmentState } from '@/lib/sizeChartFormDefaults'
+import { applyWaistDefaultsToMeasurements } from '@/lib/sizeChartWaistDefaults'
 
 const articleInputClass = sizeChartFieldInputClass
 const inputClass = sizeChartInputClass
@@ -475,6 +476,20 @@ export default function SizeChartEntryForm({
     }))
   }, [])
 
+  const applyWaistDefaults = useCallback((garment: GarmentType, sizes: string[]) => {
+    const filledKeys = sizes
+      .filter((size) => Boolean(size.trim()))
+      .map((size) => measurementCellKey(garment, size, 'waist'))
+    setMeasurements((prev) => applyWaistDefaultsToMeasurements(prev, garment, sizes))
+    if (filledKeys.length === 0) return
+    setInvalidMeasurementCells((prev) => {
+      if (prev.size === 0) return prev
+      const next = new Set(prev)
+      for (const key of filledKeys) next.delete(key)
+      return next
+    })
+  }, [])
+
   const measurementSections = useMemo(() => {
     return garmentTabs.map((gt) => {
       const fieldKeys = selectedMeasurementFields[gt] ?? []
@@ -712,7 +727,23 @@ export default function SizeChartEntryForm({
                               {activeSection.fields.map((field, rowIdx) => (
                                 <tr key={field.key} className={sizeChartBodyRowClass(rowIdx)}>
                                   <th scope="row" className={sizeChartStickyMeasureClass(rowIdx)}>
-                                    {field.label}
+                                    <div className="flex items-center justify-between gap-1.5">
+                                      <span className="min-w-0 truncate">{field.label}</span>
+                                      {field.key === 'waist' && category === 'women' ? (
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            applyWaistDefaults(activeSection.type, activeSection.sizes)
+                                          }
+                                          disabled={submitting}
+                                          title="Fill default waist: S 28-30, M 30-32, L 32-34, XL 34-36"
+                                          className="inline-flex shrink-0 items-center gap-0.5 rounded border border-gray-300 bg-white px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary-700 hover:bg-primary-50 focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:opacity-50 dark:border-gray-500 dark:bg-gray-700 dark:text-primary-300 dark:hover:bg-primary-900/30"
+                                        >
+                                          <Wand2 className="h-3 w-3" aria-hidden />
+                                          Defaults
+                                        </button>
+                                      ) : null}
+                                    </div>
                                   </th>
                                   {activeSection.sizes.map((size) => {
                                     const cellKey = measurementCellKey(activeSection.type, size, field.key)

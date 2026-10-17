@@ -49,10 +49,12 @@ import {
   allSizesInChart,
   updateSizeChart,
   updateSizeChartStatus,
+  type GarmentType,
   type SizeChart,
   type SizeChartCategory,
   type SizeChartStatus,
 } from '@/lib/sizeCharts'
+import { applyWaistDefaultsToMeasurements } from '@/lib/sizeChartWaistDefaults'
 
 function sizeChartStatusBadgeClass(status: SizeChartStatus): string {
   const base = 'inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold'
@@ -107,6 +109,7 @@ export default function SizeChartListPage({
   const [deleteTarget, setDeleteTarget] = useState<SizeChart | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [detailChart, setDetailChart] = useState<SizeChart | null>(null)
+  const [applyingWaistDefaults, setApplyingWaistDefaults] = useState(false)
   const [statusTarget, setStatusTarget] = useState<SizeChart | null>(null)
   const [statusUpdating, setStatusUpdating] = useState(false)
   const [shopifyUpdateTarget, setShopifyUpdateTarget] = useState<SizeChart | null>(null)
@@ -267,6 +270,26 @@ export default function SizeChartListPage({
       reload()
     } finally {
       setSubmitting(false)
+    }
+  }
+
+  const handleApplyWaistDefaults = async (chart: SizeChart, garmentType: GarmentType) => {
+    if (!allowEdit || applyingWaistDefaults) return
+    setApplyingWaistDefaults(true)
+    try {
+      const sizes = chart.selected_sizes[garmentType] ?? []
+      const measurements = applyWaistDefaultsToMeasurements(chart.measurements, garmentType, sizes)
+      const updated = await updateSizeChart(chart.id, {
+        article_code: chart.article_code,
+        category,
+        garment_types: chart.garment_types,
+        selected_sizes: chart.selected_sizes,
+        measurements,
+      })
+      setDetailChart(updated)
+      reload()
+    } finally {
+      setApplyingWaistDefaults(false)
     }
   }
 
@@ -702,6 +725,16 @@ export default function SizeChartListPage({
         sizeLabels={sizeLabels}
         garmentTypeOptions={garmentTypeRows}
         onClose={() => setDetailChart(null)}
+        onApplyWaistDefaults={allowEdit && category === 'women' ? handleApplyWaistDefaults : undefined}
+        applyingWaistDefaults={applyingWaistDefaults}
+        onUpdateAtShopify={
+          allowEdit
+            ? (chart) => {
+                setDetailChart(null)
+                setShopifyUpdateTarget(chart)
+              }
+            : undefined
+        }
       />
 
       <SizeChartEntryForm

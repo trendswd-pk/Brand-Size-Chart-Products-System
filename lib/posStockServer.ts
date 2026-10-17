@@ -84,6 +84,46 @@ export async function fetchAllPosStockServer(): Promise<PosStockItem[]> {
   return pages.flatMap((page) => (page.data ?? []).map((row) => rowToPosStockItem(row as Record<string, unknown>)))
 }
 
+/**
+ * Unique POS Stock Name values matching a search query (server-side, light select).
+ * Used by product Item Code typeahead so the full stock table is never loaded in the browser.
+ */
+export async function searchUniquePosStockNamesServer(
+  query: string,
+  limit = 40
+): Promise<string[]> {
+  const q = String(query ?? '').trim()
+  if (!q) return []
+
+  const safeLimit = Math.min(Math.max(Math.trunc(limit) || 40, 1), 80)
+  // Over-fetch rows so uniqueness still yields enough options.
+  const fetchLimit = Math.min(safeLimit * 10, 400)
+  const escaped = q.replace(/\\/g, '\\\\').replace(/%/g, '\\%').replace(/_/g, '\\_')
+
+  const admin = getSupabaseAdmin()
+  const { data, error } = await admin
+    .from('pos_stock')
+    .select('name')
+    .ilike('name', `%${escaped}%`)
+    .order('name', { ascending: true })
+    .limit(fetchLimit)
+
+  if (error) throw new Error(error.message)
+
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const row of data ?? []) {
+    const name = parseOptionalText(row.name)
+    if (!name) continue
+    const key = name.toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    out.push(name)
+    if (out.length >= safeLimit) break
+  }
+  return out
+}
+
 export type PosStockShopifyStatusRow = {
   id: string
   shopify_status: string

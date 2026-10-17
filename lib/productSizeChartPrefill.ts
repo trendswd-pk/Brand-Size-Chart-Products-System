@@ -2,6 +2,57 @@ import type { ProductDescriptionData } from '@/lib/productDescriptionHtml'
 import type { SizeChart } from '@/lib/sizeCharts'
 import { normalizeSizeLabel, type GarmentTypeRow } from '@/lib/sizeVariants'
 
+/**
+ * Digits for chart/title matching from the pre-dash token:
+ * - digits-only → as-is
+ * - has letters → only the number after the last letter (e.g. `K2P16551` → `16551`, not `216551`)
+ */
+export function itemCodeTrailingNumber(itemCode: string): string {
+  const raw = String(itemCode ?? '').trim()
+  if (!raw) return ''
+  const head = (raw.split('-')[0] ?? '').trim()
+  if (!head) return ''
+  if (/^\d+$/.test(head)) return head
+  return head.match(/[A-Za-z](\d+)$/)?.[1] ?? ''
+}
+
+/**
+ * Search keys for linking a product Item Code / POS Name to a size chart article code.
+ * Order: full name → token before first dash → trailing number after last letter.
+ * e.g. `K2P16551-IG-KD` → `K2P16551-IG-KD`, `K2P16551`, `16551`
+ */
+export function itemCodeSizeChartSearchKeys(itemCode: string): string[] {
+  const raw = String(itemCode ?? '').trim()
+  if (!raw) return []
+  const keys: string[] = []
+  const add = (value: string) => {
+    const trimmed = value.trim()
+    if (!trimmed) return
+    const norm = trimmed.toUpperCase()
+    if (keys.some((key) => key.toUpperCase() === norm)) return
+    keys.push(trimmed)
+  }
+  add(raw)
+  const head = raw.split('-')[0] ?? ''
+  add(head)
+  add(itemCodeTrailingNumber(raw))
+  return keys
+}
+
+/** First exact article_code match (case-insensitive) for the item-code search keys. */
+export function findSizeChartForItemCode<T extends { id: string; article_code: string }>(
+  charts: T[],
+  itemCode: string
+): T | null {
+  const keys = itemCodeSizeChartSearchKeys(itemCode).map((key) => key.toUpperCase())
+  if (keys.length === 0 || charts.length === 0) return null
+  for (const key of keys) {
+    const match = charts.find((chart) => chart.article_code.trim().toUpperCase() === key)
+    if (match) return match
+  }
+  return null
+}
+
 /** Prefer classic Small (`S`), then `XS`, then the smallest selected label. */
 export function resolveSmallSizeLabel(selectedSizes: string[]): string | null {
   const sizes = [...new Set(selectedSizes.map((s) => normalizeSizeLabel(s)).filter(Boolean))]

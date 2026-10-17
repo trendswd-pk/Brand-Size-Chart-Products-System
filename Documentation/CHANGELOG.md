@@ -2,6 +2,30 @@
 
 All notable changes to Trends WD Size Chart System are documented here.
 
+## [1.0.2] — 2026-10-17
+
+### Added
+- Size Chart form: **Defaults** button on the WAIST measurement row fills S `28-30`, M `30-32`, L `32-34`, XL `34-36` for the selected sizes on that garment tab (Women charts only).
+- Size Chart preview: the same WAIST **Defaults** button is available on Women charts (saves S/M/L/XL defaults for the active garment when the user can edit); hidden on Kids charts.
+- Size Chart preview: **Update at Shopify** button in the header opens the product picker to push the chart PNG to selected Shopify products.
+- Products Details: Item Code is a searchable dropdown of unique POS Stock **Name** values (select directly without opening POS Stock).
+- Products Details: Item Code typeahead searches POS Stock names as you type (debounced, min 2 characters) instead of loading the full name list up front.
+- Products Details: **View chart** link beside Size Chart opens the linked size chart preview on top of the product form (product form stays open).
+- Products Details: Women size chart preview from **View chart** includes the WAIST **Defaults** button (saves S/M/L/XL defaults on the chart).
+- Products Details: selecting an Item Code auto-links a Size Chart in the same category by matching article code — full name, then prefix before the first dash, then digits only (e.g. `K2P16551-IG-KD` → `16551`); manual selection remains available.
+- Products Details: auto title uses a short code from Item Code — segment before the first dash; digits-only kept as-is, otherwise only the number after the last letter (e.g. `K2P16551-IG-KD` → `16551`).
+- Products Details: auto title skips the first word of Type (e.g. `Kids Wear` → `Wear`); single-word types stay as-is.
+- Products Details: **Load collection** also searches Shopify products (type 2+ characters) and copies that product’s collection handles into the form — not only products already on this page.
+- Products Details: **Load collection** menu uses **This page** / **Shopify** tabs to choose where to pick a product for copying collections.
+- Products Details: new product forms (and Duplicate / Load collection on create) pre-select the **New Arrival** (`new-arrival`) collection so it does not need to be chosen every time.
+
+### Fixed
+- Products Details: size chart auto-match uses the number after the last letter (`K2P16551` → `16551`), not all digits stripped (`216551`), so charts like article `16551` link correctly.
+- Products Details: size chart auto-prefill no longer overwrites a saved or edited Description on Edit / rematch; Description is only filled on first auto-link (new product) or when Size Chart is changed manually.
+
+### Changed
+- Products Details: opening **Edit** re-fetches Retail Price and Discount % from POS Stock for the item code (Sale Price recalculates). If the item is not found in POS Stock, the previously saved prices stay unchanged.
+
 ## [1.0.1] — 2026-10-15
 
 ### Added

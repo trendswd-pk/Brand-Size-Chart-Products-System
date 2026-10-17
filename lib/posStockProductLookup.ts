@@ -85,6 +85,37 @@ function uniqueNonEmptyValues(values: string[]): string[] {
   return out
 }
 
+/** Unique POS Stock Name values (case-insensitive), sorted for dropdowns. */
+export function uniquePosStockNames(items: PosStockItem[]): string[] {
+  return uniqueNonEmptyValues(items.map((item) => item.name)).sort((a, b) =>
+    a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true })
+  )
+}
+
+export async function fetchUniquePosStockNames(options?: { force?: boolean }): Promise<string[]> {
+  const items = await fetchPosStockItemsForLookup({ force: options?.force })
+  return uniquePosStockNames(items)
+}
+
+/** Typeahead: unique POS Stock names matching `query` (server search — no full table download). */
+export async function searchUniquePosStockNames(query: string, limit = 40): Promise<string[]> {
+  const q = String(query ?? '').trim()
+  if (!q) return []
+  const res = await fetch(
+    `/api/pos-stock/names?q=${encodeURIComponent(q)}&limit=${Math.min(Math.max(limit, 1), 80)}`,
+    {
+      method: 'GET',
+      credentials: 'include',
+      cache: 'no-store',
+    }
+  )
+  const payload = (await res.json().catch(() => ({}))) as { names?: string[]; error?: string }
+  if (!res.ok || !Array.isArray(payload.names)) {
+    throw new Error(payload.error || 'Failed to search POS Stock names.')
+  }
+  return payload.names
+}
+
 /**
  * Color code from POS SKU: segment immediately before the trailing size.
  * e.g. `K2P16546-IG-KD-FTF-N.BLU-L` → `N.BLU` (last = size `L` / `22` / `26`…).
@@ -142,10 +173,13 @@ export function summarizePosStockByName(items: PosStockItem[], itemCode: string)
   }
 }
 
-export async function lookupPosStockByItemCode(itemCode: string): Promise<PosStockNameMatchSummary | null> {
+export async function lookupPosStockByItemCode(
+  itemCode: string,
+  options?: { force?: boolean }
+): Promise<PosStockNameMatchSummary | null> {
   const trimmed = itemCode.trim()
   if (!trimmed) return null
-  const items = await fetchPosStockItemsForLookup()
+  const items = await fetchPosStockItemsForLookup({ force: options?.force })
   return summarizePosStockByName(items, trimmed)
 }
 

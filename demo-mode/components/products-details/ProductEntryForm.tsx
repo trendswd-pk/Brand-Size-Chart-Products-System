@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { ExternalLink } from 'lucide-react'
 import { useSizeVariants } from '@/context/SizeVariantsContext'
 import {
   FormModalBody,
@@ -35,12 +36,29 @@ import {
 import { lookupPosStockByItemCode, mapPosStockCategoryToProduct } from '@/lib/posStockProductLookup'
 import ProductVariantsTab from '@/components/products-details/ProductVariantsTab'
 import type { ProductDetail, ProductDetailInput, ProductStatus } from '@/lib/productDetails'
-import { PRODUCT_STATUS } from '@/lib/productDetails'
-import { fetchSizeChartById, fetchSizeCharts, type SizeChart } from '@/lib/sizeCharts'
-import { buildDescriptionPrefillFromSizeChart } from '@/lib/productSizeChartPrefill'
+import {
+  DEFAULT_NEW_PRODUCT_COLLECTION_HANDLE,
+  ensureCollectionHandles,
+  PRODUCT_STATUS,
+} from '@/lib/productDetails'
+import {
+  fetchSizeChartById,
+  fetchSizeCharts,
+  updateSizeChart,
+  type GarmentType,
+  type SizeChart,
+} from '@/lib/sizeCharts'
+import { applyWaistDefaultsToMeasurements } from '@/lib/sizeChartWaistDefaults'
+import {
+  buildDescriptionPrefillFromSizeChart,
+  findSizeChartForItemCode,
+  itemCodeTrailingNumber,
+} from '@/lib/productSizeChartPrefill'
 import ShopifyCollectionMultiSelect, {
   type ProductCollectionSource,
 } from '@/components/products-details/ShopifyCollectionMultiSelect'
+import PosStockItemCodeSelect from '@/components/products-details/PosStockItemCodeSelect'
+import SizeChartDetailModal from '@/components/size-chart/SizeChartDetailModal'
 
 const inputClass =
   'w-full px-3 py-2 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500'
@@ -90,7 +108,7 @@ const EMPTY_VALUES: ProductDetailInput = {
   retail_price: '',
   variant_grams: '',
   size_chart_id: '',
-  collection_handles: '',
+  collection_handles: DEFAULT_NEW_PRODUCT_COLLECTION_HANDLE,
 }
 
 function priceInputValue(value: number | null | undefined): string {
@@ -108,14 +126,25 @@ function discountedSalePriceValue(retailRaw: string | number | null | undefined,
   return rounded.toFixed(2).replace(/\.00$/, '').replace(/(\.\d)0$/, '$1')
 }
 
+/** Title Type: drop the first word (e.g. `Kids Wear` → `Wear`). Single-word types stay as-is. */
+function typeForTitle(productType: string | null | undefined): string {
+  const parts = String(productType ?? '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+  if (parts.length === 0) return ''
+  if (parts.length === 1) return parts[0]
+  return parts.slice(1).join(' ')
+}
+
 function buildAutoProductTitle(
   productType: string | null | undefined,
   stuff: string | null | undefined,
   itemCode: string | null | undefined
 ): string {
-  const type = String(productType ?? '').trim()
+  const type = typeForTitle(productType)
   const stuffText = String(stuff ?? '').trim()
-  const code = String(itemCode ?? '').trim()
+  const code = itemCodeTrailingNumber(String(itemCode ?? ''))
   const left = [stuffText, type].filter(Boolean).join(' ')
   if (!left && !code) return ''
   if (!code) return left
@@ -132,7 +161,7 @@ export default function ProductEntryForm({
   onClose,
   onSubmit,
 }: ProductEntryFormProps) {
-  const { garmentTypeRows, styleSetRows } = useSizeVariants()
+  const { garmentTypeRows, styleSetRows, sizesForCategory } = useSizeVariants()
   const [values, setValues] = useState<ProductDetailInput>(EMPTY_VALUES)
   const [descriptionData, setDescriptionData] = useState<ProductDescriptionData>(() =>
     emptyDescriptionData(garmentTypeRows)
@@ -142,26 +171,78 @@ export default function ProductEntryForm({
   const [activeTab, setActiveTab] = useState<ProductFormTabId>('details')
   const [sizeChartOptions, setSizeChartOptions] = useState<SizeChart[]>([])
   const [sizeChartsLoading, setSizeChartsLoading] = useState(false)
+  const [sizeChartPreview, setSizeChartPreview] = useState<SizeChart | null>(null)
+  const [sizeChartPreviewLoading, setSizeChartPreviewLoading] = useState(false)
+  const [applyingWaistDefaults, setApplyingWaistDefaults] = useState(false)
   const categorySeedRef = useRef('')
   const editingSeedRef = useRef<string | null>(null)
   const posStockDetailsSeedRef = useRef('')
+  const sizeChartItemCodeMatchRef = useRef('')
+  /** Auto item-code→chart prefill runs at most once per form open (edit never auto-rewrites description). */
+  const autoDescriptionPrefillDoneRef = useRef(false)
   const itemCodeRef = useRef('')
   const titleManuallyEditedRef = useRef(false)
   itemCodeRef.current = String(values.item_code ?? '').trim()
 
   const sizeChartCategory = resolveSizeChartCategory(String(values.category ?? ''))
+  const sizeChartPreviewLabels = sizeChartCategory ? sizesForCategory(sizeChartCategory) : []
+
+  const openLinkedSizeChartPreview = async () => {
+    const chartId = String(values.size_chart_id ?? '').trim()
+    if (!chartId || sizeChartPreviewLoading) return
+    const fromOptions = sizeChartOptions.find((chart) => chart.id === chartId) ?? null
+    if (fromOptions) {
+      setSizeChartPreview(fromOptions)
+      return
+    }
+    setSizeChartPreviewLoading(true)
+    try {
+      const chart = await fetchSizeChartById(chartId)
+      if (chart) setSizeChartPreview(chart)
+    } catch {
+      /* keep product form open; preview simply does not open */
+    } finally {
+      setSizeChartPreviewLoading(false)
+    }
+  }
+
+  const handlePreviewWaistDefaults = async (chart: SizeChart, garmentType: GarmentType) => {
+    if (chart.category !== 'women' || applyingWaistDefaults) return
+    setApplyingWaistDefaults(true)
+    try {
+      const sizes = chart.selected_sizes[garmentType] ?? []
+      const measurements = applyWaistDefaultsToMeasurements(chart.measurements, garmentType, sizes)
+      const updated = await updateSizeChart(chart.id, {
+        article_code: chart.article_code,
+        category: chart.category,
+        garment_types: chart.garment_types,
+        selected_sizes: chart.selected_sizes,
+        measurements,
+      })
+      setSizeChartPreview(updated)
+      setSizeChartOptions((prev) =>
+        prev.map((row) => (row.id === updated.id ? updated : row))
+      )
+    } finally {
+      setApplyingWaistDefaults(false)
+    }
+  }
 
   useEffect(() => {
     if (!open) {
       categorySeedRef.current = ''
       editingSeedRef.current = null
       posStockDetailsSeedRef.current = ''
+      sizeChartItemCodeMatchRef.current = ''
+      autoDescriptionPrefillDoneRef.current = false
       titleManuallyEditedRef.current = false
       setValues(EMPTY_VALUES)
       setDescriptionData(emptyDescriptionData(garmentTypeRows))
       setVariantsData(emptyProductVariantsData())
       setFormError(null)
       setActiveTab('details')
+      setSizeChartPreview(null)
+      setSizeChartPreviewLoading(false)
       return
     }
     setFormError(null)
@@ -170,6 +251,8 @@ export default function ProductEntryForm({
     if (editingSeedRef.current === editingKey) return
     editingSeedRef.current = editingKey
     posStockDetailsSeedRef.current = ''
+    sizeChartItemCodeMatchRef.current = ''
+    autoDescriptionPrefillDoneRef.current = false
 
     if (editing) {
       setValues({
@@ -187,15 +270,21 @@ export default function ProductEntryForm({
         collection_handles: editing.collection_handles ?? '',
       })
       titleManuallyEditedRef.current = true
+      // Saved description wins — never re-run size-chart auto-prefill on edit open.
+      autoDescriptionPrefillDoneRef.current = true
       setDescriptionData(withAutoDescriptionFields(editing.description_data, garmentTypeRows))
       setVariantsData(editing.variants_data)
     } else if (duplicateFrom) {
       // Duplicate: keep Description + Collections only; everything else starts blank.
+      // New Arrival stays selected — duplicated/old sets often omit it.
       setValues({
         ...EMPTY_VALUES,
-        collection_handles: duplicateFrom.collection_handles ?? '',
+        collection_handles: ensureCollectionHandles(duplicateFrom.collection_handles ?? '', [
+          DEFAULT_NEW_PRODUCT_COLLECTION_HANDLE,
+        ]),
       })
       titleManuallyEditedRef.current = false
+      autoDescriptionPrefillDoneRef.current = true
       setDescriptionData(
         withAutoDescriptionFields(
           structuredClone(duplicateFrom.description_data),
@@ -310,28 +399,43 @@ export default function ProductEntryForm({
     }
     if (posStockDetailsSeedRef.current === itemCode) return
 
-    // Skip autofill when loading an existing product that already has details.
-    // Still allow lookup after the user changes item code on a new/blank form.
-    if (editing && editingSeedRef.current === editing.id) {
-      const seededCode = String(editing.item_code ?? '').trim()
-      if (seededCode && seededCode === itemCode) {
-        posStockDetailsSeedRef.current = itemCode
-        return
-      }
-    }
+    const isEditingSameItemCode =
+      Boolean(editing) &&
+      editingSeedRef.current === editing.id &&
+      String(editing.item_code ?? '').trim() === itemCode
 
     let cancelled = false
     const requestedCode = itemCode
     void (async () => {
       try {
-        const summary = await lookupPosStockByItemCode(requestedCode)
-        if (cancelled || !summary) return
+        // On edit, force a fresh POS Stock fetch so Retail / Discount match the latest
+        // POS Stock page values (cache can otherwise keep the first connection forever).
+        const summary = await lookupPosStockByItemCode(requestedCode, {
+          force: isEditingSameItemCode,
+        })
+        if (cancelled) return
         // Ignore late responses if the user already changed the item code.
         if (itemCodeRef.current !== requestedCode) return
         posStockDetailsSeedRef.current = requestedCode
 
+        // POS row not found — keep whatever is already on the form (saved edit prices).
+        if (!summary) return
+
         setValues((prev) => {
           if (String(prev.item_code ?? '').trim() !== requestedCode) return prev
+          if (isEditingSameItemCode) {
+            return {
+              ...prev,
+              retail_price:
+                summary.retail_price !== null
+                  ? priceInputValue(summary.retail_price)
+                  : prev.retail_price,
+              discount_percent:
+                summary.discount_percent !== null
+                  ? priceInputValue(summary.discount_percent)
+                  : prev.discount_percent,
+            }
+          }
           return {
             ...prev,
             stuff: summary.stuff || prev.stuff,
@@ -390,6 +494,64 @@ export default function ProductEntryForm({
     [values.title, activeGarmentTypeRows, descriptionWithAutoFields]
   )
 
+  // Auto-link Size Chart from Item Code / POS Name within the selected category.
+  // Description prefill: only on first auto-link for a new product. Edit / duplicate keep
+  // saved description forever unless the user manually changes Size Chart.
+  useEffect(() => {
+    if (!open) {
+      sizeChartItemCodeMatchRef.current = ''
+      return
+    }
+    if (!editingSeedRef.current) return
+
+    const itemCode = String(values.item_code ?? '').trim()
+    if (!itemCode || !sizeChartCategory || sizeChartsLoading || sizeChartOptions.length === 0) return
+
+    const matchKey = `${itemCode}::${sizeChartCategory}`
+    if (sizeChartItemCodeMatchRef.current === matchKey) return
+
+    const match = findSizeChartForItemCode(sizeChartOptions, itemCode)
+    // Do not lock the match key on a miss — charts may still be loading / category may change.
+    if (!match) return
+    sizeChartItemCodeMatchRef.current = matchKey
+
+    const currentChartId = String(values.size_chart_id ?? '').trim()
+    if (currentChartId === match.id) return
+
+    // Already has a (different) chart linked — do not override manual choice or description.
+    if (currentChartId) return
+
+    setValues((prev) => ({ ...prev, size_chart_id: match.id }))
+
+    // Edit/duplicate: description already loaded — never rewrite from chart on auto-match.
+    if (editing || autoDescriptionPrefillDoneRef.current) return
+
+    autoDescriptionPrefillDoneRef.current = true
+    const prefill = buildDescriptionPrefillFromSizeChart(match, garmentTypeRows)
+    setDescriptionData((prev) =>
+      withAutoDescriptionFields(
+        {
+          ...prev,
+          selected_garment_types: prefill.selected_garment_types,
+          garment_lengths: {
+            ...prev.garment_lengths,
+            ...prefill.garment_lengths,
+          },
+        },
+        garmentTypeRows
+      )
+    )
+  }, [
+    open,
+    editing,
+    values.item_code,
+    values.size_chart_id,
+    sizeChartCategory,
+    sizeChartsLoading,
+    sizeChartOptions,
+    garmentTypeRows,
+  ])
+
   if (!open) return null
 
   const submitForm = async (): Promise<boolean> => {
@@ -443,6 +605,7 @@ export default function ProductEntryForm({
 
   const applySizeChartDescriptionPrefill = (chart: SizeChart | null | undefined) => {
     if (!chart) return
+    autoDescriptionPrefillDoneRef.current = true
     const prefill = buildDescriptionPrefillFromSizeChart(chart, garmentTypeRows)
     setDescriptionData((prev) =>
       withAutoDescriptionFields(
@@ -462,6 +625,7 @@ export default function ProductEntryForm({
   const handleSizeChartChange = (chartId: string) => {
     setValues((prev) => ({ ...prev, size_chart_id: chartId }))
     if (!chartId.trim()) return
+    // Manual Size Chart change intentionally refreshes description from that chart.
     const fromOptions = sizeChartOptions.find((chart) => chart.id === chartId)
     if (fromOptions) {
       applySizeChartDescriptionPrefill(fromOptions)
@@ -490,6 +654,7 @@ export default function ProductEntryForm({
   }
 
   return (
+    <>
     <div className={formModalOverlayClass} role="dialog" aria-modal="true">
       <div className={`${formModalPanelClass} w-full min-w-0 max-w-4xl`} onClick={(e) => e.stopPropagation()}>
         <form onSubmit={handleFormSubmit} className="flex min-h-0 min-w-0 w-full flex-1 flex-col">
@@ -541,7 +706,7 @@ export default function ProductEntryForm({
                         titleManuallyEditedRef.current = true
                         setValues((prev) => ({ ...prev, title: e.target.value }))
                       }}
-                      placeholder="Auto: Stuff + Type | Item Code"
+                      placeholder="Auto: Stuff + Type (skip first word) | Code"
                       className={inputClass}
                       disabled={submitting}
                       autoFocus
@@ -552,13 +717,11 @@ export default function ProductEntryForm({
                     <label htmlFor="product-item-code" className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
                       Item Code <span className="text-red-500">*</span>
                     </label>
-                    <input
+                    <PosStockItemCodeSelect
                       id="product-item-code"
-                      type="text"
-                      value={values.item_code ?? ''}
-                      onChange={(e) => setValues((prev) => ({ ...prev, item_code: e.target.value }))}
-                      placeholder="e.g. ITM-1001"
-                      className={inputClass}
+                      open={open}
+                      value={String(values.item_code ?? '')}
+                      onChange={(next) => setValues((prev) => ({ ...prev, item_code: next }))}
                       disabled={submitting}
                       required
                     />
@@ -741,12 +904,25 @@ export default function ProductEntryForm({
                     />
                   </div>
                   <div className="min-w-0">
-                    <label
-                      htmlFor="product-size-chart"
-                      className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300"
-                    >
-                      Size Chart <span className="text-red-500">*</span>
-                    </label>
+                    <div className="mb-1 flex items-center justify-between gap-2">
+                      <label
+                        htmlFor="product-size-chart"
+                        className="block text-sm font-medium text-gray-700 dark:text-gray-300"
+                      >
+                        Size Chart <span className="text-red-500">*</span>
+                      </label>
+                      {String(values.size_chart_id ?? '').trim() ? (
+                        <button
+                          type="button"
+                          onClick={() => void openLinkedSizeChartPreview()}
+                          disabled={submitting || sizeChartPreviewLoading}
+                          className="inline-flex items-center gap-1 text-xs font-medium text-primary-700 hover:underline focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:opacity-50 dark:text-primary-300"
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+                          {sizeChartPreviewLoading ? 'Opening…' : 'View chart'}
+                        </button>
+                      ) : null}
+                    </div>
                     <select
                       id="product-size-chart"
                       value={String(values.size_chart_id ?? '')}
@@ -772,14 +948,15 @@ export default function ProductEntryForm({
                       ))}
                     </select>
                     <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                      Link a chart from the{' '}
+                      Auto-matches Item Code to article code in the{' '}
                       {sizeChartCategory === 'kids'
                         ? 'Kids'
                         : sizeChartCategory === 'women'
                           ? 'Women'
                           : 'Women or Kids'}{' '}
-                      size chart list. Selecting a chart also checks matching description garment types and fills
-                      Small-size shirt length / bottom opening from the chart.
+                      list (full name, then prefix before dash, then digits). You can still pick manually. Selecting a
+                      chart also checks matching description garment types and fills Small-size shirt length / bottom
+                      opening from the chart.
                     </p>
                   </div>
                 </div>
@@ -792,6 +969,9 @@ export default function ProductEntryForm({
                   required
                   productCollectionSources={productCollectionSources}
                   excludeProductId={editing?.id ?? duplicateFrom?.sourceId ?? null}
+                  ensureHandles={
+                    editing ? undefined : [DEFAULT_NEW_PRODUCT_COLLECTION_HANDLE]
+                  }
                 />
 
                 <p className="text-xs text-gray-500 dark:text-gray-400">
@@ -1037,5 +1217,21 @@ export default function ProductEntryForm({
         </form>
       </div>
     </div>
+
+    <SizeChartDetailModal
+      open={sizeChartPreview !== null}
+      chart={sizeChartPreview}
+      sizeLabels={
+        sizeChartPreview ? sizesForCategory(sizeChartPreview.category) : sizeChartPreviewLabels
+      }
+      garmentTypeOptions={garmentTypeRows}
+      onClose={() => setSizeChartPreview(null)}
+      overlayClassName="!z-[60]"
+      onApplyWaistDefaults={
+        sizeChartPreview?.category === 'women' ? handlePreviewWaistDefaults : undefined
+      }
+      applyingWaistDefaults={applyingWaistDefaults}
+    />
+    </>
   )
 }

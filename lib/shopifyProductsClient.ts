@@ -1,6 +1,6 @@
-import type { ShopifyProductOption } from '@/lib/shopifyProducts'
+import type { ShopifyProductOption, ShopifyProductWithCollections } from '@/lib/shopifyProducts'
 
-export type { ShopifyProductOption }
+export type { ShopifyProductOption, ShopifyProductWithCollections }
 
 export async function fetchShopifyProductsForSizeChartUpdate(
   search = ''
@@ -20,6 +20,27 @@ export async function fetchShopifyProductsForSizeChartUpdate(
   }
   if (!res.ok) {
     throw new Error(payload.error || 'Failed to load Shopify products.')
+  }
+  return Array.isArray(payload.products) ? payload.products : []
+}
+
+/** Search Shopify products that already have collections (for Load collection). */
+export async function searchShopifyProductsWithCollections(
+  search: string
+): Promise<ShopifyProductWithCollections[]> {
+  const q = search.trim()
+  if (!q) return []
+  const res = await fetch(`/api/shopify/products-collections?q=${encodeURIComponent(q)}`, {
+    method: 'GET',
+    credentials: 'include',
+    cache: 'no-store',
+  })
+  const payload = (await res.json().catch(() => ({}))) as {
+    products?: ShopifyProductWithCollections[]
+    error?: string
+  }
+  if (!res.ok) {
+    throw new Error(payload.error || 'Failed to search Shopify products.')
   }
   return Array.isArray(payload.products) ? payload.products : []
 }
