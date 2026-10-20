@@ -2,6 +2,11 @@
 
 All notable changes to Trends WD Size Chart System are documented here.
 
+## [1.0.3] — 2026-10-20
+
+### Added
+- Products Details: **View chart** in the product details popup opens the linked size chart preview on top (same as the product form).
+
 ## [1.0.2] — 2026-10-17
 
 ### Added

@@ -29,7 +29,7 @@ Manages the product catalog: item codes, titles, pricing, description fields, va
 2. Open **Filter** to narrow by status, category, stuff, type, or discount.
 3. Select **Add** to create a product (Details, Description, and Variants tabs).
 4. On Details, choose **Category** (Women or Kids), optionally link a matching **Size Chart**, and pick **Shopify Collections** from the searchable multi-select (handles like `formal`, `new-arrival`, `frock`).
-5. Use row actions to open a product, **Duplicate** (copies Description + Collections only into a new form), change status (**Pending → Processing → Updated**), export, or **Create on Shopify** (creates as **Draft**, enables all sales channels / catalogs, joins the selected collections; when a size chart is linked, its image is pushed to metafield `custom.products_size_chart`).
+5. Use row actions to open a product (details popup includes **View chart** for a linked size chart), **Duplicate** (copies Description + Collections only into a new form), change status (**Pending → Processing → Updated**), export, or **Create on Shopify** (creates as **Draft**, enables all sales channels / catalogs, joins the selected collections; when a size chart is linked, its image is pushed to metafield `custom.products_size_chart`).
 
 ## Status workflow
 
