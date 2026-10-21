@@ -407,12 +407,14 @@ export default function ProductsDetailsPageClient() {
     return rows
   }, [products, searchNeedle, filters])
 
-  const processingProductsForShopify = useMemo(
+  const selectedProductsForShopify = useMemo(
     () =>
-      filteredProducts.filter(
-        (row) => normalizeProductStatus(row.status) === PRODUCT_STATUS.processing
+      products.filter(
+        (row) =>
+          selectedIds.has(row.id) &&
+          normalizeProductStatus(row.status) !== PRODUCT_STATUS.updated
       ),
-    [filteredProducts]
+    [products, selectedIds]
   )
 
   const bulkShopifyBusy = bulkShopifyCreateModal?.phase === 'running'
@@ -545,9 +547,9 @@ export default function ProductsDetailsPageClient() {
 
   const openBulkCreateOnShopify = () => {
     if (!allowEdit || creatingOnShopifyRowId || shopifyCreateModal || bulkShopifyBusy) return
-    if (processingProductsForShopify.length === 0) return
+    if (selectedIds.size === 0 || selectedProductsForShopify.length === 0) return
     setFormError(null)
-    setBulkShopifyCreateModal({ phase: 'confirm', products: processingProductsForShopify })
+    setBulkShopifyCreateModal({ phase: 'confirm', products: selectedProductsForShopify })
   }
 
   const closeBulkShopifyCreateModal = () => {
@@ -857,7 +859,7 @@ export default function ProductsDetailsPageClient() {
                 <Tag className="h-4 w-4" aria-hidden />
               </button>
             ) : null}
-            {allowEdit ? (
+            {allowEdit && selectedIds.size > 0 ? (
               <button
                 type="button"
                 onClick={openBulkCreateOnShopify}
@@ -865,15 +867,15 @@ export default function ProductsDetailsPageClient() {
                   loading ||
                   bulkShopifyBusy ||
                   Boolean(creatingOnShopifyRowId) ||
-                  processingProductsForShopify.length === 0
+                  selectedProductsForShopify.length === 0
                 }
                 className="inline-flex box-border h-10 w-10 shrink-0 items-center justify-center rounded-md border border-gray-300 bg-white text-gray-700 shadow-sm transition-colors hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 dark:hover:bg-gray-600"
-                aria-label="Create Processing products on Shopify"
+                aria-label={`Create ${selectedProductsForShopify.length} selected products on Shopify`}
                 title={
-                  processingProductsForShopify.length === 0
-                    ? 'No Processing products to create on Shopify'
-                    : `Create ${processingProductsForShopify.length} Processing product${
-                        processingProductsForShopify.length === 1 ? '' : 's'
+                  selectedProductsForShopify.length === 0
+                    ? 'No selected products eligible to create on Shopify'
+                    : `Create ${selectedProductsForShopify.length} selected product${
+                        selectedProductsForShopify.length === 1 ? '' : 's'
                       } on Shopify`
                 }
               >
@@ -955,7 +957,7 @@ export default function ProductsDetailsPageClient() {
                 <Tag className="h-4 w-4" aria-hidden />
               </button>
             ) : null}
-            {allowEdit ? (
+            {allowEdit && selectedIds.size > 0 ? (
               <button
                 type="button"
                 onClick={openBulkCreateOnShopify}
@@ -963,15 +965,15 @@ export default function ProductsDetailsPageClient() {
                   loading ||
                   bulkShopifyBusy ||
                   Boolean(creatingOnShopifyRowId) ||
-                  processingProductsForShopify.length === 0
+                  selectedProductsForShopify.length === 0
                 }
                 className="inline-flex box-border h-10 w-10 shrink-0 items-center justify-center rounded-md border border-gray-300 bg-white text-gray-700 shadow-sm transition-colors hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 dark:hover:bg-gray-600"
-                aria-label="Create Processing products on Shopify"
+                aria-label={`Create ${selectedProductsForShopify.length} selected products on Shopify`}
                 title={
-                  processingProductsForShopify.length === 0
-                    ? 'No Processing products to create on Shopify'
-                    : `Create ${processingProductsForShopify.length} Processing product${
-                        processingProductsForShopify.length === 1 ? '' : 's'
+                  selectedProductsForShopify.length === 0
+                    ? 'No selected products eligible to create on Shopify'
+                    : `Create ${selectedProductsForShopify.length} selected product${
+                        selectedProductsForShopify.length === 1 ? '' : 's'
                       } on Shopify`
                 }
               >
@@ -1713,7 +1715,7 @@ export default function ProductsDetailsPageClient() {
                 <FormModalHeader
                   title="Create on Shopify"
                   titleId="bulk-shopify-create-modal-title"
-                  subtitle={`${bulkShopifyCreateModal.products.length} Processing product${
+                  subtitle={`${bulkShopifyCreateModal.products.length} selected product${
                     bulkShopifyCreateModal.products.length === 1 ? '' : 's'
                   }`}
                   onClose={closeBulkShopifyCreateModal}
@@ -1721,13 +1723,14 @@ export default function ProductsDetailsPageClient() {
                 <FormModalBody>
                   <div className="space-y-3 text-sm text-gray-700 dark:text-gray-200">
                     <p>
-                      Create all <strong>Processing</strong> products in the current list on Shopify? Each product is
-                      created as <strong>Draft</strong> with sales channels enabled. Product and linked size chart status
-                      become <strong>Updated</strong> after a successful create.
+                      Create the <strong>selected</strong> products on Shopify? Each product is created as{' '}
+                      <strong>Draft</strong> with sales channels enabled. Product and linked size chart status become{' '}
+                      <strong>Updated</strong> after a successful create. Already <strong>Updated</strong> products in
+                      the selection are skipped.
                     </p>
                     <p className="rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-gray-600 dark:border-gray-600 dark:bg-gray-700/40 dark:text-gray-300">
-                      Queue: {bulkShopifyCreateModal.products.length} product
-                      {bulkShopifyCreateModal.products.length === 1 ? '' : 's'} (current filters / search applied).
+                      Queue: {bulkShopifyCreateModal.products.length} selected product
+                      {bulkShopifyCreateModal.products.length === 1 ? '' : 's'}.
                     </p>
                   </div>
                 </FormModalBody>
@@ -1744,7 +1747,7 @@ export default function ProductsDetailsPageClient() {
                     onClick={() => void runBulkCreateOnShopify(bulkShopifyCreateModal.products)}
                     className={formModalPrimaryButtonClass}
                   >
-                    Create all
+                    Create selected
                   </button>
                 </FormModalFooter>
               </>

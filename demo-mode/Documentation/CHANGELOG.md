@@ -6,7 +6,7 @@ All notable changes to Trends WD Size Chart System are documented here.
 
 ### Added
 - Products Details: Size Chart label includes a checkbox (checked by default). While checked, Size Chart stays required; uncheck to make it optional and save without a linked chart.
-- Products Details: toolbar **Shopify** button (left of Export) bulk-creates all **Processing** products in the current list on Shopify (Draft + channels); each success sets product and linked size chart status to **Updated**.
+- Products Details: toolbar **Shopify** button (left of Export) appears only after multi-select and creates the **selected** eligible products on Shopify (Draft + channels; skips already **Updated**); each success sets product and linked size chart status to **Updated**.
 - Products Details: **Item Code** header list icon turns on multi-select (search/filter the list, check rows / select all); toolbar **Status** appears only after selection and updates status for all selected products at once.
 - Products Details: toolbar **Export** exports only selected products when a selection exists; with no selection it exports the full current list (search/filter applied).
 
