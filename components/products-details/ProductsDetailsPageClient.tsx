@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronLeft, ChevronRight, CheckCircle2, Copy, Eye, Filter, Loader2, MoreVertical, Pencil, Plus, ShoppingBag, Tag, Trash2, Download } from 'lucide-react'
+import { ChevronLeft, ChevronRight, CheckCircle2, Copy, Eye, Filter, Loader2, MoreVertical, Pencil, Plus, ShoppingBag, Store, Tag, Trash2, Download } from 'lucide-react'
 import { ShipmentsSearchField } from '@/components/ShipmentsSearchField'
 import { useAuth } from '@/context/AuthContext'
 import { useSizeVariants } from '@/context/SizeVariantsContext'
@@ -282,6 +282,26 @@ type ShopifyCreateModalState =
   | { phase: 'success'; product: ProductDetail; result: CreateProductOnShopifyResult }
   | { phase: 'error'; product: ProductDetail; message: string }
 
+type BulkShopifyCreateFailure = {
+  product: ProductDetail
+  message: string
+}
+
+type BulkShopifyCreateModalState =
+  | { phase: 'confirm'; products: ProductDetail[] }
+  | {
+      phase: 'running'
+      products: ProductDetail[]
+      index: number
+      succeeded: ProductDetail[]
+      failed: BulkShopifyCreateFailure[]
+    }
+  | {
+      phase: 'done'
+      succeeded: ProductDetail[]
+      failed: BulkShopifyCreateFailure[]
+    }
+
 export default function ProductsDetailsPageClient() {
   const { canEdit, canDelete } = useAuth()
   const { garmentTypeRows, sizesForCategory } = useSizeVariants()
@@ -307,6 +327,9 @@ export default function ProductsDetailsPageClient() {
   const [actionDropdownPos, setActionDropdownPos] = useState<{ top: number; left: number } | null>(null)
   const [creatingOnShopifyRowId, setCreatingOnShopifyRowId] = useState<string | null>(null)
   const [shopifyCreateModal, setShopifyCreateModal] = useState<ShopifyCreateModalState | null>(null)
+  const [bulkShopifyCreateModal, setBulkShopifyCreateModal] = useState<BulkShopifyCreateModalState | null>(
+    null
+  )
   const [searchNeedle, setSearchNeedle] = useState('')
   const [filters, setFilters] = useState<ProductListFilters>(EMPTY_PRODUCT_FILTERS)
   const [filterOpen, setFilterOpen] = useState(false)
@@ -382,6 +405,15 @@ export default function ProductsDetailsPageClient() {
     return rows
   }, [products, searchNeedle, filters])
 
+  const processingProductsForShopify = useMemo(
+    () =>
+      filteredProducts.filter(
+        (row) => normalizeProductStatus(row.status) === PRODUCT_STATUS.processing
+      ),
+    [filteredProducts]
+  )
+
+  const bulkShopifyBusy = bulkShopifyCreateModal?.phase === 'running'
   const totalItems = filteredProducts.length
   const totalPages = Math.max(1, Math.ceil(totalItems / listPageSize) || 1)
   const page = Math.min(Math.max(1, currentPage), totalPages)
@@ -447,11 +479,8 @@ export default function ProductsDetailsPageClient() {
     [actionRowId, allowEdit, allowDelete, closeActionDropdown]
   )
 
-  const createOnShopify = async (row: ProductDetail) => {
-    setCreatingOnShopifyRowId(row.id)
-    setShopifyCreateModal({ phase: 'creating', product: row })
-    setFormError(null)
-    try {
+  const pushProductToShopify = useCallback(
+    async (row: ProductDetail): Promise<CreateProductOnShopifyResult> => {
       let sizeChartImageBase64: string | undefined
       let sizeChartImageFilename: string | undefined
 
@@ -472,11 +501,22 @@ export default function ProductsDetailsPageClient() {
         sizeChartImageFilename = png.filename
       }
 
-      const result = await createProductOnShopify({
+      return createProductOnShopify({
         id: row.id,
         sizeChartImageBase64,
         sizeChartImageFilename,
       })
+    },
+    [garmentTypeRows, measurementCatalog, sizesForCategory]
+  )
+
+  const createOnShopify = async (row: ProductDetail) => {
+    if (bulkShopifyCreateModal?.phase === 'running') return
+    setCreatingOnShopifyRowId(row.id)
+    setShopifyCreateModal({ phase: 'creating', product: row })
+    setFormError(null)
+    try {
+      const result = await pushProductToShopify(row)
       await reload()
       setShopifyCreateModal({
         phase: 'success',
@@ -497,6 +537,59 @@ export default function ProductsDetailsPageClient() {
   const closeShopifyCreateModal = () => {
     if (shopifyCreateModal?.phase === 'creating') return
     setShopifyCreateModal(null)
+  }
+
+  const openBulkCreateOnShopify = () => {
+    if (!allowEdit || creatingOnShopifyRowId || shopifyCreateModal || bulkShopifyBusy) return
+    if (processingProductsForShopify.length === 0) return
+    setFormError(null)
+    setBulkShopifyCreateModal({ phase: 'confirm', products: processingProductsForShopify })
+  }
+
+  const closeBulkShopifyCreateModal = () => {
+    if (bulkShopifyCreateModal?.phase === 'running') return
+    setBulkShopifyCreateModal(null)
+  }
+
+  const runBulkCreateOnShopify = async (queue: ProductDetail[]) => {
+    if (queue.length === 0) return
+    const succeeded: ProductDetail[] = []
+    const failed: BulkShopifyCreateFailure[] = []
+
+    setBulkShopifyCreateModal({
+      phase: 'running',
+      products: queue,
+      index: 0,
+      succeeded: [],
+      failed: [],
+    })
+
+    for (let index = 0; index < queue.length; index += 1) {
+      const row = queue[index]
+      setBulkShopifyCreateModal({
+        phase: 'running',
+        products: queue,
+        index,
+        succeeded: [...succeeded],
+        failed: [...failed],
+      })
+      try {
+        await pushProductToShopify(row)
+        succeeded.push({ ...row, status: PRODUCT_STATUS.updated })
+      } catch (err) {
+        failed.push({
+          product: row,
+          message: err instanceof Error ? err.message : 'Failed to create product on Shopify.',
+        })
+      }
+    }
+
+    await reload()
+    setBulkShopifyCreateModal({
+      phase: 'done',
+      succeeded,
+      failed,
+    })
   }
 
   const reload = useCallback(async () => {
@@ -698,6 +791,33 @@ export default function ProductsDetailsPageClient() {
         <div className="flex items-center justify-between gap-3 lg:min-w-0 lg:shrink-0">
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white lg:text-3xl">Products Details</h1>
           <div className="flex shrink-0 items-center gap-2 lg:hidden">
+            {allowEdit ? (
+              <button
+                type="button"
+                onClick={openBulkCreateOnShopify}
+                disabled={
+                  loading ||
+                  bulkShopifyBusy ||
+                  Boolean(creatingOnShopifyRowId) ||
+                  processingProductsForShopify.length === 0
+                }
+                className="inline-flex box-border h-10 w-10 shrink-0 items-center justify-center rounded-md border border-gray-300 bg-white text-gray-700 shadow-sm transition-colors hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 dark:hover:bg-gray-600"
+                aria-label="Create Processing products on Shopify"
+                title={
+                  processingProductsForShopify.length === 0
+                    ? 'No Processing products to create on Shopify'
+                    : `Create ${processingProductsForShopify.length} Processing product${
+                        processingProductsForShopify.length === 1 ? '' : 's'
+                      } on Shopify`
+                }
+              >
+                {bulkShopifyBusy ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                ) : (
+                  <Store className="h-4 w-4" aria-hidden />
+                )}
+              </button>
+            ) : null}
             <button
               type="button"
               onClick={() => downloadProductsShopifyCsv(filteredProducts)}
@@ -749,6 +869,33 @@ export default function ProductsDetailsPageClient() {
             ) : null}
           </button>
           <div className="hidden items-center gap-2 lg:flex">
+            {allowEdit ? (
+              <button
+                type="button"
+                onClick={openBulkCreateOnShopify}
+                disabled={
+                  loading ||
+                  bulkShopifyBusy ||
+                  Boolean(creatingOnShopifyRowId) ||
+                  processingProductsForShopify.length === 0
+                }
+                className="inline-flex box-border h-10 w-10 shrink-0 items-center justify-center rounded-md border border-gray-300 bg-white text-gray-700 shadow-sm transition-colors hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 dark:hover:bg-gray-600"
+                aria-label="Create Processing products on Shopify"
+                title={
+                  processingProductsForShopify.length === 0
+                    ? 'No Processing products to create on Shopify'
+                    : `Create ${processingProductsForShopify.length} Processing product${
+                        processingProductsForShopify.length === 1 ? '' : 's'
+                      } on Shopify`
+                }
+              >
+                {bulkShopifyBusy ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                ) : (
+                  <Store className="h-4 w-4" aria-hidden />
+                )}
+              </button>
+            ) : null}
             <button
               type="button"
               onClick={() => downloadProductsShopifyCsv(filteredProducts)}
@@ -1393,6 +1540,138 @@ export default function ProductsDetailsPageClient() {
                     className={formModalPrimaryButtonClass}
                   >
                     Try again
+                  </button>
+                </FormModalFooter>
+              </>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+
+      {bulkShopifyCreateModal ? (
+        <div
+          className={formModalOverlayClass}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="bulk-shopify-create-modal-title"
+          onClick={closeBulkShopifyCreateModal}
+        >
+          <div className={`${formModalPanelClass} max-w-lg`} onClick={(e) => e.stopPropagation()}>
+            {bulkShopifyCreateModal.phase === 'confirm' ? (
+              <>
+                <FormModalHeader
+                  title="Create on Shopify"
+                  titleId="bulk-shopify-create-modal-title"
+                  subtitle={`${bulkShopifyCreateModal.products.length} Processing product${
+                    bulkShopifyCreateModal.products.length === 1 ? '' : 's'
+                  }`}
+                  onClose={closeBulkShopifyCreateModal}
+                />
+                <FormModalBody>
+                  <div className="space-y-3 text-sm text-gray-700 dark:text-gray-200">
+                    <p>
+                      Create all <strong>Processing</strong> products in the current list on Shopify? Each product is
+                      created as <strong>Draft</strong> with sales channels enabled. Product and linked size chart status
+                      become <strong>Updated</strong> after a successful create.
+                    </p>
+                    <p className="rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-gray-600 dark:border-gray-600 dark:bg-gray-700/40 dark:text-gray-300">
+                      Queue: {bulkShopifyCreateModal.products.length} product
+                      {bulkShopifyCreateModal.products.length === 1 ? '' : 's'} (current filters / search applied).
+                    </p>
+                  </div>
+                </FormModalBody>
+                <FormModalFooter className="justify-end">
+                  <button
+                    type="button"
+                    onClick={closeBulkShopifyCreateModal}
+                    className={formModalSecondaryButtonClass}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void runBulkCreateOnShopify(bulkShopifyCreateModal.products)}
+                    className={formModalPrimaryButtonClass}
+                  >
+                    Create all
+                  </button>
+                </FormModalFooter>
+              </>
+            ) : null}
+
+            {bulkShopifyCreateModal.phase === 'running' ? (
+              <>
+                <FormModalHeader
+                  title="Creating on Shopify"
+                  titleId="bulk-shopify-create-modal-title"
+                  subtitle={`${bulkShopifyCreateModal.index + 1} of ${bulkShopifyCreateModal.products.length}`}
+                  onClose={closeBulkShopifyCreateModal}
+                  closeDisabled
+                />
+                <FormModalBody>
+                  <div className="flex flex-col items-center gap-3 py-4 text-center">
+                    <Loader2 className="h-10 w-10 animate-spin text-primary-600 dark:text-primary-400" aria-hidden />
+                    <p className="text-sm font-medium text-gray-900 dark:text-gray-100">
+                      {bulkShopifyCreateModal.products[bulkShopifyCreateModal.index]?.title ||
+                        bulkShopifyCreateModal.products[bulkShopifyCreateModal.index]?.item_code ||
+                        'Creating…'}
+                    </p>
+                    <p className="text-xs text-gray-500 dark:text-gray-400">
+                      Created {bulkShopifyCreateModal.succeeded.length} · Failed{' '}
+                      {bulkShopifyCreateModal.failed.length}
+                    </p>
+                  </div>
+                </FormModalBody>
+              </>
+            ) : null}
+
+            {bulkShopifyCreateModal.phase === 'done' ? (
+              <>
+                <FormModalHeader
+                  title="Bulk create finished"
+                  titleId="bulk-shopify-create-modal-title"
+                  subtitle={`${bulkShopifyCreateModal.succeeded.length} created · ${bulkShopifyCreateModal.failed.length} failed`}
+                  onClose={closeBulkShopifyCreateModal}
+                />
+                <FormModalBody>
+                  <div className="space-y-3">
+                    <div className="flex items-start gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-3 dark:border-emerald-800 dark:bg-emerald-950/40">
+                      <CheckCircle2
+                        className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400"
+                        aria-hidden
+                      />
+                      <p className="text-sm text-emerald-900 dark:text-emerald-100">
+                        <strong>{bulkShopifyCreateModal.succeeded.length}</strong> product
+                        {bulkShopifyCreateModal.succeeded.length === 1 ? '' : 's'} created on Shopify. Status set to{' '}
+                        <strong>Updated</strong> (linked size charts too when present).
+                      </p>
+                    </div>
+                    {bulkShopifyCreateModal.failed.length > 0 ? (
+                      <div className="max-h-48 space-y-2 overflow-y-auto rounded-md border border-amber-300 bg-amber-50 p-3 dark:border-amber-800 dark:bg-amber-950/40">
+                        <p className="text-sm font-medium text-amber-900 dark:text-amber-100">
+                          {bulkShopifyCreateModal.failed.length} failed
+                        </p>
+                        <ul className="space-y-2 text-xs text-amber-800 dark:text-amber-200">
+                          {bulkShopifyCreateModal.failed.map((entry) => (
+                            <li key={entry.product.id}>
+                              <span className="font-medium">
+                                {entry.product.title || entry.product.item_code || entry.product.id}
+                              </span>
+                              <span className="block text-amber-700 dark:text-amber-300">{entry.message}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : null}
+                  </div>
+                </FormModalBody>
+                <FormModalFooter className="justify-end">
+                  <button
+                    type="button"
+                    onClick={closeBulkShopifyCreateModal}
+                    className={formModalPrimaryButtonClass}
+                  >
+                    Close
                   </button>
                 </FormModalFooter>
               </>
