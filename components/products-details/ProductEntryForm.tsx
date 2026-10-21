@@ -174,6 +174,8 @@ export default function ProductEntryForm({
   const [sizeChartPreview, setSizeChartPreview] = useState<SizeChart | null>(null)
   const [sizeChartPreviewLoading, setSizeChartPreviewLoading] = useState(false)
   const [applyingWaistDefaults, setApplyingWaistDefaults] = useState(false)
+  /** When checked (default), Size Chart is required; uncheck to save without a chart. */
+  const [sizeChartRequired, setSizeChartRequired] = useState(true)
   const categorySeedRef = useRef('')
   const editingSeedRef = useRef<string | null>(null)
   const posStockDetailsSeedRef = useRef('')
@@ -253,6 +255,7 @@ export default function ProductEntryForm({
     posStockDetailsSeedRef.current = ''
     sizeChartItemCodeMatchRef.current = ''
     autoDescriptionPrefillDoneRef.current = false
+    setSizeChartRequired(true)
 
     if (editing) {
       setValues({
@@ -503,6 +506,8 @@ export default function ProductEntryForm({
       return
     }
     if (!editingSeedRef.current) return
+    // Skip auto-link when Size Chart is optional (checkbox unchecked).
+    if (!sizeChartRequired) return
 
     const itemCode = String(values.item_code ?? '').trim()
     if (!itemCode || !sizeChartCategory || sizeChartsLoading || sizeChartOptions.length === 0) return
@@ -544,6 +549,7 @@ export default function ProductEntryForm({
   }, [
     open,
     editing,
+    sizeChartRequired,
     values.item_code,
     values.size_chart_id,
     sizeChartCategory,
@@ -556,6 +562,11 @@ export default function ProductEntryForm({
 
   const submitForm = async (): Promise<boolean> => {
     setFormError(null)
+    if (sizeChartRequired && !String(values.size_chart_id ?? '').trim()) {
+      setFormError('Size Chart is required. Uncheck the Size Chart box to save without one.')
+      setActiveTab('details')
+      return false
+    }
     try {
       await onSubmit({
         ...values,
@@ -905,12 +916,24 @@ export default function ProductEntryForm({
                   </div>
                   <div className="min-w-0">
                     <div className="mb-1 flex items-center justify-between gap-2">
-                      <label
-                        htmlFor="product-size-chart"
-                        className="block text-sm font-medium text-gray-700 dark:text-gray-300"
-                      >
-                        Size Chart <span className="text-red-500">*</span>
-                      </label>
+                      <div className="flex min-w-0 items-center gap-2">
+                        <input
+                          id="product-size-chart-required"
+                          type="checkbox"
+                          checked={sizeChartRequired}
+                          onChange={(e) => setSizeChartRequired(e.target.checked)}
+                          disabled={submitting}
+                          className="h-3.5 w-3.5 shrink-0 rounded border-gray-300 text-primary-600 focus:ring-primary-500 dark:border-gray-500 dark:bg-gray-700"
+                          title="Require a size chart for this product"
+                        />
+                        <label
+                          htmlFor="product-size-chart"
+                          className="block text-sm font-medium text-gray-700 dark:text-gray-300"
+                        >
+                          Size Chart
+                          {sizeChartRequired ? <span className="text-red-500"> *</span> : null}
+                        </label>
+                      </div>
                       {String(values.size_chart_id ?? '').trim() ? (
                         <button
                           type="button"
@@ -929,7 +952,7 @@ export default function ProductEntryForm({
                       onChange={(e) => handleSizeChartChange(e.target.value)}
                       className={inputClass}
                       disabled={submitting || !sizeChartCategory || sizeChartsLoading}
-                      required
+                      required={sizeChartRequired}
                     >
                       <option value="">
                         {!sizeChartCategory
@@ -948,6 +971,9 @@ export default function ProductEntryForm({
                       ))}
                     </select>
                     <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                      {sizeChartRequired
+                        ? 'Required. Uncheck the box to save without a size chart. '
+                        : 'Optional. Check the box to require a size chart. '}
                       Auto-matches Item Code to article code in the{' '}
                       {sizeChartCategory === 'kids'
                         ? 'Kids'
@@ -975,8 +1001,9 @@ export default function ProductEntryForm({
                 />
 
                 <p className="text-xs text-gray-500 dark:text-gray-400">
-                  All Details fields are required. Title is used as the bold header line in Shopify description. Category
-                  drives Variants size presets and which size charts you can link.
+                  Details fields are required except Size Chart when its checkbox is unchecked. Title is used as the bold
+                  header line in Shopify description. Category drives Variants size presets and which size charts you can
+                  link.
                 </p>
               </div>
             ) : null}

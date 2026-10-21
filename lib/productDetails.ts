@@ -205,7 +205,6 @@ function buildPayload(input: ProductDetailInput, garmentTypeRows: GarmentTypeRow
   const variant_grams = parsePrice(input.variant_grams, 'Variant grams')
   if (variant_grams === null) throw new Error('Variant Grams is required.')
   const size_chart_id = parseOptionalId(input.size_chart_id)
-  if (!size_chart_id) throw new Error('Size Chart is required.')
   const collection_handles = formatCollectionHandles(input.collection_handles)
   if (!collection_handles) throw new Error('Shopify Collections are required.')
 

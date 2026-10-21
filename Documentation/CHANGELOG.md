@@ -2,6 +2,14 @@
 
 All notable changes to Trends WD Size Chart System are documented here.
 
+## [1.0.4] — 2026-10-21
+
+### Added
+- Products Details: Size Chart label includes a checkbox (checked by default). While checked, Size Chart stays required; uncheck to make it optional and save without a linked chart.
+
+### Changed
+- Products Details: Size Chart is no longer always required on the server — empty is allowed when the form checkbox is unchecked.
+
 ## [1.0.3] — 2026-10-20
 
 ### Added
