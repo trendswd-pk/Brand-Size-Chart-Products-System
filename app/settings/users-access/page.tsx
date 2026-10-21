@@ -15,6 +15,7 @@ import {
   formModalSecondaryButtonClass,
   formModalDangerButtonClass,
 } from '@/components/FormModal'
+import FieldInfoIcon from '@/components/FieldInfoIcon'
 
 const inputClass =
   'w-full px-3 py-2 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500'
@@ -407,7 +408,14 @@ export default function UsersAccessPage() {
         />
       </div>
       <div>
-        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Email</label>
+        <div className="mb-1 flex items-center gap-1.5">
+          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Email</label>
+          {editingId ? (
+            <FieldInfoIcon ariaLabel="Email help" title="Email cannot be changed">
+              Email cannot be changed.
+            </FieldInfoIcon>
+          ) : null}
+        </div>
         <input
           type="email"
           value={email}
@@ -417,9 +425,6 @@ export default function UsersAccessPage() {
           readOnly={!!editingId}
           required
         />
-        {editingId && (
-          <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">Email cannot be changed</p>
-        )}
       </div>
       <div>
         <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Role</label>

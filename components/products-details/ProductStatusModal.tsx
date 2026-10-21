@@ -23,7 +23,8 @@ const inputClass =
 
 type ProductStatusModalProps = {
   open: boolean
-  product: ProductDetail | null
+  /** One or more products to update. */
+  products: ProductDetail[]
   submitting?: boolean
   onClose: () => void
   onSave: (status: ProductStatus) => Promise<void>
@@ -31,7 +32,7 @@ type ProductStatusModalProps = {
 
 export default function ProductStatusModal({
   open,
-  product,
+  products,
   submitting = false,
   onClose,
   onSave,
@@ -40,12 +41,12 @@ export default function ProductStatusModal({
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    if (!open || !product) return
-    setStatus(normalizeProductStatus(product.status))
+    if (!open || products.length === 0) return
+    setStatus(normalizeProductStatus(products[0].status))
     setError(null)
-  }, [open, product])
+  }, [open, products])
 
-  if (!open || !product) return null
+  if (!open || products.length === 0) return null
 
   const handleSave = async () => {
     setError(null)
@@ -56,13 +57,17 @@ export default function ProductStatusModal({
     }
   }
 
-  const subtitle = product.item_code.trim() || product.title
+  const isBulk = products.length > 1
+  const first = products[0]
+  const subtitle = isBulk
+    ? `${products.length} products selected`
+    : first.item_code.trim() || first.title
 
   return (
     <div className={formModalOverlayClass} role="dialog" aria-modal="true" onClick={onClose}>
       <div className={`${formModalPanelClass} max-w-md`} onClick={(e) => e.stopPropagation()}>
         <FormModalHeader
-          title="Change Status"
+          title={isBulk ? 'Change Status (bulk)' : 'Change Status'}
           subtitle={subtitle}
           onClose={onClose}
           closeDisabled={submitting}
@@ -73,8 +78,16 @@ export default function ProductStatusModal({
               {error}
             </p>
           ) : null}
+          {isBulk ? (
+            <p className="text-sm text-gray-600 dark:text-gray-300">
+              The selected status will be applied to all {products.length} products.
+            </p>
+          ) : null}
           <div>
-            <label htmlFor="product-status-only" className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
+            <label
+              htmlFor="product-status-only"
+              className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300"
+            >
               Status
             </label>
             <select
@@ -90,7 +103,9 @@ export default function ProductStatusModal({
             </select>
           </div>
           <div>
-            <p className="mb-1 text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">Preview</p>
+            <p className="mb-1 text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
+              Preview
+            </p>
             <span className={productStatusBadgeClass(status)}>{status}</span>
           </div>
         </FormModalBody>
@@ -98,8 +113,13 @@ export default function ProductStatusModal({
           <button type="button" onClick={onClose} disabled={submitting} className={formModalSecondaryButtonClass}>
             Cancel
           </button>
-          <button type="button" onClick={() => void handleSave()} disabled={submitting} className={formModalPrimaryButtonClass}>
-            {submitting ? 'Saving…' : 'Save'}
+          <button
+            type="button"
+            onClick={() => void handleSave()}
+            disabled={submitting}
+            className={formModalPrimaryButtonClass}
+          >
+            {submitting ? 'Saving…' : isBulk ? `Update ${products.length}` : 'Save'}
           </button>
         </FormModalFooter>
       </div>

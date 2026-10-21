@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ExternalLink } from 'lucide-react'
+import FieldInfoIcon from '@/components/FieldInfoIcon'
 import { useSizeVariants } from '@/context/SizeVariantsContext'
 import {
   FormModalBody,
@@ -706,9 +707,22 @@ export default function ProductEntryForm({
               <div className={`${productFormTabPanelClass} space-y-4`} role="tabpanel">
                 <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
                   <div className="min-w-0">
-                    <label htmlFor="product-title" className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                      Title <span className="text-red-500">*</span>
-                    </label>
+                    <div className="mb-1 flex items-center gap-1.5">
+                      <label
+                        htmlFor="product-title"
+                        className="block text-sm font-medium text-gray-700 dark:text-gray-300"
+                      >
+                        Title <span className="text-red-500">*</span>
+                      </label>
+                      <FieldInfoIcon
+                        ariaLabel="Details fields help"
+                        title="Details fields are required except Size Chart when its checkbox is unchecked. Title is used as the bold header line in Shopify description. Category drives Variants size presets and which size charts you can link."
+                      >
+                        Details fields are required except Size Chart when its checkbox is unchecked. Title is used as
+                        the bold header line in Shopify description. Category drives Variants size presets and which
+                        size charts you can link.
+                      </FieldInfoIcon>
+                    </div>
                     <input
                       id="product-title"
                       type="text"
@@ -725,9 +739,20 @@ export default function ProductEntryForm({
                     />
                   </div>
                   <div className="min-w-0">
-                    <label htmlFor="product-item-code" className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                      Item Code <span className="text-red-500">*</span>
-                    </label>
+                    <div className="mb-1 flex items-center gap-1.5">
+                      <label
+                        htmlFor="product-item-code"
+                        className="block text-sm font-medium text-gray-700 dark:text-gray-300"
+                      >
+                        Item Code <span className="text-red-500">*</span>
+                      </label>
+                      <FieldInfoIcon
+                        ariaLabel="Item Code help"
+                        title="Search unique POS Stock Name values as you type."
+                      >
+                        Search unique POS Stock Name values as you type.
+                      </FieldInfoIcon>
+                    </div>
                     <PosStockItemCodeSelect
                       id="product-item-code"
                       open={open}
@@ -933,6 +958,27 @@ export default function ProductEntryForm({
                           Size Chart
                           {sizeChartRequired ? <span className="text-red-500"> *</span> : null}
                         </label>
+                        <FieldInfoIcon
+                          ariaLabel="Size Chart help"
+                          title={
+                            sizeChartRequired
+                              ? 'Required. Uncheck the box to save without a size chart. Auto-matches Item Code to article code (full name, prefix before dash, then digits). You can still pick manually. Selecting a chart also fills matching description garment types and Small-size lengths.'
+                              : 'Optional. Check the box to require a size chart. Auto-matches Item Code to article code (full name, prefix before dash, then digits). You can still pick manually. Selecting a chart also fills matching description garment types and Small-size lengths.'
+                          }
+                        >
+                          {sizeChartRequired
+                            ? 'Required. Uncheck the box to save without a size chart. '
+                            : 'Optional. Check the box to require a size chart. '}
+                          Auto-matches Item Code to article code in the{' '}
+                          {sizeChartCategory === 'kids'
+                            ? 'Kids'
+                            : sizeChartCategory === 'women'
+                              ? 'Women'
+                              : 'Women or Kids'}{' '}
+                          list (full name, then prefix before dash, then digits). You can still pick manually. Selecting
+                          a chart also checks matching description garment types and fills Small-size shirt length /
+                          bottom opening from the chart.
+                        </FieldInfoIcon>
                       </div>
                       {String(values.size_chart_id ?? '').trim() ? (
                         <button
@@ -970,20 +1016,6 @@ export default function ProductEntryForm({
                         </option>
                       ))}
                     </select>
-                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                      {sizeChartRequired
-                        ? 'Required. Uncheck the box to save without a size chart. '
-                        : 'Optional. Check the box to require a size chart. '}
-                      Auto-matches Item Code to article code in the{' '}
-                      {sizeChartCategory === 'kids'
-                        ? 'Kids'
-                        : sizeChartCategory === 'women'
-                          ? 'Women'
-                          : 'Women or Kids'}{' '}
-                      list (full name, then prefix before dash, then digits). You can still pick manually. Selecting a
-                      chart also checks matching description garment types and fills Small-size shirt length / bottom
-                      opening from the chart.
-                    </p>
                   </div>
                 </div>
 
@@ -999,12 +1031,6 @@ export default function ProductEntryForm({
                     editing ? undefined : [DEFAULT_NEW_PRODUCT_COLLECTION_HANDLE]
                   }
                 />
-
-                <p className="text-xs text-gray-500 dark:text-gray-400">
-                  Details fields are required except Size Chart when its checkbox is unchecked. Title is used as the bold
-                  header line in Shopify description. Category drives Variants size presets and which size charts you can
-                  link.
-                </p>
               </div>
             ) : null}
 
@@ -1015,14 +1041,20 @@ export default function ProductEntryForm({
                     Add garment types under Settings → Variants to enable description fields.
                   </p>
                 ) : (
-                  <div className="space-y-4">
+                  <div className="space-y-4 pb-6 sm:pb-8">
                     <div>
-                      <p className="mb-2 text-sm font-medium text-gray-700 dark:text-gray-300">
-                        Garment types for description
-                      </p>
-                      <p className="mb-3 text-xs text-gray-500 dark:text-gray-400">
-                        Check the garment types you want to fill in. Only selected types appear below.
-                      </p>
+                      <div className="mb-3 flex items-center gap-1.5">
+                        <p className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                          Garment types for description
+                        </p>
+                        <FieldInfoIcon
+                          ariaLabel="Garment types help"
+                          title="Check the garment types you want to fill in. Only selected types appear below. Filled rows are included in the Shopify body HTML on save."
+                        >
+                          Check the garment types you want to fill in. Only selected types appear below. Filled rows are
+                          included in the Shopify body HTML on save.
+                        </FieldInfoIcon>
+                      </div>
                       <div className="flex flex-wrap gap-x-4 gap-y-2">
                         {garmentTypeRows.map((row) => {
                           const checked = descriptionData.selected_garment_types.includes(row.slug)
@@ -1051,9 +1083,6 @@ export default function ProductEntryForm({
                       </p>
                     ) : (
                       <div className="space-y-4">
-                        <p className="text-xs text-gray-500 dark:text-gray-400">
-                          Filled rows are included in the Shopify body HTML on save.
-                        </p>
                         {activeGarmentTypeRows.map((row) => (
                       <div
                         key={row.id}
@@ -1128,9 +1157,20 @@ export default function ProductEntryForm({
 
                     <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
                   <div className="min-w-0">
-                    <label htmlFor="product-cutline" className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                      Cutline
-                    </label>
+                    <div className="mb-1 flex items-center gap-1.5">
+                      <label
+                        htmlFor="product-cutline"
+                        className="block text-sm font-medium text-gray-700 dark:text-gray-300"
+                      >
+                        Cutline
+                      </label>
+                      <FieldInfoIcon
+                        ariaLabel="Cutline help"
+                        title='Auto: top (Shirt) + bottom (Trouser/Shalwar) — e.g. Shirt with Trouser.'
+                      >
+                        Auto: top (Shirt) + bottom (Trouser/Shalwar) — e.g. Shirt with Trouser.
+                      </FieldInfoIcon>
+                    </div>
                     <input
                       id="product-cutline"
                       type="text"
@@ -1141,14 +1181,22 @@ export default function ProductEntryForm({
                       disabled={submitting}
                       tabIndex={-1}
                     />
-                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                      Auto: top (Shirt) + bottom (Trouser/Shalwar) — e.g. Shirt with Trouser.
-                    </p>
                   </div>
                   <div className="min-w-0">
-                    <label htmlFor="product-includes" className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                      Includes
-                    </label>
+                    <div className="mb-1 flex items-center gap-1.5">
+                      <label
+                        htmlFor="product-includes"
+                        className="block text-sm font-medium text-gray-700 dark:text-gray-300"
+                      >
+                        Includes
+                      </label>
+                      <FieldInfoIcon
+                        ariaLabel="Includes help"
+                        title="Auto from all garments with fabric — e.g. Shirt with Trouser and Dupatta."
+                      >
+                        Auto from all garments with fabric — e.g. Shirt with Trouser and Dupatta.
+                      </FieldInfoIcon>
+                    </div>
                     <input
                       id="product-includes"
                       type="text"
@@ -1159,9 +1207,6 @@ export default function ProductEntryForm({
                       disabled={submitting}
                       tabIndex={-1}
                     />
-                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                      Auto from all garments with fabric — e.g. Shirt with Trouser and Dupatta.
-                    </p>
                   </div>
                 </div>
 

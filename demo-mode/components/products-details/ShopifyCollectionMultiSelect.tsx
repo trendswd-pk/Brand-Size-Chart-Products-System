@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, FolderInput, Loader2, RefreshCw, Search, X } from 'lucide-react'
+import FieldInfoIcon from '@/components/FieldInfoIcon'
 import {
   fetchShopifyCollectionsForProductForm,
   type ShopifyCollectionOption,
@@ -65,6 +66,9 @@ export default function ShopifyCollectionMultiSelect({
   const [shopifyLoading, setShopifyLoading] = useState(false)
   const [shopifyError, setShopifyError] = useState<string | null>(null)
   const loadMenuRef = useRef<HTMLDivElement>(null)
+
+  const collectionsHelpText =
+    'Select collections from Shopify, or use Load collection with the This page / Shopify tabs to copy collections from another product. On Create on Shopify, the product is added to these collections.'
 
   const selectedHandles = useMemo(() => parseCollectionHandles(value), [value])
   const selectedSet = useMemo(() => new Set(selectedHandles), [selectedHandles])
@@ -247,7 +251,7 @@ export default function ShopifyCollectionMultiSelect({
   const shopifySearchReady = loadQuery.trim().length >= 2
 
   return (
-    <div className="min-w-0 space-y-2">
+    <div className="min-w-0 space-y-2 pb-6 sm:pb-8">
       {required ? (
         <input
           type="text"
@@ -261,12 +265,19 @@ export default function ShopifyCollectionMultiSelect({
         />
       ) : null}
       <div className="flex flex-wrap items-end justify-between gap-2">
-        <label
-          htmlFor="product-collection-search"
-          className="block text-sm font-medium text-gray-700 dark:text-gray-300"
-        >
-          Shopify Collections{required ? <span className="text-red-500"> *</span> : null}
-        </label>
+        <div className="flex min-w-0 items-center gap-1.5">
+          <label
+            htmlFor="product-collection-search"
+            className="block text-sm font-medium text-gray-700 dark:text-gray-300"
+          >
+            Shopify Collections{required ? <span className="text-red-500"> *</span> : null}
+          </label>
+          <FieldInfoIcon ariaLabel="Shopify Collections help" title={collectionsHelpText}>
+            Select collections from Shopify, or use <strong>Load collection</strong> with the{' '}
+            <strong>This page</strong> / <strong>Shopify</strong> tabs to copy collections from another product. On
+            Create on Shopify, the product is added to these collections.
+          </FieldInfoIcon>
+        </div>
         <div className="flex flex-wrap items-center justify-end gap-1.5">
           <div className="relative" ref={loadMenuRef}>
             <button
@@ -569,12 +580,6 @@ export default function ShopifyCollectionMultiSelect({
       {error && collections.length > 0 ? (
         <p className="text-xs text-amber-700 dark:text-amber-300">{error}</p>
       ) : null}
-
-      <p className="text-xs text-gray-500 dark:text-gray-400">
-        Select collections from Shopify, or use <strong>Load collection</strong> with the{' '}
-        <strong>This page</strong> / <strong>Shopify</strong> tabs to copy collections from another product.
-        On Create on Shopify, the product is added to these collections.
-      </p>
 
       {/* Keep unknown saved handles selectable until Shopify list loads or if missing from store */}
       {selectedHandles.some((h) => !titleByHandle.has(h)) && loadedOnce ? (

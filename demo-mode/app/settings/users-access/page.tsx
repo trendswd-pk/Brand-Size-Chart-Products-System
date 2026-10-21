@@ -4,13 +4,6 @@ import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/context/AuthContext'
 import { PAGE_KEYS, getFirstViewablePath, type PermissionRow } from '@/lib/permissions'
-import {
-  listDemoAppUsers,
-  getDemoAppUser,
-  createDemoAppUser,
-  updateDemoAppUser,
-  deleteDemoAppUser,
-} from '@/lib/demoAppUsers'
 import { Pencil, Trash2, UserPlus } from 'lucide-react'
 import {
   formModalOverlayClass,
@@ -22,6 +15,7 @@ import {
   formModalSecondaryButtonClass,
   formModalDangerButtonClass,
 } from '@/components/FormModal'
+import FieldInfoIcon from '@/components/FieldInfoIcon'
 
 const inputClass =
   'w-full px-3 py-2 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500'
@@ -61,17 +55,10 @@ export default function UsersAccessPage() {
     setLoading(true)
     setError(null)
     try {
-      const rows = await listDemoAppUsers()
-      setUsers(
-        rows.map((u) => ({
-          id: u.id,
-          name: u.name,
-          email: u.email,
-          role: u.role,
-          created_at: u.created_at,
-          updated_at: u.updated_at,
-        }))
-      )
+      const res = await fetch('/api/users', { credentials: 'include' })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Failed to load users')
+      setUsers(data.users ?? [])
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load users')
     } finally {
@@ -112,14 +99,15 @@ export default function UsersAccessPage() {
     setEditingId(id)
     setPassword('')
     try {
-      const data = await getDemoAppUser(id)
+      const res = await fetch(`/api/users/${id}`, { credentials: 'include' })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Failed to load user')
       const u = data.user
       setName(u.name ?? '')
       setEmail(u.email ?? '')
-      const roleTitle = `${(u.role ?? 'viewer').charAt(0).toUpperCase()}${(u.role ?? 'viewer').slice(1)}`
       setRole(
-        (ROLES as readonly string[]).includes(roleTitle)
-          ? (roleTitle as 'Admin' | 'Editor' | 'Viewer')
+        ROLES.includes(u.role?.charAt(0)?.toUpperCase() + u.role?.slice(1))
+          ? (u.role.charAt(0).toUpperCase() + u.role.slice(1)) as 'Admin' | 'Editor' | 'Viewer'
           : 'Viewer'
       )
       const perms: PermissionRow[] = (data.permissions ?? []).length
@@ -184,21 +172,35 @@ export default function UsersAccessPage() {
           ? permissions.map((p) => ({ ...p, can_edit: false, can_delete: false }))
           : permissions
       if (editingId) {
-        await updateDemoAppUser(editingId, {
-          name: name.trim(),
-          role: roleLower,
-          ...(password ? { password } : {}),
-          permissions: permsToSave,
+        const res = await fetch(`/api/users/${editingId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            name: name.trim(),
+            role: roleLower,
+            ...(password ? { password } : {}),
+            permissions: permsToSave,
+          }),
         })
+        const data = await res.json()
+        if (!res.ok) throw new Error(data.error || 'Failed to update user')
       } else {
         if (!password.trim()) throw new Error('Password is required for new users')
-        await createDemoAppUser({
-          name: name.trim(),
-          email: email.trim().toLowerCase(),
-          password: password.trim(),
-          role: roleLower,
-          permissions: permsToSave,
+        const res = await fetch('/api/users', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            name: name.trim(),
+            email: email.trim().toLowerCase(),
+            password: password.trim(),
+            role: roleLower,
+            permissions: permsToSave,
+          }),
         })
+        const data = await res.json()
+        if (!res.ok) throw new Error(data.error || 'Failed to create user')
       }
       await fetchUsers()
       closeModal()
@@ -212,7 +214,9 @@ export default function UsersAccessPage() {
   const handleDelete = async (id: string) => {
     setFormError(null)
     try {
-      await deleteDemoAppUser(id)
+      const res = await fetch(`/api/users/${id}`, { method: 'DELETE', credentials: 'include' })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || 'Failed to delete user')
       setDeleteConfirmId(null)
       await fetchUsers()
     } catch (e) {
@@ -404,7 +408,14 @@ export default function UsersAccessPage() {
         />
       </div>
       <div>
-        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Email</label>
+        <div className="mb-1 flex items-center gap-1.5">
+          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Email</label>
+          {editingId ? (
+            <FieldInfoIcon ariaLabel="Email help" title="Email cannot be changed">
+              Email cannot be changed.
+            </FieldInfoIcon>
+          ) : null}
+        </div>
         <input
           type="email"
           value={email}
@@ -414,9 +425,6 @@ export default function UsersAccessPage() {
           readOnly={!!editingId}
           required
         />
-        {editingId && (
-          <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">Email cannot be changed</p>
-        )}
       </div>
       <div>
         <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Role</label>

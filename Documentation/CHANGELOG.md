@@ -7,8 +7,18 @@ All notable changes to Trends WD Size Chart System are documented here.
 ### Added
 - Products Details: Size Chart label includes a checkbox (checked by default). While checked, Size Chart stays required; uncheck to make it optional and save without a linked chart.
 - Products Details: toolbar **Shopify** button (left of Export) bulk-creates all **Processing** products in the current list on Shopify (Draft + channels); each success sets product and linked size chart status to **Updated**.
+- Products Details: **Item Code** header list icon turns on multi-select (search/filter the list, check rows / select all); toolbar **Status** appears only after selection and updates status for all selected products at once.
+- Products Details: toolbar **Export** exports only selected products when a selection exists; with no selection it exports the full current list (search/filter applied).
 
 ### Changed
+- Products Details: Size Chart help text moved into an info icon tooltip next to the field label (no longer shown under the dropdown).
+- Products Details: Shopify Collections, Details, and Item Code help text moved into info icon tooltips (Collections / Title / Item Code labels).
+- Products Details: Description tab help notes (garment types, Cutline, Includes) moved into info icon tooltips.
+- Products Details: Variants tab help notes (options overview, Color, Size, variant table) moved into info icon tooltips.
+- Size Chart form: Article Code and Garment Type help notes moved into info icon tooltips; Garment selection tip and Update on Shopify pick help use the same pattern.
+- Settings → Variants / Measurements: page and field help notes moved into info icon tooltips.
+- Profile and Users & Access: password, business profile, logo, and email help notes moved into info icon tooltips; Profile business messages set to professional English.
+- Shared `FieldInfoIcon` component used app-wide for consistent field help tooltips.
 - Products Details: Size Chart is no longer always required on the server — empty is allowed when the form checkbox is unchecked.
 
 ## [1.0.3] — 2026-10-20

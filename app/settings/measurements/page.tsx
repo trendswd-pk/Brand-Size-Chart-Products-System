@@ -13,6 +13,7 @@ import {
   type MeasurementFieldRow,
   type MeasurementFieldTable,
 } from '@/lib/measurementFields'
+import FieldInfoIcon from '@/components/FieldInfoIcon'
 import { sizeChartCheckboxClass } from '@/components/size-chart/sizeChartStyles'
 import {
   formModalOverlayClass,
@@ -302,13 +303,16 @@ export default function MeasurementsSettingsPage() {
 
   return (
     <div className="p-4 lg:p-8">
-      <div className="mb-6">
+      <div className="mb-6 flex items-center gap-1.5">
         <h1 className="text-2xl font-bold text-gray-900 dark:text-white lg:text-3xl">Measurements</h1>
-        <p className="mt-2 max-w-4xl text-sm text-gray-600 dark:text-gray-400">
-          Define measurement rows for Size Chart forms. Garment types use the matching table:{' '}
-          <strong>Shirt</strong>, <strong>Bottom wear</strong>, or <strong>Dupatta</strong> (set under Settings →
-          Variants → Garment Type → Measurement Fields). Set <strong>Auto</strong> to pre-select a row on new charts.
-        </p>
+        <FieldInfoIcon
+          ariaLabel="Measurements page help"
+          title="Define measurement rows for Size Chart forms. Garment types use the matching table: Shirt, Bottom wear, or Dupatta (set under Settings → Variants → Garment Type → Measurement Fields). Set Auto to pre-select a row on new charts."
+        >
+          Define measurement rows for Size Chart forms. Garment types use the matching table: <strong>Shirt</strong>,{' '}
+          <strong>Bottom wear</strong>, or <strong>Dupatta</strong> (set under Settings → Variants → Garment Type →
+          Measurement Fields). Set <strong>Auto</strong> to pre-select a row on new charts.
+        </FieldInfoIcon>
       </div>
 
       {formError && !modalOpen && !deleteTarget ? (
@@ -377,9 +381,30 @@ export default function MeasurementsSettingsPage() {
                   </p>
                 ) : null}
                 <div>
-                  <label htmlFor="measurement-label" className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                    Measurement Label
-                  </label>
+                  <div className="mb-1 flex items-center gap-1.5">
+                    <label
+                      htmlFor="measurement-label"
+                      className="block text-sm font-medium text-gray-700 dark:text-gray-300"
+                    >
+                      Measurement Label
+                    </label>
+                    <FieldInfoIcon
+                      ariaLabel="Measurement Label help"
+                      title={
+                        editingRow
+                          ? `Stored key: ${editingRow.field_key} (fixed after create)`
+                          : 'A field key is generated automatically from the label when you add a row.'
+                      }
+                    >
+                      {editingRow ? (
+                        <>
+                          Stored key: <span className="font-mono">{editingRow.field_key}</span> (fixed after create)
+                        </>
+                      ) : (
+                        <>A field key is generated automatically from the label when you add a row.</>
+                      )}
+                    </FieldInfoIcon>
+                  </div>
                   <input
                     id="measurement-label"
                     type="text"
@@ -391,15 +416,6 @@ export default function MeasurementsSettingsPage() {
                     autoFocus
                     required
                   />
-                  {editingRow ? (
-                    <p className="mt-1 font-mono text-xs text-gray-500 dark:text-gray-400">
-                      Stored key: {editingRow.field_key} (fixed after create)
-                    </p>
-                  ) : (
-                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                      A field key is generated automatically from the label when you add a row.
-                    </p>
-                  )}
                 </div>
               </FormModalBody>
               <FormModalFooter>

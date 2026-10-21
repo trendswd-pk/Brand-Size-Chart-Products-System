@@ -9,7 +9,7 @@ import {
   updateBusinessProfile,
   notifyBusinessProfileUpdated,
 } from '@/lib/businessProfile'
-import { changeDemoPassword } from '@/lib/demoAuth'
+import FieldInfoIcon from '@/components/FieldInfoIcon'
 
 const inputClass =
   'w-full px-3 py-2 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500'
@@ -52,13 +52,18 @@ export default function ProfilePage() {
     }
     setSubmitting(true)
     try {
-      if (!user) {
-        setMessage({ type: 'error', text: 'Not signed in.' })
-        return
-      }
-      const result = changeDemoPassword(user.id, currentPassword, newPassword.trim())
-      if ('error' in result) {
-        setMessage({ type: 'error', text: result.error })
+      const res = await fetch('/api/auth/change-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          currentPassword,
+          newPassword: newPassword.trim(),
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        setMessage({ type: 'error', text: data.error || 'Failed to change password.' })
         return
       }
       setMessage({ type: 'success', text: 'Password changed successfully.' })
@@ -78,11 +83,11 @@ export default function ProfilePage() {
     const cleanName = businessName.trim()
     const cleanLogo = logoUrl.trim()
     if (!cleanName) {
-      setBrandingMessage({ type: 'error', text: 'Business Name required hai.' })
+      setBrandingMessage({ type: 'error', text: 'Business name is required.' })
       return
     }
     if (!cleanLogo && !logoFile) {
-      setBrandingMessage({ type: 'error', text: 'Business Image required hai. Image upload karein.' })
+      setBrandingMessage({ type: 'error', text: 'Business image is required. Please upload an image.' })
       return
     }
     setBrandingSubmitting(true)
@@ -94,12 +99,12 @@ export default function ProfilePage() {
       await updateBusinessProfile({ businessName: cleanName, logoUrl: nextLogoUrl })
       setLogoUrl(nextLogoUrl)
       setLogoFile(null)
-      setBrandingMessage({ type: 'success', text: 'Business profile successfully update ho gaya.' })
+      setBrandingMessage({ type: 'success', text: 'Business profile updated successfully.' })
       notifyBusinessProfileUpdated()
     } catch (error) {
       setBrandingMessage({
         type: 'error',
-        text: error instanceof Error ? error.message : 'Business profile save nahi ho saka.',
+        text: error instanceof Error ? error.message : 'Could not save business profile.',
       })
     } finally {
       setBrandingSubmitting(false)
@@ -174,9 +179,17 @@ export default function ProfilePage() {
                 />
               </div>
               <div>
-                <label htmlFor="new-password" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                  New password
-                </label>
+                <div className="mb-1 flex items-center gap-1.5">
+                  <label
+                    htmlFor="new-password"
+                    className="block text-sm font-medium text-gray-700 dark:text-gray-300"
+                  >
+                    New password
+                  </label>
+                  <FieldInfoIcon ariaLabel="New password help" title="At least 6 characters">
+                    At least 6 characters.
+                  </FieldInfoIcon>
+                </div>
                 <input
                   id="new-password"
                   type="password"
@@ -188,7 +201,6 @@ export default function ProfilePage() {
                   minLength={6}
                   autoComplete="new-password"
                 />
-                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">At least 6 characters</p>
               </div>
               <div>
                 <label htmlFor="confirm-password" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
@@ -220,10 +232,15 @@ export default function ProfilePage() {
         {isAdmin && (
           <div className="xl:col-span-5">
             <div className="bg-white dark:bg-gray-800 rounded-xl shadow border border-gray-200 dark:border-gray-700 p-6 xl:sticky xl:top-6">
-          <h2 className="text-lg font-semibold text-gray-800 dark:text-gray-100 mb-1">Business profile</h2>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">
-            Ye section sirf admin ke liye hai. Yahin se app ka business name aur logo set hoga.
-          </p>
+          <div className="mb-4 flex items-center gap-1.5">
+            <h2 className="text-lg font-semibold text-gray-800 dark:text-gray-100">Business profile</h2>
+            <FieldInfoIcon
+              ariaLabel="Business profile help"
+              title="Admin only. Set the app business name and logo shown across the product."
+            >
+              Admin only. Set the app business name and logo shown across the product.
+            </FieldInfoIcon>
+          </div>
           {brandingMessage && (
             <div
               className={`mb-4 p-3 rounded-md text-sm ${
@@ -251,13 +268,21 @@ export default function ProfilePage() {
               />
             </div>
             <div>
-              <label htmlFor="business-logo" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                Business Image / Logo <span className="text-red-500">*</span>
-              </label>
+              <div className="mb-1 flex items-center gap-1.5">
+                <label
+                  htmlFor="business-logo"
+                  className="block text-sm font-medium text-gray-700 dark:text-gray-300"
+                >
+                  Business Image / Logo <span className="text-red-500">*</span>
+                </label>
+                <FieldInfoIcon
+                  ariaLabel="Business logo help"
+                  title="Upload a PNG, JPG, or WEBP file (max 2MB). No URL needed."
+                >
+                  Upload a PNG, JPG, or WEBP file (max 2MB). No URL needed.
+                </FieldInfoIcon>
+              </div>
               <input id="business-logo" type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => setLogoFile(e.target.files?.[0] ?? null)} className={inputClass} />
-              <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                PNG/JPG/WEBP file upload karein (max 2MB). Link dalne ki zarurat nahi.
-              </p>
               {logoUrl ? (
                 <div className="mt-3 flex items-center gap-3">
                   {/* eslint-disable-next-line @next/next/no-img-element */}

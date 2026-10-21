@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Plus, X } from 'lucide-react'
 import { useSizeVariants } from '@/context/SizeVariantsContext'
+import FieldInfoIcon from '@/components/FieldInfoIcon'
 import { sizeChartCheckboxClass } from '@/components/size-chart/sizeChartStyles'
 import { sortSizeLabels } from '@/lib/sizeVariants'
 import { fetchPosStockItemsForLookup, fetchPosStockSkuPriceIndex, normalizePosStockSku } from '@/lib/posStock'
@@ -173,12 +174,16 @@ function OptionValueEditor({
 
   return (
     <div className="min-w-0 rounded-lg border border-gray-200 bg-gray-50/80 p-3 dark:border-gray-600 dark:bg-gray-700/40 sm:p-4">
-      <div className="mb-3">
+      <div className="mb-3 flex items-center gap-1.5">
         <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">
           {label}
           {required ? <span className="text-red-500"> *</span> : null}
         </p>
-        {hint ? <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{hint}</p> : null}
+        {hint ? (
+          <FieldInfoIcon ariaLabel={`${label} help`} title={hint}>
+            {hint}
+          </FieldInfoIcon>
+        ) : null}
       </div>
       <div className="flex gap-2">
         <input
@@ -278,13 +283,15 @@ function SizeCheckboxPicker({
     </label>
   )
 
+  const sizeHelp = `Sizes from Settings → Variants (${categoryLabel}). Auto sizes are pre-selected; tick Manual sizes when needed.`
+
   return (
     <div className="min-w-0 rounded-lg border border-gray-200 bg-gray-50/80 p-3 dark:border-gray-600 dark:bg-gray-700/40 sm:p-4">
-      <div className="mb-3">
+      <div className="mb-3 flex items-center gap-1.5">
         <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">Size</p>
-        <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-          Sizes from Settings → Variants ({categoryLabel}). Auto sizes are pre-selected; tick Manual sizes when needed.
-        </p>
+        <FieldInfoIcon ariaLabel="Size help" title={sizeHelp}>
+          {sizeHelp}
+        </FieldInfoIcon>
       </div>
 
       {sizeLabels.length === 0 ? (
@@ -709,12 +716,19 @@ export default function ProductVariantsTab({
 
   const variantCount = data.rows.length
 
+  const variantsTabHelp =
+    'Color is required. Sizes are optional — uncheck all sizes to create color-only variants. Item Code loads unique colors and sizes from POS Stock rows with the same Name.'
+  const variantsTableHelp =
+    'Matching SKUs load Sale Price, Retail Price, and Quantity from POS Stock. Other rows use product defaults from Details.'
+
   return (
-    <div className="space-y-4">
-      <p className="text-xs text-gray-500 dark:text-gray-400">
-        Color is required. Sizes are optional — uncheck all sizes to create color-only variants. Item Code loads unique
-        colors and sizes from POS Stock rows with the same Name.
-      </p>
+    <div className="space-y-4 pb-6 sm:pb-8">
+      <div className="flex items-center gap-1.5">
+        <p className="text-sm font-medium text-gray-700 dark:text-gray-300">Variant options</p>
+        <FieldInfoIcon ariaLabel="Variants help" title={variantsTabHelp}>
+          {variantsTabHelp}
+        </FieldInfoIcon>
+      </div>
 
       <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
         <OptionValueEditor
@@ -821,6 +835,16 @@ export default function ProductVariantsTab({
       </div>
 
       {variantCount > 0 ? (
+        <div className="min-w-0 space-y-2">
+          <div className="flex items-center gap-1.5">
+            <p className="text-sm font-medium text-gray-700 dark:text-gray-300">
+              {variantCount} variant{variantCount === 1 ? '' : 's'}
+            </p>
+            <FieldInfoIcon ariaLabel="Variant table help" title={variantsTableHelp}>
+              Matching SKUs load Sale Price, Retail Price, and Quantity from POS Stock. Other rows use product defaults
+              from Details.
+            </FieldInfoIcon>
+          </div>
         <div className="min-w-0 overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-600">
           <table className="min-w-full border-collapse text-sm">
             <thead>
@@ -889,18 +913,12 @@ export default function ProductVariantsTab({
             </tbody>
           </table>
         </div>
+        </div>
       ) : (
         <div className="rounded-lg border border-dashed border-gray-300 px-4 py-8 text-center text-sm text-gray-500 dark:border-gray-600 dark:text-gray-400">
           Add at least one color to generate variants. Sizes are optional.
         </div>
       )}
-
-      {variantCount > 0 ? (
-        <p className="text-xs text-gray-500 dark:text-gray-400">
-          {variantCount} variant{variantCount === 1 ? '' : 's'} — matching SKUs load Sale Price, Retail Price, and Quantity from
-          POS Stock. Other rows use product defaults from Details.
-        </p>
-      ) : null}
     </div>
   )
 }

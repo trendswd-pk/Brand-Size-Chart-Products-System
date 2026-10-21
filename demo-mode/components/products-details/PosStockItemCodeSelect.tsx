@@ -227,11 +227,6 @@ export default function PosStockItemCodeSelect({
           )}
         </div>
       ) : null}
-
-      <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-        Search unique POS Stock Name values as you type
-        {names.length > 0 ? ` · ${names.length} shown` : ''}.
-      </p>
     </div>
   )
 }

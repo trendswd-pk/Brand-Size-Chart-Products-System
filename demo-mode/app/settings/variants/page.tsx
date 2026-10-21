@@ -25,6 +25,7 @@ import {
   type StyleSetRow,
   type VariantTable,
 } from '@/lib/sizeVariants'
+import FieldInfoIcon from '@/components/FieldInfoIcon'
 import { sizeChartCheckboxClass } from '@/components/size-chart/sizeChartStyles'
 import {
   formModalOverlayClass,
@@ -498,13 +499,16 @@ export default function VariantsSettingsPage() {
 
   return (
     <div className="p-4 lg:p-8">
-      <div className="mb-6">
+      <div className="mb-6 flex items-center gap-1.5">
         <h1 className="text-2xl font-bold text-gray-900 dark:text-white lg:text-3xl">Variants</h1>
-        <p className="mt-2 max-w-4xl text-sm text-gray-600 dark:text-gray-400">
-          Manage garment types, style set options, and size labels used on Size Chart and product description forms.
-          Set <strong>Auto</strong> on a size to pre-select it when adding a new chart; <strong>Manual</strong> sizes
-          stay available but are not selected by default.
-        </p>
+        <FieldInfoIcon
+          ariaLabel="Variants page help"
+          title="Manage garment types, style set options, and size labels used on Size Chart and product description forms. Set Auto on a size to pre-select it when adding a new chart; Manual sizes stay available but are not selected by default."
+        >
+          Manage garment types, style set options, and size labels used on Size Chart and product description forms. Set{' '}
+          <strong>Auto</strong> on a size to pre-select it when adding a new chart; <strong>Manual</strong> sizes stay
+          available but are not selected by default.
+        </FieldInfoIcon>
       </div>
 
       {formError && !modalOpen && !deleteTarget ? (
@@ -647,12 +651,20 @@ export default function VariantsSettingsPage() {
                 </div>
                 {modalKind === 'garment_types' ? (
                   <div className="mt-4">
-                    <label
-                      htmlFor="measurement-profile"
-                      className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300"
-                    >
-                      Measurement Fields
-                    </label>
+                    <div className="mb-1 flex items-center gap-1.5">
+                      <label
+                        htmlFor="measurement-profile"
+                        className="block text-sm font-medium text-gray-700 dark:text-gray-300"
+                      >
+                        Measurement Fields
+                      </label>
+                      <FieldInfoIcon
+                        ariaLabel="Measurement Fields help"
+                        title="Chooses which measurement columns appear on the Size Chart form."
+                      >
+                        Chooses which measurement columns appear on the Size Chart form.
+                      </FieldInfoIcon>
+                    </div>
                     <select
                       id="measurement-profile"
                       value={measurementProfile}
@@ -664,9 +676,6 @@ export default function VariantsSettingsPage() {
                       <option value="bottom">Bottom wear (waist, length, thigh, hip…)</option>
                       <option value="dupatta">Dupatta (length, width…)</option>
                     </select>
-                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                      Chooses which measurement columns appear on the Size Chart form.
-                    </p>
                   </div>
                 ) : null}
               </FormModalBody>

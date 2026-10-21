@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronLeft, ChevronRight, CheckCircle2, Copy, Eye, Filter, Loader2, MoreVertical, Pencil, Plus, ShoppingBag, Store, Tag, Trash2, Download } from 'lucide-react'
+import { ChevronLeft, ChevronRight, CheckCircle2, Copy, Eye, Filter, ListChecks, Loader2, MoreVertical, Pencil, Plus, ShoppingBag, Store, Tag, Trash2, Download } from 'lucide-react'
 import { ShipmentsSearchField } from '@/components/ShipmentsSearchField'
 import { useAuth } from '@/context/AuthContext'
 import { useSizeVariants } from '@/context/SizeVariantsContext'
@@ -320,8 +320,10 @@ export default function ProductsDetailsPageClient() {
   const [editing, setEditing] = useState<ProductDetail | null>(null)
   const [duplicateFrom, setDuplicateFrom] = useState<ProductDuplicatePrefill | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<ProductDetail | null>(null)
-  const [statusTarget, setStatusTarget] = useState<ProductDetail | null>(null)
+  const [statusTargets, setStatusTargets] = useState<ProductDetail[] | null>(null)
   const [detailProduct, setDetailProduct] = useState<ProductDetail | null>(null)
+  const [selectionMode, setSelectionMode] = useState(false)
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set())
 
   const [actionRowId, setActionRowId] = useState<string | null>(null)
   const [actionDropdownPos, setActionDropdownPos] = useState<{ top: number; left: number } | null>(null)
@@ -414,6 +416,8 @@ export default function ProductsDetailsPageClient() {
   )
 
   const bulkShopifyBusy = bulkShopifyCreateModal?.phase === 'running'
+  const allFilteredSelected =
+    filteredProducts.length > 0 && filteredProducts.every((row) => selectedIds.has(row.id))
   const totalItems = filteredProducts.length
   const totalPages = Math.max(1, Math.ceil(totalItems / listPageSize) || 1)
   const page = Math.min(Math.max(1, currentPage), totalPages)
@@ -667,19 +671,69 @@ export default function ProductsDetailsPageClient() {
   }
 
   const handleStatusSave = async (status: ProductStatus) => {
-    if (!statusTarget || !allowEdit) return
+    if (!statusTargets || statusTargets.length === 0 || !allowEdit) return
     setSubmitting(true)
     setFormError(null)
     try {
-      await updateProductDetailStatus(statusTarget.id, status, garmentTypeRows)
+      for (const row of statusTargets) {
+        await updateProductDetailStatus(row.id, status, garmentTypeRows)
+      }
       await reload()
-      setStatusTarget(null)
+      setStatusTargets(null)
+      setSelectedIds(new Set())
+      setSelectionMode(false)
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Failed to update status.')
       throw err
     } finally {
       setSubmitting(false)
     }
+  }
+
+  const toggleSelectionMode = () => {
+    setSelectionMode((prev) => {
+      if (prev) {
+        setSelectedIds(new Set())
+        return false
+      }
+      return true
+    })
+  }
+
+  const toggleProductSelected = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  const toggleSelectAllFiltered = () => {
+    setSelectedIds((prev) => {
+      const filteredIds = filteredProducts.map((row) => row.id)
+      const allSelected =
+        filteredIds.length > 0 && filteredIds.every((id) => prev.has(id))
+      if (allSelected) return new Set()
+      return new Set(filteredIds)
+    })
+  }
+
+  const openBulkStatusForSelection = () => {
+    if (!allowEdit || selectedIds.size === 0) return
+    const rows = products.filter((row) => selectedIds.has(row.id))
+    if (rows.length === 0) return
+    setStatusTargets(rows)
+  }
+
+  const productsForToolbarExport = useMemo(() => {
+    if (selectedIds.size === 0) return filteredProducts
+    return products.filter((row) => selectedIds.has(row.id))
+  }, [filteredProducts, products, selectedIds])
+
+  const handleToolbarExport = () => {
+    if (productsForToolbarExport.length === 0) return
+    downloadProductsShopifyCsv(productsForToolbarExport)
   }
 
   const confirmDelete = async () => {
@@ -791,6 +845,18 @@ export default function ProductsDetailsPageClient() {
         <div className="flex items-center justify-between gap-3 lg:min-w-0 lg:shrink-0">
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white lg:text-3xl">Products Details</h1>
           <div className="flex shrink-0 items-center gap-2 lg:hidden">
+            {allowEdit && selectedIds.size > 0 ? (
+              <button
+                type="button"
+                onClick={openBulkStatusForSelection}
+                disabled={loading || submitting}
+                className="inline-flex box-border h-10 w-10 shrink-0 items-center justify-center rounded-md border border-primary-500 bg-primary-50 text-primary-700 shadow-sm transition-colors hover:bg-primary-100 focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-primary-400 dark:bg-primary-900/30 dark:text-primary-300"
+                aria-label={`Update status for ${selectedIds.size} selected products`}
+                title={`Update status (${selectedIds.size})`}
+              >
+                <Tag className="h-4 w-4" aria-hidden />
+              </button>
+            ) : null}
             {allowEdit ? (
               <button
                 type="button"
@@ -820,11 +886,19 @@ export default function ProductsDetailsPageClient() {
             ) : null}
             <button
               type="button"
-              onClick={() => downloadProductsShopifyCsv(filteredProducts)}
-              disabled={loading || filteredProducts.length === 0}
+              onClick={handleToolbarExport}
+              disabled={loading || productsForToolbarExport.length === 0}
               className="inline-flex box-border h-10 w-10 shrink-0 items-center justify-center rounded-md border border-gray-300 bg-white text-gray-700 shadow-sm transition-colors hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 dark:hover:bg-gray-600"
-              aria-label="Export filtered products to Shopify CSV"
-              title="Export"
+              aria-label={
+                selectedIds.size > 0
+                  ? `Export ${selectedIds.size} selected products to Shopify CSV`
+                  : 'Export all listed products to Shopify CSV'
+              }
+              title={
+                selectedIds.size > 0
+                  ? `Export ${selectedIds.size} selected`
+                  : 'Export all (current list)'
+              }
             >
               <Download className="h-4 w-4" aria-hidden />
             </button>
@@ -869,6 +943,18 @@ export default function ProductsDetailsPageClient() {
             ) : null}
           </button>
           <div className="hidden items-center gap-2 lg:flex">
+            {allowEdit && selectedIds.size > 0 ? (
+              <button
+                type="button"
+                onClick={openBulkStatusForSelection}
+                disabled={loading || submitting}
+                className="inline-flex box-border h-10 w-10 shrink-0 items-center justify-center rounded-md border border-primary-500 bg-primary-50 text-primary-800 shadow-sm transition-colors hover:bg-primary-100 focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-primary-400 dark:bg-primary-900/30 dark:text-primary-200 dark:hover:bg-primary-900/50"
+                aria-label={`Update status for ${selectedIds.size} selected products`}
+                title={`Update status for ${selectedIds.size} selected`}
+              >
+                <Tag className="h-4 w-4" aria-hidden />
+              </button>
+            ) : null}
             {allowEdit ? (
               <button
                 type="button"
@@ -898,11 +984,19 @@ export default function ProductsDetailsPageClient() {
             ) : null}
             <button
               type="button"
-              onClick={() => downloadProductsShopifyCsv(filteredProducts)}
-              disabled={loading || filteredProducts.length === 0}
+              onClick={handleToolbarExport}
+              disabled={loading || productsForToolbarExport.length === 0}
               className="inline-flex box-border h-10 w-10 shrink-0 items-center justify-center rounded-md border border-gray-300 bg-white text-gray-700 shadow-sm transition-colors hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 dark:hover:bg-gray-600"
-              aria-label="Export filtered products to Shopify CSV"
-              title="Export"
+              aria-label={
+                selectedIds.size > 0
+                  ? `Export ${selectedIds.size} selected products to Shopify CSV`
+                  : 'Export all listed products to Shopify CSV'
+              }
+              title={
+                selectedIds.size > 0
+                  ? `Export ${selectedIds.size} selected`
+                  : 'Export all (current list)'
+              }
             >
               <Download className="h-4 w-4" aria-hidden />
             </button>
@@ -966,15 +1060,26 @@ export default function ProductsDetailsPageClient() {
           paginatedProducts.map((row) => (
             <article key={row.id} className={productMobileCardClass}>
               <div className="mb-3 flex items-center justify-between gap-3">
-                <div className="min-w-0 flex-1">
-                  <p className={productMobileFieldLabelClass}>Item Code</p>
-                  <button
-                    type="button"
-                    onClick={() => setDetailProduct(row)}
-                    className="mt-0.5 block max-w-full truncate rounded text-left text-sm font-semibold text-primary-600 hover:underline focus:outline-none focus:ring-2 focus:ring-primary-500 dark:text-primary-400"
-                  >
-                    {row.item_code ? highlightMatch(row.item_code, needle) : '—'}
-                  </button>
+                <div className="flex min-w-0 flex-1 items-start gap-2">
+                  {allowEdit && selectionMode ? (
+                    <input
+                      type="checkbox"
+                      checked={selectedIds.has(row.id)}
+                      onChange={() => toggleProductSelected(row.id)}
+                      className="mt-1 h-4 w-4 shrink-0 rounded border-gray-300 text-primary-600 focus:ring-primary-500 dark:border-gray-500 dark:bg-gray-700"
+                      aria-label={`Select ${row.item_code || row.title || 'product'}`}
+                    />
+                  ) : null}
+                  <div className="min-w-0 flex-1">
+                    <p className={productMobileFieldLabelClass}>Item Code</p>
+                    <button
+                      type="button"
+                      onClick={() => setDetailProduct(row)}
+                      className="mt-0.5 block max-w-full truncate rounded text-left text-sm font-semibold text-primary-600 hover:underline focus:outline-none focus:ring-2 focus:ring-primary-500 dark:text-primary-400"
+                    >
+                      {row.item_code ? highlightMatch(row.item_code, needle) : '—'}
+                    </button>
+                  </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                   <span className={productStatusBadgeClass(normalizeProductStatus(row.status))}>
@@ -1033,7 +1138,42 @@ export default function ProductsDetailsPageClient() {
                       maxWidth: SIZE_CHART_STICKY_ARTICLE_WIDTH_PX,
                     }}
                   >
-                    Item Code
+                    <div className="flex items-center gap-1.5">
+                      {allowEdit ? (
+                        <button
+                          type="button"
+                          onClick={toggleSelectionMode}
+                          className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded transition-colors focus:outline-none focus:ring-2 focus:ring-white/70 ${
+                            selectionMode
+                              ? 'bg-white/20 text-white'
+                              : 'text-white/80 hover:bg-white/15 hover:text-white'
+                          }`}
+                          aria-label={
+                            selectionMode
+                              ? 'Exit product selection'
+                              : 'Select products from the list'
+                          }
+                          title={
+                            selectionMode
+                              ? 'Exit selection'
+                              : 'Select products (use search to find, then check rows)'
+                          }
+                        >
+                          <ListChecks className="h-3.5 w-3.5" aria-hidden />
+                        </button>
+                      ) : null}
+                      {allowEdit && selectionMode ? (
+                        <input
+                          type="checkbox"
+                          checked={allFilteredSelected}
+                          onChange={toggleSelectAllFiltered}
+                          className="h-3.5 w-3.5 shrink-0 rounded border-white/40 bg-primary-800 text-primary-600 focus:ring-white/70"
+                          title="Select all in current list"
+                          aria-label="Select all products in current list"
+                        />
+                      ) : null}
+                      <span className="truncate">Item Code</span>
+                    </div>
                   </th>
                   <th className="min-w-[12rem] px-4 py-4 text-left text-xs font-semibold uppercase tracking-wider">
                     Title
@@ -1105,13 +1245,24 @@ export default function ProductsDetailsPageClient() {
                         }}
                         title={row.item_code || undefined}
                       >
-                        <button
-                          type="button"
-                          onClick={() => setDetailProduct(row)}
-                          className="block max-w-full truncate rounded text-left font-medium text-primary-600 hover:underline focus:outline-none focus:ring-2 focus:ring-primary-500 dark:text-primary-400"
-                        >
-                          {row.item_code ? highlightMatch(row.item_code, needle) : '—'}
-                        </button>
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          {allowEdit && selectionMode ? (
+                            <input
+                              type="checkbox"
+                              checked={selectedIds.has(row.id)}
+                              onChange={() => toggleProductSelected(row.id)}
+                              className="h-3.5 w-3.5 shrink-0 rounded border-gray-300 text-primary-600 focus:ring-primary-500 dark:border-gray-500 dark:bg-gray-700"
+                              aria-label={`Select ${row.item_code || row.title || 'product'}`}
+                            />
+                          ) : null}
+                          <button
+                            type="button"
+                            onClick={() => setDetailProduct(row)}
+                            className="block min-w-0 flex-1 truncate rounded text-left font-medium text-primary-600 hover:underline focus:outline-none focus:ring-2 focus:ring-primary-500 dark:text-primary-400"
+                          >
+                            {row.item_code ? highlightMatch(row.item_code, needle) : '—'}
+                          </button>
+                        </div>
                       </td>
                       <td
                         className="min-w-[12rem] max-w-[20rem] truncate px-4 py-3 text-sm font-medium text-gray-900 dark:text-gray-100"
@@ -1198,10 +1349,10 @@ export default function ProductsDetailsPageClient() {
       />
 
       <ProductStatusModal
-        open={statusTarget !== null}
-        product={statusTarget}
+        open={Boolean(statusTargets && statusTargets.length > 0)}
+        products={statusTargets ?? []}
         submitting={submitting}
-        onClose={() => !submitting && setStatusTarget(null)}
+        onClose={() => !submitting && setStatusTargets(null)}
         onSave={handleStatusSave}
       />
 
@@ -1335,7 +1486,7 @@ export default function ProductsDetailsPageClient() {
                         type="button"
                         onClick={() => {
                           closeActionDropdown()
-                          setStatusTarget(row)
+                          setStatusTargets([row])
                         }}
                         className="flex w-full items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700"
                       >

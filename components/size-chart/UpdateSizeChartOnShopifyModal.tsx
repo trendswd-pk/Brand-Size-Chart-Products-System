@@ -23,6 +23,7 @@ import {
 import type { MeasurementFieldsCatalog } from '@/lib/measurementFields'
 import type { SizeChart, SizeChartCategory } from '@/lib/sizeCharts'
 import type { GarmentTypeRow } from '@/lib/sizeVariants'
+import FieldInfoIcon from '@/components/FieldInfoIcon'
 
 type UpdateSizeChartOnShopifyModalProps = {
   open: boolean
@@ -200,11 +201,17 @@ export default function UpdateSizeChartOnShopifyModal({
 
           {phase === 'pick' || phase === 'error' ? (
             <div className="space-y-3">
-              <p className="text-sm text-gray-600 dark:text-gray-300">
-                Select one or more Shopify products. The chart PNG for article{' '}
-                <strong className="text-gray-900 dark:text-white">{chart.article_code}</strong> will be
-                uploaded and set on each product.
-              </p>
+              <div className="flex items-center gap-1.5">
+                <p className="text-sm font-medium text-gray-700 dark:text-gray-300">Shopify products</p>
+                <FieldInfoIcon
+                  ariaLabel="Update on Shopify help"
+                  title={`Select one or more Shopify products. The chart PNG for article ${chart.article_code} will be uploaded and set on each product.`}
+                >
+                  Select one or more Shopify products. The chart PNG for article{' '}
+                  <strong className="text-gray-900 dark:text-white">{chart.article_code}</strong> will be uploaded and
+                  set on each product.
+                </FieldInfoIcon>
+              </div>
 
               {selectedIds.length > 0 ? (
                 <div className="flex flex-wrap items-center gap-1.5 rounded-md border border-gray-200 bg-gray-50/80 p-2 dark:border-gray-600 dark:bg-gray-700/40">

@@ -19,6 +19,7 @@ import {
   formModalPrimaryButtonClass,
   formModalSecondaryButtonClass,
 } from '@/components/FormModal'
+import FieldInfoIcon from '@/components/FieldInfoIcon'
 import { sizeChartCheckboxClass } from '@/components/size-chart/sizeChartStyles'
 
 export type GarmentMeasurementSelection = Partial<Record<GarmentType, string[]>>
@@ -212,9 +213,16 @@ export default function GarmentSelectionModal({
             </p>
           ) : null}
 
-          <p className="text-xs text-gray-500 dark:text-gray-400">
-            Checking a garment pre-selects Auto sizes and measurements from Settings. Uncheck any row you want to skip.
-          </p>
+          <div className="flex items-center gap-1.5">
+            <p className="text-sm font-medium text-gray-700 dark:text-gray-300">Selection tip</p>
+            <FieldInfoIcon
+              ariaLabel="Garment selection help"
+              title="Checking a garment pre-selects Auto sizes and measurements from Settings. Uncheck any row you want to skip."
+            >
+              Checking a garment pre-selects Auto sizes and measurements from Settings. Uncheck any row you want to
+              skip.
+            </FieldInfoIcon>
+          </div>
 
           <div className="space-y-4">
             {garmentTypeOptions.map((option) => {

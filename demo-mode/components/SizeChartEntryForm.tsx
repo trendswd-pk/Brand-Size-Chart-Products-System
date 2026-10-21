@@ -17,6 +17,7 @@ import {
 import { measurementProfileForSlug, type GarmentTypeRow } from '@/lib/sizeVariants'
 import { autoSelectFieldKeysForProfile, type MeasurementFieldsCatalog } from '@/lib/measurementFields'
 import { useMeasurementFields } from '@/context/MeasurementFieldsContext'
+import FieldInfoIcon from '@/components/FieldInfoIcon'
 import GarmentSelectionModal, {
   type GarmentMeasurementSelection,
   type GarmentSelectionState,
@@ -618,9 +619,20 @@ export default function SizeChartEntryForm({
 
               <div className="grid shrink-0 gap-4 lg:grid-cols-2">
                 <div>
-                  <label htmlFor="article-code" className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                    Article Code <span className="text-red-500">*</span>
-                  </label>
+                  <div className="mb-1 flex items-center gap-1.5">
+                    <label
+                      htmlFor="article-code"
+                      className="block text-sm font-medium text-gray-700 dark:text-gray-300"
+                    >
+                      Article Code <span className="text-red-500">*</span>
+                    </label>
+                    <FieldInfoIcon
+                      ariaLabel="Article Code help"
+                      title="Unique code for this article — each size chart is linked to one article."
+                    >
+                      Unique code for this article — each size chart is linked to one article.
+                    </FieldInfoIcon>
+                  </div>
                   <input
                     id="article-code"
                     type="text"
@@ -633,15 +645,20 @@ export default function SizeChartEntryForm({
                     disabled={submitting}
                     required
                   />
-                  <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                    Unique code for this article — each size chart is linked to one article.
-                  </p>
                 </div>
 
                 <div>
-                  <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                    Garment Type <span className="text-red-500">*</span>
-                  </span>
+                  <div className="mb-1 flex items-center gap-1.5">
+                    <span className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                      Garment Type <span className="text-red-500">*</span>
+                    </span>
+                    <FieldInfoIcon
+                      ariaLabel="Garment Type help"
+                      title="Every selected size and measurement cell must be filled before saving."
+                    >
+                      Every selected size and measurement cell must be filled before saving.
+                    </FieldInfoIcon>
+                  </div>
                   <button
                     type="button"
                     data-garment-type-trigger
@@ -656,9 +673,6 @@ export default function SizeChartEntryForm({
                     </span>
                     <Settings2 className="h-4 w-4 shrink-0 text-gray-500 dark:text-gray-300" aria-hidden />
                   </button>
-                  <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
-                    Every selected size and measurement cell must be filled before saving.
-                  </p>
                 </div>
               </div>
 
