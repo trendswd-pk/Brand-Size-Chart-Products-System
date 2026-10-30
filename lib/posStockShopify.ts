@@ -117,17 +117,21 @@ export async function pushNetQtyToShopify(input?: {
   }
 }
 
+export type PushVariantDetailsFields = 'barcode' | 'prices' | 'all'
+
 export type PushVariantDetailsToShopifyResult = {
   updated: number
   skippedNoSku: number
   skippedNoData: number
   skippedNotOnShopify: number
   skippedNotActiveOnShopify: number
+  fields?: PushVariantDetailsFields
   ids: string[]
 }
 
 export async function pushVariantDetailsToShopify(input?: {
   ids?: string[]
+  fields?: PushVariantDetailsFields
 }): Promise<PushVariantDetailsToShopifyResult> {
   const res = await fetch('/api/shopify/push-variant-details', {
     method: 'POST',
@@ -145,4 +149,16 @@ export async function pushVariantDetailsToShopify(input?: {
     ...payload,
     ids: Array.isArray(payload.ids) ? payload.ids : [],
   }
+}
+
+export async function pushBarcodeToShopify(input?: {
+  ids?: string[]
+}): Promise<PushVariantDetailsToShopifyResult> {
+  return pushVariantDetailsToShopify({ ...input, fields: 'barcode' })
+}
+
+export async function pushPricesToShopify(input?: {
+  ids?: string[]
+}): Promise<PushVariantDetailsToShopifyResult> {
+  return pushVariantDetailsToShopify({ ...input, fields: 'prices' })
 }

@@ -128,32 +128,22 @@ export async function POST(request: NextRequest) {
         continue
       }
 
-      if (row.shopify_committed_quantity === null || row.shopify_committed_quantity === undefined) {
-        skippedNoCommitted++
-        continue
-      }
-
-      if (row.shopify_status !== 'on_shopify') {
-        if (!row.shopify_status || row.shopify_status === 'not_on_shopify' || row.shopify_status === 'no_sku') {
-          skippedNotOnShopify++
-        } else {
-          skippedNotActiveOnShopify++
-        }
-        continue
-      }
-
+      // Look up SKU live on Shopify (Active / Draft / Archived). Local status is not a gate.
       const inventoryTarget = inventoryIndex.get(skuKey)
       if (!inventoryTarget) {
         skippedNotOnShopify++
         continue
       }
 
-      const netQty = calculatePosStockNetQty(row.quantity, row.shopify_committed_quantity)
-
-      if (netQty === null) {
-        skippedNoCommitted++
-        continue
-      }
+      // Net Qty = POS quantity − committed (treat unverified committed as 0).
+      // Overwrite Shopify Available with this value; committed stays managed by Shopify.
+      const committed =
+        row.shopify_committed_quantity === null || row.shopify_committed_quantity === undefined
+          ? 0
+          : Number(row.shopify_committed_quantity)
+      const netQty =
+        calculatePosStockNetQty(row.quantity, Number.isFinite(committed) ? committed : 0) ??
+        Math.trunc(Number(row.quantity) || 0)
 
       const availableQuantity = Math.max(0, Math.trunc(netQty))
       inventoryUpdates.push(...buildAvailableQuantityUpdates(inventoryTarget, availableQuantity))

@@ -147,9 +147,13 @@ export function normalizeShopifySku(value: string | null | undefined): string {
   return String(value ?? '').trim().toUpperCase()
 }
 
+/** Include Active, Draft, and Archived so POS verify matches SKUs in any product status. */
+const SHOPIFY_VARIANTS_STATUS_QUERY =
+  '(product_status:active OR product_status:draft OR product_status:archived)'
+
 const VARIANTS_QUERY = `
-  query ProductVariants($cursor: String) {
-    productVariants(first: 250, after: $cursor) {
+  query ProductVariants($cursor: String, $query: String) {
+    productVariants(first: 250, after: $cursor, query: $query) {
       pageInfo {
         hasNextPage
         endCursor
@@ -178,6 +182,19 @@ const VARIANTS_QUERY = `
     }
   }
 `
+
+function preferShopifyProductStatus(
+  existing: ShopifyProductStatus | undefined,
+  next: ShopifyProductStatus
+): ShopifyProductStatus {
+  if (!existing) return next
+  const rank: Record<ShopifyProductStatus, number> = {
+    ACTIVE: 3,
+    DRAFT: 2,
+    ARCHIVED: 1,
+  }
+  return (rank[next] ?? 0) >= (rank[existing] ?? 0) ? next : existing
+}
 
 type VariantNode = {
   sku?: string | null
@@ -230,11 +247,18 @@ function mergeVariantInfo(
 ): ShopifyVariantInfo {
   if (!existing) return { productStatus: status, onHandQuantity, availableQuantity, committedQuantity }
   return {
-    productStatus: status === 'ACTIVE' ? status : existing.productStatus,
+    productStatus: preferShopifyProductStatus(existing.productStatus, status),
     onHandQuantity: existing.onHandQuantity + onHandQuantity,
     availableQuantity: existing.availableQuantity + availableQuantity,
     committedQuantity: existing.committedQuantity + committedQuantity,
   }
+}
+
+function normalizeShopifyProductStatus(value: string | null | undefined): ShopifyProductStatus {
+  const status = String(value ?? 'ACTIVE').trim().toUpperCase()
+  if (status === 'DRAFT') return 'DRAFT'
+  if (status === 'ARCHIVED') return 'ARCHIVED'
+  return 'ACTIVE'
 }
 
 type VariantsResponse = {
@@ -267,7 +291,7 @@ export async function fetchAllShopifySkus(
       },
       body: JSON.stringify({
         query: VARIANTS_QUERY,
-        variables: { cursor },
+        variables: { cursor, query: SHOPIFY_VARIANTS_STATUS_QUERY },
       }),
     })
 
@@ -287,7 +311,7 @@ export async function fetchAllShopifySkus(
     for (const edge of edges) {
       const sku = normalizeShopifySku(edge.node?.sku)
       if (!sku) continue
-      const status = String(edge.node?.product?.status ?? 'ACTIVE').toUpperCase() as ShopifyProductStatus
+      const status = normalizeShopifyProductStatus(edge.node?.product?.status)
       const { onHandQuantity, availableQuantity, committedQuantity } = extractInventoryQuantities(edge.node)
       index.set(sku, mergeVariantInfo(index.get(sku), status, onHandQuantity, availableQuantity, committedQuantity))
     }

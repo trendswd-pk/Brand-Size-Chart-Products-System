@@ -326,9 +326,58 @@ export type PosStockBulkInsertResult = {
   errors: string[]
 }
 
+export type PosStockImportExistingRow = {
+  id: string
+  sku: string
+}
+
+/** Rows sent per request to /api/pos-stock/import (server writes in larger DB chunks). */
+const POS_STOCK_IMPORT_REQUEST_BATCH = 2000
+
+async function fetchPosStockSkuIndexFromApi(): Promise<PosStockImportExistingRow[]> {
+  const res = await fetch('/api/pos-stock/import', {
+    method: 'GET',
+    credentials: 'include',
+    cache: 'no-store',
+  })
+  const payload = (await res.json().catch(() => ({}))) as {
+    items?: PosStockImportExistingRow[]
+    error?: string
+  }
+  if (!res.ok || !Array.isArray(payload.items)) {
+    throw new Error(payload.error || 'Failed to load POS stock SKU index.')
+  }
+  return payload.items
+}
+
+async function postPosStockImportBatch(input: {
+  inserts: ReturnType<typeof buildPayload>[]
+  updates: Array<{ id: string } & ReturnType<typeof buildPayload>>
+}): Promise<{ inserted: number; updated: number }> {
+  const res = await fetch('/api/pos-stock/import', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  })
+  const payload = (await res.json().catch(() => ({}))) as {
+    inserted?: number
+    updated?: number
+    error?: string
+  }
+  if (!res.ok) {
+    throw new Error(payload.error || 'Failed to import POS stock batch.')
+  }
+  return {
+    inserted: Number(payload.inserted ?? 0),
+    updated: Number(payload.updated ?? 0),
+  }
+}
+
 export async function createPosStockItems(
   inputs: PosStockInput[],
-  onProgress?: (done: number, total: number) => void
+  onProgress?: (done: number, total: number) => void,
+  options?: { existingRows?: PosStockImportExistingRow[] }
 ): Promise<PosStockBulkInsertResult> {
   if (inputs.length === 0) return { inserted: 0, updated: 0, skipped: 0, errors: [] }
 
@@ -361,25 +410,25 @@ export async function createPosStockItems(
   }
   const uniqueRows = [...bySku.values(), ...noSkuRows]
 
-  const existing = await fetchPosStockItems({ force: true })
+  const existingRows = options?.existingRows ?? (await fetchPosStockSkuIndexFromApi())
   const skuToIds = new Map<string, string[]>()
-  for (const item of existing) {
+  for (const item of existingRows) {
     const key = normalizePosStockSku(item.sku)
-    if (!key) continue
+    if (!key || !item.id) continue
     const list = skuToIds.get(key) ?? []
     list.push(item.id)
     skuToIds.set(key, list)
   }
 
   const toInsert: ReturnType<typeof buildPayload>[] = []
-  const toUpdate: { id: string; payload: ReturnType<typeof buildPayload> }[] = []
+  const toUpdate: Array<{ id: string } & ReturnType<typeof buildPayload>> = []
 
   for (const entry of uniqueRows) {
     const key = normalizePosStockSku(entry.payload.sku)
     const ids = key ? skuToIds.get(key) : undefined
     if (ids && ids.length > 0) {
       for (const id of ids) {
-        toUpdate.push({ id, payload: entry.payload })
+        toUpdate.push({ id, ...entry.payload })
       }
     } else {
       toInsert.push(entry.payload)
@@ -391,26 +440,17 @@ export async function createPosStockItems(
   const totalWork = toInsert.length + toUpdate.length
   onProgress?.(0, Math.max(totalWork, 1))
 
-  const insertChunkSize = 100
-  for (let i = 0; i < toInsert.length; i += insertChunkSize) {
-    const chunk = toInsert.slice(i, i + insertChunkSize)
-    const { error } = await supabase.from('pos_stock').insert(chunk)
-    if (error) throw new Error(error.message)
-    inserted += chunk.length
+  for (let i = 0; i < toInsert.length; i += POS_STOCK_IMPORT_REQUEST_BATCH) {
+    const chunk = toInsert.slice(i, i + POS_STOCK_IMPORT_REQUEST_BATCH)
+    const result = await postPosStockImportBatch({ inserts: chunk, updates: [] })
+    inserted += result.inserted
     onProgress?.(inserted + updated, totalWork)
   }
 
-  const updateBatchSize = 20
-  for (let i = 0; i < toUpdate.length; i += updateBatchSize) {
-    const batch = toUpdate.slice(i, i + updateBatchSize)
-    const results = await Promise.all(
-      batch.map(async ({ id, payload }) => {
-        const { error } = await supabase.from('pos_stock').update(payload).eq('id', id)
-        if (error) throw new Error(error.message)
-      })
-    )
-    void results
-    updated += batch.length
+  for (let i = 0; i < toUpdate.length; i += POS_STOCK_IMPORT_REQUEST_BATCH) {
+    const chunk = toUpdate.slice(i, i + POS_STOCK_IMPORT_REQUEST_BATCH)
+    const result = await postPosStockImportBatch({ inserts: [], updates: chunk })
+    updated += result.updated
     onProgress?.(inserted + updated, totalWork)
   }
 

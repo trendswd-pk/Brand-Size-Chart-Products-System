@@ -156,10 +156,11 @@ export async function pushNetQtyToShopify(input?: {
       skippedNoSku += 1
       continue
     }
-    if (item.shopify_status !== 'on_shopify' && item.shopify_status !== 'draft_on_shopify') {
+    if (item.shopify_status === 'not_on_shopify' || item.shopify_status === 'no_sku') {
       skippedNotOnShopify += 1
       continue
     }
+    // Active / Draft / Archived (or unchecked): overwrite Available with Net Qty.
     const available = Math.max(0, item.quantity - (item.shopify_committed_quantity ?? 0))
     updates.push({ id: item.id, shopify_available_quantity: available, shopify_checked_at: checkedAt })
   }
@@ -179,12 +180,15 @@ export async function pushNetQtyToShopify(input?: {
   }
 }
 
+export type PushVariantDetailsFields = 'barcode' | 'prices' | 'all'
+
 export type PushVariantDetailsToShopifyResult = {
   updated: number
   skippedNoSku: number
   skippedNoData: number
   skippedNotOnShopify: number
   skippedNotActiveOnShopify: number
+  fields?: PushVariantDetailsFields
   ids: string[]
   demo?: true
 }
@@ -192,10 +196,13 @@ export type PushVariantDetailsToShopifyResult = {
 /** Demo Mode: mock push variant details — no network. */
 export async function pushVariantDetailsToShopify(input?: {
   ids?: string[]
+  fields?: PushVariantDetailsFields
 }): Promise<PushVariantDetailsToShopifyResult> {
+  const fields = input?.fields ?? 'all'
   const items = filterItems(await fetchPosStockItems({ force: true }), input?.ids)
   const ids: string[] = []
   let skippedNoSku = 0
+  let skippedNoData = 0
   let skippedNotOnShopify = 0
 
   for (const item of items) {
@@ -203,8 +210,20 @@ export async function pushVariantDetailsToShopify(input?: {
       skippedNoSku += 1
       continue
     }
-    if (item.shopify_status !== 'on_shopify' && item.shopify_status !== 'draft_on_shopify') {
+    if (item.shopify_status === 'not_on_shopify' || item.shopify_status === 'no_sku') {
       skippedNotOnShopify += 1
+      continue
+    }
+    if (fields === 'barcode' && !item.barcode?.trim()) {
+      skippedNoData += 1
+      continue
+    }
+    if (
+      fields === 'prices' &&
+      (item.base_price === null || item.base_price === undefined) &&
+      (item.sale_price === null || item.sale_price === undefined)
+    ) {
+      skippedNoData += 1
       continue
     }
     ids.push(item.id)
@@ -213,10 +232,23 @@ export async function pushVariantDetailsToShopify(input?: {
   return {
     updated: ids.length,
     skippedNoSku,
-    skippedNoData: 0,
+    skippedNoData,
     skippedNotOnShopify,
     skippedNotActiveOnShopify: 0,
+    fields,
     ids,
     demo: true,
   }
+}
+
+export async function pushBarcodeToShopify(input?: {
+  ids?: string[]
+}): Promise<PushVariantDetailsToShopifyResult> {
+  return pushVariantDetailsToShopify({ ...input, fields: 'barcode' })
+}
+
+export async function pushPricesToShopify(input?: {
+  ids?: string[]
+}): Promise<PushVariantDetailsToShopifyResult> {
+  return pushVariantDetailsToShopify({ ...input, fields: 'prices' })
 }

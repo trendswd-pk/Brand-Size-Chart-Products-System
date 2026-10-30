@@ -35,7 +35,24 @@ export const POS_STOCK_IMPORT_FIELDS: PosStockImportField[] = [
   { key: 'size', label: 'Size', aliases: ['size', 'variant_size'] },
   { key: 'color', label: 'Color', aliases: ['color', 'colour', 'variant_color'] },
   { key: 'stuff', label: 'Stuff', aliases: ['stuff', 'fabric', 'material'] },
-  { key: 'quantity', label: 'Quantity', aliases: ['quantity', 'qty', 'stock', 'inventory', 'variant_inventory_qty'] },
+  {
+    key: 'quantity',
+    label: 'Quantity',
+    // Prefer "Quantity on Hand" (common POS export) over generic qty/stock columns.
+    aliases: [
+      'quantity_on_hand',
+      'qty_on_hand',
+      'on_hand_qty',
+      'on_hand_quantity',
+      'onhand',
+      'on_hand',
+      'quantity',
+      'qty',
+      'stock',
+      'inventory',
+      'variant_inventory_qty',
+    ],
+  },
   { key: 'base_price', label: 'Base Price', aliases: ['base_price', 'baseprice', 'retail_price', 'price', 'mrp'] },
   {
     key: 'discount_percent',
@@ -137,13 +154,24 @@ function scoreHeaderMatch(header: string, field: PosStockImportField): number {
   if (!normalized) return 0
 
   const aliases = [normalizeHeader(field.label), ...field.aliases.map(normalizeHeader)]
-  if (aliases.includes(normalized)) return 100
+  const exactAliasIndex = aliases.findIndex((alias) => alias === normalized)
+  if (exactAliasIndex >= 0) {
+    // Earlier aliases in the list are preferred (e.g. quantity_on_hand before quantity).
+    return 100 + Math.max(0, 20 - exactAliasIndex)
+  }
 
   let best = 0
-  for (const alias of aliases) {
+  for (let i = 0; i < aliases.length; i++) {
+    const alias = aliases[i]
     if (!alias) continue
-    if (normalized.includes(alias) && alias.length >= 3) best = Math.max(best, 70)
-    if (alias.includes(normalized) && normalized.length >= 3) best = Math.max(best, 55)
+    // Prefer stronger / earlier aliases on partial matches too.
+    const priorityBoost = Math.max(0, 10 - i)
+    if (normalized.includes(alias) && alias.length >= 3) {
+      best = Math.max(best, 70 + priorityBoost)
+    }
+    if (alias.includes(normalized) && normalized.length >= 3) {
+      best = Math.max(best, 55 + priorityBoost)
+    }
   }
   return best
 }

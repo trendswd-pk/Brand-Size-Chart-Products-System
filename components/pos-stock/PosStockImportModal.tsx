@@ -203,8 +203,8 @@ export default function PosStockImportModal({
             ) : null}
 
             {submitting ? (
-              <div className="flex items-center gap-2 rounded-md border border-primary-200 bg-primary-50 px-3 py-2 text-sm text-primary-800 dark:border-primary-800 dark:bg-primary-950/40 dark:text-primary-200">
-                <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden />
+              <div className="flex items-center gap-2 rounded-md border border-sky-300 bg-sky-100 px-3 py-2 text-sm font-medium text-sky-950 dark:border-sky-700 dark:bg-sky-950 dark:text-sky-100">
+                <Loader2 className="h-4 w-4 shrink-0 animate-spin text-sky-700 dark:text-sky-200" aria-hidden />
                 <span>
                   Importing
                   {importProgress

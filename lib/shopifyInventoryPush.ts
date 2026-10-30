@@ -3,9 +3,13 @@ import { getShopifyAccessToken, normalizeShopifySku } from '@/lib/shopify'
 const SHOPIFY_API_VERSION = '2024-10'
 const INVENTORY_SET_CHUNK_SIZE = 50
 
+/** Include Active, Draft, and Archived so Net Qty can be pushed for any product status. */
+const SHOPIFY_VARIANTS_STATUS_QUERY =
+  '(product_status:active OR product_status:draft OR product_status:archived)'
+
 const VARIANTS_INVENTORY_QUERY = `
-  query ProductVariantsInventory($cursor: String) {
-    productVariants(first: 250, after: $cursor) {
+  query ProductVariantsInventory($cursor: String, $query: String) {
+    productVariants(first: 250, after: $cursor, query: $query) {
       pageInfo {
         hasNextPage
         endCursor
@@ -156,7 +160,7 @@ export async function fetchShopifySkuInventoryIndex(): Promise<ShopifySkuInvento
   while (true) {
     const data: ProductVariantsInventoryResponse = await runShopifyGraphql<ProductVariantsInventoryResponse>(
       VARIANTS_INVENTORY_QUERY,
-      { cursor }
+      { cursor, query: SHOPIFY_VARIANTS_STATUS_QUERY }
     )
 
     const connection = data.productVariants
@@ -165,8 +169,6 @@ export async function fetchShopifySkuInventoryIndex(): Promise<ShopifySkuInvento
     for (const edge of edges) {
       const sku = normalizeShopifySku(edge.node?.sku)
       if (!sku) continue
-      const status = String(edge.node?.product?.status ?? 'ACTIVE').toUpperCase()
-      if (status !== 'ACTIVE') continue
 
       const target = buildInventoryTarget(edge.node)
       if (!target) continue
@@ -177,8 +179,9 @@ export async function fetchShopifySkuInventoryIndex(): Promise<ShopifySkuInvento
         continue
       }
 
+      // Prefer keeping the first inventory item; merge location levels when SKU repeats.
       index.set(sku, {
-        inventoryItemId: target.inventoryItemId,
+        inventoryItemId: existing.inventoryItemId || target.inventoryItemId,
         levels: [...existing.levels, ...target.levels],
       })
     }

@@ -26,9 +26,11 @@ Tracks POS inventory rows (SKU, barcode, size, color, quantities, prices). Suppo
 
 1. Browse or search stock by SKU or product fields.
 2. Select **Add** to create a row.
-3. Import from spreadsheet when bulk loading — matching **SKU** rows update existing stock; new SKUs are created.
+3. Import from spreadsheet when bulk loading — matching **SKU** rows update existing stock; new SKUs are created. Large files are written in server batches for speed.
 4. Export CSV for offline review.
-5. Use Shopify actions when connected (Demo Mode updates local status only).
+5. Use **Actions → Verify Shopify** to match POS SKUs against Active, Draft, and Archived Shopify products; status appears in the **SHOPIFY** column.
+6. Use **Actions → Push Net Qty** to set Shopify Available = Net Qty for each matching SKU (Active, Draft, or Archived). Committed stays on Shopify; Available is replaced.
+7. Use **Actions → Push Barcode** to update Shopify barcodes, and **Actions → Push Prices** to update Compare at Price (base) and Price (sale) per SKU.
 
 ## Related
 

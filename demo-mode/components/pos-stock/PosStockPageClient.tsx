@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronLeft, ChevronRight, Columns2, Download, Filter, Loader2, MoreHorizontal, MoreVertical, Pencil, Plus, RefreshCw, ScanBarcode, Trash2, Upload, UploadCloud } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Columns2, DollarSign, Download, Filter, Loader2, MoreHorizontal, MoreVertical, Pencil, Plus, RefreshCw, ScanBarcode, Trash2, Upload, UploadCloud } from 'lucide-react'
 import { ShipmentsSearchField } from '@/components/ShipmentsSearchField'
 import PosStockEntryForm from '@/components/pos-stock/PosStockEntryForm'
 import PosStockImportModal from '@/components/pos-stock/PosStockImportModal'
@@ -33,7 +33,14 @@ import {
 } from '@/lib/posStock'
 import { readPosStockImportSheet, type PosStockImportSheet } from '@/lib/posStockImport'
 import { downloadPosStockCsv } from '@/lib/posStockExport'
-import { formatPosStockShopifyStatus, pushNetQtyToShopify, pushVariantDetailsToShopify, verifyPosStockWithShopify } from '@/lib/posStockShopify'
+import {
+  formatPosStockShopifyStatus,
+  pushBarcodeToShopify,
+  pushNetQtyToShopify,
+  pushPricesToShopify,
+  verifyPosStockWithShopify,
+  type PushVariantDetailsFields,
+} from '@/lib/posStockShopify'
 import PosStockColumnHeaderMenu from '@/components/pos-stock/PosStockColumnHeaderMenu'
 import {
   comparePosStockByColumn,
@@ -316,10 +323,14 @@ export default function PosStockPageClient() {
   const [columnMenuPos, setColumnMenuPos] = useState<{ top: number; left: number } | null>(null)
   const [verifyingShopify, setVerifyingShopify] = useState(false)
   const [pushingNetQty, setPushingNetQty] = useState(false)
-  const [pushingVariantDetails, setPushingVariantDetails] = useState(false)
+  const [pushingBarcode, setPushingBarcode] = useState(false)
+  const [pushingPrices, setPushingPrices] = useState(false)
   const [syncingShopifyRowId, setSyncingShopifyRowId] = useState<string | null>(null)
   const [pushingNetQtyRowId, setPushingNetQtyRowId] = useState<string | null>(null)
-  const [pushingVariantDetailsRowId, setPushingVariantDetailsRowId] = useState<string | null>(null)
+  const [pushingVariantRow, setPushingVariantRow] = useState<{
+    id: string
+    fields: Exclude<PushVariantDetailsFields, 'all'>
+  } | null>(null)
   const [shopifyVerifyMessage, setShopifyVerifyMessage] = useState<string | null>(null)
   const [currentPage, setCurrentPage] = useState(1)
   const [listPageSize, setListPageSize] = useState(DEFAULT_SIZE_CHART_PAGE_SIZE)
@@ -824,9 +835,16 @@ export default function PosStockPageClient() {
     setFormError(null)
     await new Promise((resolve) => setTimeout(resolve, 0))
     try {
-      const result = await createPosStockItems(rows, (done, total) => {
-        setImportProgress({ done, total })
-      })
+      const result = await createPosStockItems(
+        rows,
+        (done, total) => {
+          setImportProgress({ done, total })
+        },
+        {
+          // Reuse already-loaded list for SKU matching (skips a full re-download).
+          existingRows: items.map((row) => ({ id: row.id, sku: row.sku })),
+        }
+      )
       closeImport()
       setCurrentPage(1)
       await reload({ silent: true, force: true })
@@ -885,18 +903,14 @@ export default function PosStockPageClient() {
       const result = await pushNetQtyToShopify({ ids: [row.id] })
       applyShopifyAvailableUpdates(result.updates ?? [])
       const update = result.updates?.find((entry) => entry.id === row.id)
-      const netQty = getPosStockNetQty(row)
-      const netQtyLabel = netQty === null ? '—' : netQty.toLocaleString()
       if (result.updated > 0 && update) {
         setShopifyVerifyMessage(
-          `Pushed Net Qty for ${row.name} — Available set to ${update.shopify_available_quantity.toLocaleString()} (Net Qty: ${netQtyLabel}).`
+          `Set Shopify Available for ${row.name} to ${update.shopify_available_quantity.toLocaleString()} (Net Qty).`
         )
       } else {
         const reasons = [
           result.skippedNoSku > 0 ? 'no SKU' : '',
-          result.skippedNoCommitted > 0 ? 'not verified' : '',
           result.skippedNotOnShopify > 0 ? 'not on Shopify' : '',
-          result.skippedNotActiveOnShopify > 0 ? 'not active' : '',
         ].filter(Boolean)
         setFormError(`Could not push Net Qty for ${row.name}${reasons.length > 0 ? `: ${reasons.join(', ')}` : '.'}`)
       }
@@ -907,29 +921,41 @@ export default function PosStockPageClient() {
     }
   }
 
-  const pushVariantDetailsRow = async (row: PosStockItem) => {
-    setPushingVariantDetailsRowId(row.id)
+  const pushVariantFieldsRow = async (row: PosStockItem, fields: Exclude<PushVariantDetailsFields, 'all'>) => {
+    setPushingVariantRow({ id: row.id, fields })
     setShopifyVerifyMessage(null)
     setFormError(null)
     try {
-      const result = await pushVariantDetailsToShopify({ ids: [row.id] })
+      const result =
+        fields === 'barcode' ? await pushBarcodeToShopify({ ids: [row.id] }) : await pushPricesToShopify({ ids: [row.id] })
       if (result.updated > 0) {
         setShopifyVerifyMessage(
-          `Pushed ${row.name} to Shopify — Barcode: ${row.barcode || '—'}, Compare at: ${formatPosStockPrice(row.base_price)}, Price: ${formatPosStockPrice(row.sale_price)}.`
+          fields === 'barcode'
+            ? `Pushed barcode for ${row.name} — ${row.barcode || '—'}.`
+            : `Pushed prices for ${row.name} — Compare at: ${formatPosStockPrice(row.base_price)}, Price: ${formatPosStockPrice(row.sale_price)}.`
         )
       } else {
         const reasons = [
           result.skippedNoSku > 0 ? 'no SKU' : '',
-          result.skippedNoData > 0 ? 'no barcode/price data' : '',
+          result.skippedNoData > 0 ? (fields === 'barcode' ? 'no barcode' : 'no price data') : '',
           result.skippedNotOnShopify > 0 ? 'not on Shopify' : '',
-          result.skippedNotActiveOnShopify > 0 ? 'not active' : '',
         ].filter(Boolean)
-        setFormError(`Could not push variant details for ${row.name}${reasons.length > 0 ? `: ${reasons.join(', ')}` : '.'}`)
+        setFormError(
+          `Could not push ${fields === 'barcode' ? 'barcode' : 'prices'} for ${row.name}${
+            reasons.length > 0 ? `: ${reasons.join(', ')}` : '.'
+          }`
+        )
       }
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'Failed to push variant details to Shopify.')
+      setFormError(
+        err instanceof Error
+          ? err.message
+          : fields === 'barcode'
+            ? 'Failed to push barcode to Shopify.'
+            : 'Failed to push prices to Shopify.'
+      )
     } finally {
-      setPushingVariantDetailsRowId(null)
+      setPushingVariantRow(null)
     }
   }
 
@@ -944,8 +970,15 @@ export default function PosStockPageClient() {
         !hasActiveSearch && filters.shopifyStatus === 'all' && activeFilterCount === 0 && targetIds.length === items.length
       const result = await verifyPosStockWithShopify(verifyAll ? undefined : { ids: targetIds })
       applyShopifyStatusUpdates(result.updates ?? [])
+      const statusParts = [
+        `On Shopify: ${result.onShopify.toLocaleString()}`,
+        result.draftOnShopify > 0 ? `Draft: ${result.draftOnShopify.toLocaleString()}` : '',
+        result.archivedOnShopify > 0 ? `Archived: ${result.archivedOnShopify.toLocaleString()}` : '',
+        `Not on Shopify: ${result.notOnShopify.toLocaleString()}`,
+        `No SKU: ${result.noSku.toLocaleString()}`,
+      ].filter(Boolean)
       setShopifyVerifyMessage(
-        `Verified ${result.checked.toLocaleString()} item(s) against ${result.shopifySkuCount.toLocaleString()} Shopify SKUs — On Shopify: ${result.onShopify.toLocaleString()}, Not on Shopify: ${result.notOnShopify.toLocaleString()}, No SKU: ${result.noSku.toLocaleString()}.`
+        `Verified ${result.checked.toLocaleString()} item(s) against ${result.shopifySkuCount.toLocaleString()} Shopify SKUs (Active + Draft + Archived) — ${statusParts.join(', ')}.`
       )
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Shopify verification failed.')
@@ -967,12 +1000,10 @@ export default function PosStockPageClient() {
       applyShopifyAvailableUpdates(result.updates ?? [])
       const skippedParts = [
         result.skippedNoSku > 0 ? `${result.skippedNoSku.toLocaleString()} no SKU` : '',
-        result.skippedNoCommitted > 0 ? `${result.skippedNoCommitted.toLocaleString()} not verified` : '',
         result.skippedNotOnShopify > 0 ? `${result.skippedNotOnShopify.toLocaleString()} not on Shopify` : '',
-        result.skippedNotActiveOnShopify > 0 ? `${result.skippedNotActiveOnShopify.toLocaleString()} not active` : '',
       ].filter(Boolean)
       setShopifyVerifyMessage(
-        `Pushed Net Qty to Shopify Available for ${result.updated.toLocaleString()} item(s).${
+        `Set Shopify Available = Net Qty for ${result.updated.toLocaleString()} SKU(s) (Active, Draft, and Archived).${
           skippedParts.length > 0 ? ` Skipped: ${skippedParts.join(', ')}.` : ''
         }`
       )
@@ -983,31 +1014,47 @@ export default function PosStockPageClient() {
     }
   }
 
-  const pushVariantDetailsBulk = async () => {
+  const pushVariantFieldsBulk = async (fields: Exclude<PushVariantDetailsFields, 'all'>) => {
     const targetIds = filteredItems.map((row) => row.id)
     if (targetIds.length === 0) return
-    setPushingVariantDetails(true)
+    if (fields === 'barcode') setPushingBarcode(true)
+    else setPushingPrices(true)
     setShopifyVerifyMessage(null)
     setFormError(null)
     try {
       const pushAll =
         !hasActiveSearch && filters.shopifyStatus === 'all' && activeFilterCount === 0 && targetIds.length === items.length
-      const result = await pushVariantDetailsToShopify(pushAll ? undefined : { ids: targetIds })
+      const result =
+        fields === 'barcode'
+          ? await pushBarcodeToShopify(pushAll ? undefined : { ids: targetIds })
+          : await pushPricesToShopify(pushAll ? undefined : { ids: targetIds })
       const skippedParts = [
         result.skippedNoSku > 0 ? `${result.skippedNoSku.toLocaleString()} no SKU` : '',
-        result.skippedNoData > 0 ? `${result.skippedNoData.toLocaleString()} no data` : '',
+        result.skippedNoData > 0
+          ? `${result.skippedNoData.toLocaleString()} ${fields === 'barcode' ? 'no barcode' : 'no price data'}`
+          : '',
         result.skippedNotOnShopify > 0 ? `${result.skippedNotOnShopify.toLocaleString()} not on Shopify` : '',
-        result.skippedNotActiveOnShopify > 0 ? `${result.skippedNotActiveOnShopify.toLocaleString()} not active` : '',
       ].filter(Boolean)
       setShopifyVerifyMessage(
-        `Pushed Barcode, Compare at Price, and Price to Shopify for ${result.updated.toLocaleString()} item(s).${
-          skippedParts.length > 0 ? ` Skipped: ${skippedParts.join(', ')}.` : ''
-        }`
+        fields === 'barcode'
+          ? `Pushed barcode to Shopify for ${result.updated.toLocaleString()} SKU(s).${
+              skippedParts.length > 0 ? ` Skipped: ${skippedParts.join(', ')}.` : ''
+            }`
+          : `Pushed Compare at Price and Price to Shopify for ${result.updated.toLocaleString()} SKU(s).${
+              skippedParts.length > 0 ? ` Skipped: ${skippedParts.join(', ')}.` : ''
+            }`
       )
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'Failed to push variant details to Shopify.')
+      setFormError(
+        err instanceof Error
+          ? err.message
+          : fields === 'barcode'
+            ? 'Failed to push barcode to Shopify.'
+            : 'Failed to push prices to Shopify.'
+      )
     } finally {
-      setPushingVariantDetails(false)
+      if (fields === 'barcode') setPushingBarcode(false)
+      else setPushingPrices(false)
     }
   }
 
@@ -1044,9 +1091,10 @@ export default function PosStockPageClient() {
   const shopifyToolbarBusy =
     verifyingShopify ||
     pushingNetQty ||
-    pushingVariantDetails ||
+    pushingBarcode ||
+    pushingPrices ||
     pushingNetQtyRowId !== null ||
-    pushingVariantDetailsRowId !== null
+    pushingVariantRow !== null
   const shopifyBulkDisabled =
     loading || submitting || shopifyToolbarBusy || bulkDeleteCount === 0
 
@@ -1491,14 +1539,30 @@ export default function PosStockPageClient() {
                     role="menuitem"
                     disabled={shopifyBulkDisabled}
                     className={posStockActionsMenuItemClass}
-                    onClick={() => runToolbarAction(() => void pushVariantDetailsBulk())}
+                    onClick={() => runToolbarAction(() => void pushVariantFieldsBulk('barcode'))}
                   >
-                    {pushingVariantDetails ? (
+                    {pushingBarcode ? (
                       <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden />
                     ) : (
                       <ScanBarcode className="h-4 w-4 shrink-0" aria-hidden />
                     )}
-                    <span>Push Barcode & Prices</span>
+                    <span>Push Barcode</span>
+                  </button>
+                ) : null}
+                {allowEdit ? (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={shopifyBulkDisabled}
+                    className={posStockActionsMenuItemClass}
+                    onClick={() => runToolbarAction(() => void pushVariantFieldsBulk('prices'))}
+                  >
+                    {pushingPrices ? (
+                      <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden />
+                    ) : (
+                      <DollarSign className="h-4 w-4 shrink-0" aria-hidden />
+                    )}
+                    <span>Push Prices</span>
                   </button>
                 ) : null}
                 <button
@@ -1959,7 +2023,7 @@ export default function PosStockPageClient() {
                     {allowEdit ? (
                       <button
                         type="button"
-                        disabled={syncingShopifyRowId === row.id || verifyingShopify || pushingNetQty || pushingVariantDetails || pushingNetQtyRowId !== null || pushingVariantDetailsRowId !== null}
+                        disabled={syncingShopifyRowId === row.id || verifyingShopify || pushingNetQty || pushingBarcode || pushingPrices || pushingNetQtyRowId !== null || pushingVariantRow !== null}
                         onClick={() => {
                           closeActionDropdown()
                           void syncShopifyRow(row)
@@ -1977,7 +2041,7 @@ export default function PosStockPageClient() {
                     {allowEdit ? (
                       <button
                         type="button"
-                        disabled={pushingNetQtyRowId === row.id || pushingNetQty || pushingVariantDetails || verifyingShopify || syncingShopifyRowId !== null || pushingVariantDetailsRowId !== null}
+                        disabled={pushingNetQtyRowId === row.id || pushingNetQty || pushingBarcode || pushingPrices || verifyingShopify || syncingShopifyRowId !== null || pushingVariantRow !== null}
                         onClick={() => {
                           closeActionDropdown()
                           void pushNetQtyRow(row)
@@ -1995,19 +2059,53 @@ export default function PosStockPageClient() {
                     {allowEdit ? (
                       <button
                         type="button"
-                        disabled={pushingVariantDetailsRowId === row.id || pushingVariantDetails || pushingNetQty || verifyingShopify || syncingShopifyRowId !== null || pushingNetQtyRowId !== null}
+                        disabled={
+                          (pushingVariantRow?.id === row.id && pushingVariantRow.fields === 'barcode') ||
+                          pushingBarcode ||
+                          pushingPrices ||
+                          pushingNetQty ||
+                          verifyingShopify ||
+                          syncingShopifyRowId !== null ||
+                          pushingNetQtyRowId !== null
+                        }
                         onClick={() => {
                           closeActionDropdown()
-                          void pushVariantDetailsRow(row)
+                          void pushVariantFieldsRow(row, 'barcode')
                         }}
                         className="flex w-full items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50 dark:text-gray-300 dark:hover:bg-gray-700"
                       >
-                        {pushingVariantDetailsRowId === row.id ? (
+                        {pushingVariantRow?.id === row.id && pushingVariantRow.fields === 'barcode' ? (
                           <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
                         ) : (
                           <ScanBarcode className="h-4 w-4" aria-hidden />
                         )}
-                        Push Barcode & Prices
+                        Push Barcode
+                      </button>
+                    ) : null}
+                    {allowEdit ? (
+                      <button
+                        type="button"
+                        disabled={
+                          (pushingVariantRow?.id === row.id && pushingVariantRow.fields === 'prices') ||
+                          pushingBarcode ||
+                          pushingPrices ||
+                          pushingNetQty ||
+                          verifyingShopify ||
+                          syncingShopifyRowId !== null ||
+                          pushingNetQtyRowId !== null
+                        }
+                        onClick={() => {
+                          closeActionDropdown()
+                          void pushVariantFieldsRow(row, 'prices')
+                        }}
+                        className="flex w-full items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50 dark:text-gray-300 dark:hover:bg-gray-700"
+                      >
+                        {pushingVariantRow?.id === row.id && pushingVariantRow.fields === 'prices' ? (
+                          <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                        ) : (
+                          <DollarSign className="h-4 w-4" aria-hidden />
+                        )}
+                        Push Prices
                       </button>
                     ) : null}
                     {allowDelete ? (

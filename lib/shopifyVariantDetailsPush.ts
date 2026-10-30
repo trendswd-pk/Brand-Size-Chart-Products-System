@@ -3,9 +3,13 @@ import { getShopifyAccessToken, normalizeShopifySku } from '@/lib/shopify'
 const SHOPIFY_API_VERSION = '2024-10'
 const VARIANT_BULK_CHUNK_SIZE = 50
 
+/** Include Active, Draft, and Archived so barcode/price push works for any product status. */
+const SHOPIFY_VARIANTS_STATUS_QUERY =
+  '(product_status:active OR product_status:draft OR product_status:archived)'
+
 const VARIANTS_DETAILS_QUERY = `
-  query ProductVariantsDetails($cursor: String) {
-    productVariants(first: 250, after: $cursor) {
+  query ProductVariantsDetails($cursor: String, $query: String) {
+    productVariants(first: 250, after: $cursor, query: $query) {
       pageInfo {
         hasNextPage
         endCursor
@@ -23,6 +27,8 @@ const VARIANTS_DETAILS_QUERY = `
     }
   }
 `
+
+export type ShopifyVariantPushFields = 'barcode' | 'prices' | 'all'
 
 const PRODUCT_VARIANTS_BULK_UPDATE_MUTATION = `
   mutation ProductVariantsBulkUpdate($productId: ID!, $variants: [ProductVariantsBulkInput!]!) {
@@ -122,27 +128,45 @@ export function formatShopifyVariantPrice(value: number | null | undefined): str
 
 export function buildShopifyVariantDetailsInput(
   target: ShopifySkuVariantTarget,
-  row: ShopifyVariantDetailsRow
+  row: ShopifyVariantDetailsRow,
+  fields: ShopifyVariantPushFields = 'all'
 ): ShopifyVariantDetailsInput | null {
   const input: ShopifyVariantDetailsInput = { id: target.variantId }
   let hasUpdate = false
 
-  input.barcode = String(row.barcode ?? '').trim()
-  hasUpdate = true
-
-  const compareAtPrice = formatShopifyVariantPrice(row.base_price)
-  if (compareAtPrice !== undefined) {
-    input.compareAtPrice = compareAtPrice
-    hasUpdate = true
+  if (fields === 'barcode' || fields === 'all') {
+    const barcode = String(row.barcode ?? '').trim()
+    if (barcode) {
+      input.barcode = barcode
+      hasUpdate = true
+    }
   }
 
-  const price = formatShopifyVariantPrice(row.sale_price)
-  if (price !== undefined) {
-    input.price = price
-    hasUpdate = true
+  if (fields === 'prices' || fields === 'all') {
+    const compareAtPrice = formatShopifyVariantPrice(row.base_price)
+    if (compareAtPrice !== undefined) {
+      input.compareAtPrice = compareAtPrice
+      hasUpdate = true
+    }
+
+    const price = formatShopifyVariantPrice(row.sale_price)
+    if (price !== undefined) {
+      input.price = price
+      hasUpdate = true
+    }
   }
 
   return hasUpdate ? input : null
+}
+
+function preferActiveVariantTarget(
+  existing: ShopifySkuVariantTarget | undefined,
+  next: ShopifySkuVariantTarget,
+  status: string
+): ShopifySkuVariantTarget {
+  if (!existing) return next
+  if (status === 'ACTIVE') return next
+  return existing
 }
 
 export async function fetchShopifySkuVariantIndex(): Promise<ShopifySkuVariantIndex> {
@@ -152,7 +176,7 @@ export async function fetchShopifySkuVariantIndex(): Promise<ShopifySkuVariantIn
   while (true) {
     const data: ProductVariantsDetailsResponse = await runShopifyGraphql<ProductVariantsDetailsResponse>(
       VARIANTS_DETAILS_QUERY,
-      { cursor }
+      { cursor, query: SHOPIFY_VARIANTS_STATUS_QUERY }
     )
 
     const connection = data.productVariants
@@ -165,10 +189,7 @@ export async function fetchShopifySkuVariantIndex(): Promise<ShopifySkuVariantIn
       if (!sku || !variantId || !productId) continue
 
       const status = String(edge.node?.product?.status ?? 'ACTIVE').toUpperCase()
-      const existing = index.get(sku)
-      if (existing && status !== 'ACTIVE') continue
-
-      index.set(sku, { variantId, productId })
+      index.set(sku, preferActiveVariantTarget(index.get(sku), { variantId, productId }, status))
     }
 
     if (!connection?.pageInfo?.hasNextPage) break

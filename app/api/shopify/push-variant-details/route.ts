@@ -6,6 +6,7 @@ import {
   fetchShopifySkuVariantIndex,
   updateShopifyVariantDetailsByProduct,
   type ShopifyVariantDetailsInput,
+  type ShopifyVariantPushFields,
 } from '@/lib/shopifyVariantDetailsPush'
 import { getSupabaseAdmin } from '@/lib/supabase-server'
 
@@ -53,6 +54,11 @@ type PosStockVariantDetailsRow = {
   shopify_status: string | null
 }
 
+function parsePushFields(value: unknown): ShopifyVariantPushFields {
+  if (value === 'barcode' || value === 'prices' || value === 'all') return value
+  return 'all'
+}
+
 async function fetchPosStockRowsForVariantPush(ids?: string[]): Promise<PosStockVariantDetailsRow[]> {
   const admin = getSupabaseAdmin()
 
@@ -98,13 +104,16 @@ export async function POST(request: NextRequest) {
   if (!(await canEditPosStock(session.userId, session.role))) return forbidden()
 
   let ids: string[] | undefined
+  let fields: ShopifyVariantPushFields = 'all'
   try {
-    const body = (await request.json().catch(() => ({}))) as { ids?: string[] }
+    const body = (await request.json().catch(() => ({}))) as { ids?: string[]; fields?: unknown }
     if (Array.isArray(body.ids) && body.ids.length > 0) {
       ids = body.ids.filter((id) => typeof id === 'string' && id.trim())
     }
+    fields = parsePushFields(body.fields)
   } catch {
     ids = undefined
+    fields = 'all'
   }
 
   try {
@@ -114,7 +123,7 @@ export async function POST(request: NextRequest) {
     let skippedNoSku = 0
     let skippedNoData = 0
     let skippedNotOnShopify = 0
-    let skippedNotActiveOnShopify = 0
+    const skippedNotActiveOnShopify = 0
 
     const updatesByProduct = new Map<string, ShopifyVariantDetailsInput[]>()
     const updatedIds: string[] = []
@@ -126,26 +135,22 @@ export async function POST(request: NextRequest) {
         continue
       }
 
-      if (row.shopify_status !== 'on_shopify') {
-        if (!row.shopify_status || row.shopify_status === 'not_on_shopify' || row.shopify_status === 'no_sku') {
-          skippedNotOnShopify++
-        } else {
-          skippedNotActiveOnShopify++
-        }
-        continue
-      }
-
+      // Look up SKU live on Shopify (Active / Draft / Archived). Local status is not a gate.
       const target = variantIndex.get(skuKey)
       if (!target) {
         skippedNotOnShopify++
         continue
       }
 
-      const variantInput = buildShopifyVariantDetailsInput(target, {
-        barcode: row.barcode,
-        base_price: row.base_price,
-        sale_price: row.sale_price,
-      })
+      const variantInput = buildShopifyVariantDetailsInput(
+        target,
+        {
+          barcode: row.barcode,
+          base_price: row.base_price,
+          sale_price: row.sale_price,
+        },
+        fields
+      )
 
       if (!variantInput) {
         skippedNoData++
@@ -168,6 +173,7 @@ export async function POST(request: NextRequest) {
         skippedNoData,
         skippedNotOnShopify,
         skippedNotActiveOnShopify,
+        fields,
         ids: updatedIds,
       },
       { headers: NO_STORE_HEADERS }

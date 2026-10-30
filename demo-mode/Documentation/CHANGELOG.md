@@ -7,6 +7,13 @@ All notable changes to Trends WD Size Chart System are documented here.
 ### Changed
 - POS Stock import matches rows by **SKU**: existing SKUs update all stock fields from the file; new SKUs create rows. Duplicate SKUs in the same file use the last row. Import summary shows created / updated counts.
 - POS Stock toolbar: Columns, Shopify verify/push, Export, Import, and Delete move into an **Actions** menu between Search and Filter.
+- POS Stock **Verify Shopify** checks SKUs across Active, Draft, and Archived Shopify products and writes status into the **SHOPIFY** column (On Shopify / Draft / Archived / Not on Shopify / No SKU).
+- POS Stock import progress banner contrast fixed so “Importing X / Y items…” stays readable in light and dark mode.
+- POS Stock **Push Net Qty** overwrites Shopify Available with Net Qty for every matching SKU on Active, Draft, and Archived products (no longer skips draft/archived or unverified committed).
+- POS Stock Actions: **Push Barcode & Prices** split into **Push Barcode** and **Push Prices** (Compare at + Sale price) as separate Shopify updates.
+- POS Stock import/load performance: CSV import writes in large server batches (insert 500 / update 500 via RPC with fallback); SKU matching uses a light id+sku index or the already-loaded list; list fetch page size increased for faster load of large catalogs.
+- POS Stock import mapping: Quantity prefers **Quantity on Hand** (and related on-hand headers) for auto-select.
+- POS Stock list load fixed for catalogs over ~18k rows: fetch pages at Supabase’s 1000-row limit (by id) so all database rows appear in the UI.
 
 ## [1.0.4] — 2026-10-21
 

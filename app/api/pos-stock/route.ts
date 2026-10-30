@@ -3,7 +3,7 @@ import { getCookieName, verifySession } from '@/lib/auth'
 import { fetchAllPosStockServer } from '@/lib/posStockServer'
 import { getSupabaseAdmin } from '@/lib/supabase-server'
 
-export const maxDuration = 120
+export const maxDuration = 300
 
 const NO_STORE_HEADERS = {
   'Cache-Control': 'no-store, no-cache, must-revalidate',

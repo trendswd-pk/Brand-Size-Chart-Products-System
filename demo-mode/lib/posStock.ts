@@ -326,9 +326,15 @@ export type PosStockBulkInsertResult = {
   errors: string[]
 }
 
+export type PosStockImportExistingRow = {
+  id: string
+  sku: string
+}
+
 export async function createPosStockItems(
   inputs: PosStockInput[],
-  onProgress?: (done: number, total: number) => void
+  onProgress?: (done: number, total: number) => void,
+  _options?: { existingRows?: PosStockImportExistingRow[] }
 ): Promise<PosStockBulkInsertResult> {
   if (inputs.length === 0) return { inserted: 0, updated: 0, skipped: 0, errors: [] }
 
