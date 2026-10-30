@@ -185,17 +185,179 @@ function removePosStockCacheItems(ids: string[]): void {
   posStockCache.items = posStockCache.items.filter((row) => !idSet.has(row.id))
 }
 
-async function fetchPosStockItemsFromApi(): Promise<PosStockItem[]> {
-  const res = await fetch('/api/pos-stock', {
+/** Courier-style list defaults (mirrored on the server). */
+export const DEFAULT_POS_STOCK_LIST_PAGE_SIZE = 50
+export const POS_STOCK_SEARCH_DEBOUNCE_MS = 500
+
+const POS_STOCK_CLIENT_PAGE_SIZE = 1000
+const POS_STOCK_CLIENT_PARALLEL_PAGES = 4
+
+type PosStockApiPage = {
+  items?: PosStockItem[]
+  total?: number
+  error?: string
+}
+
+export type PosStockListClientFilters = {
+  shopifyStatus?: 'all' | 'on_shopify' | 'not_on_shopify' | 'no_sku' | 'unchecked'
+  hideZeroQuantity?: boolean
+  hideZeroShopifyOnHand?: boolean
+  hideZeroShopifyAvailable?: boolean
+  hideZeroShopifyCommitted?: boolean
+  hideZeroNetQty?: boolean
+}
+
+export type PosStockListClientQuery = {
+  page: number
+  pageSize?: number
+  search?: string
+  filters?: PosStockListClientFilters
+  columnFilters?: Record<string, string>
+  sort?: { key: string; direction: 'asc' | 'desc' } | null
+  signal?: AbortSignal
+}
+
+export type PosStockListClientResult = {
+  rows: PosStockItem[]
+  totalCount: number
+  page: number
+  pageSize: number
+}
+
+function buildPosStockListSearchParams(query: PosStockListClientQuery, extra?: Record<string, string>): URLSearchParams {
+  const params = new URLSearchParams()
+  params.set('list', '1')
+  params.set('page', String(Math.max(1, query.page || 1)))
+  params.set('pageSize', String(Math.max(1, query.pageSize ?? 50)))
+  const search = String(query.search ?? '').trim()
+  if (search) params.set('q', search)
+
+  const f = query.filters ?? {}
+  if (f.shopifyStatus && f.shopifyStatus !== 'all') params.set('shopifyStatus', f.shopifyStatus)
+  if (f.hideZeroQuantity) params.set('hideZeroQuantity', '1')
+  if (f.hideZeroShopifyOnHand) params.set('hideZeroShopifyOnHand', '1')
+  if (f.hideZeroShopifyAvailable) params.set('hideZeroShopifyAvailable', '1')
+  if (f.hideZeroShopifyCommitted) params.set('hideZeroShopifyCommitted', '1')
+  if (f.hideZeroNetQty) params.set('hideZeroNetQty', '1')
+
+  for (const [key, value] of Object.entries(query.columnFilters ?? {})) {
+    const trimmed = String(value ?? '').trim()
+    if (trimmed) params.set(`cf_${key}`, trimmed)
+  }
+
+  if (query.sort?.key) {
+    params.set('sort', `${query.sort.key}:${query.sort.direction === 'desc' ? 'desc' : 'asc'}`)
+  }
+
+  if (extra) {
+    for (const [key, value] of Object.entries(extra)) params.set(key, value)
+  }
+  return params
+}
+
+/** Courier-style list page — only the current slice (default 50 rows). */
+export async function fetchPosStockListPage(query: PosStockListClientQuery): Promise<PosStockListClientResult> {
+  const params = buildPosStockListSearchParams(query)
+  const res = await fetch(`/api/pos-stock?${params.toString()}`, {
+    method: 'GET',
+    credentials: 'include',
+    cache: 'no-store',
+    signal: query.signal,
+  })
+  const payload = (await res.json().catch(() => ({}))) as PosStockListClientResult & { error?: string }
+  if (!res.ok || !Array.isArray(payload.rows)) {
+    throw new Error(payload.error || 'Failed to load POS stock.')
+  }
+  return {
+    rows: payload.rows,
+    totalCount: typeof payload.totalCount === 'number' ? payload.totalCount : payload.rows.length,
+    page: payload.page ?? query.page,
+    pageSize: payload.pageSize ?? query.pageSize ?? 50,
+  }
+}
+
+/** All matching ids for bulk verify/push/delete (server pages through the catalog). */
+export async function fetchPosStockMatchingIds(
+  query: Omit<PosStockListClientQuery, 'page' | 'pageSize' | 'signal'>
+): Promise<string[]> {
+  const params = buildPosStockListSearchParams({ ...query, page: 1, pageSize: 50 }, { ids: '1' })
+  const res = await fetch(`/api/pos-stock?${params.toString()}`, {
     method: 'GET',
     credentials: 'include',
     cache: 'no-store',
   })
-  const payload = (await res.json().catch(() => ({}))) as { items?: PosStockItem[]; error?: string }
+  const payload = (await res.json().catch(() => ({}))) as { ids?: string[]; error?: string }
+  if (!res.ok || !Array.isArray(payload.ids)) {
+    throw new Error(payload.error || 'Failed to load POS stock ids.')
+  }
+  return payload.ids
+}
+
+/** All matching rows for CSV export. */
+export async function fetchPosStockMatchingRows(
+  query: Omit<PosStockListClientQuery, 'page' | 'pageSize' | 'signal'>
+): Promise<PosStockItem[]> {
+  const params = buildPosStockListSearchParams({ ...query, page: 1, pageSize: 50 }, { export: '1' })
+  const res = await fetch(`/api/pos-stock?${params.toString()}`, {
+    method: 'GET',
+    credentials: 'include',
+    cache: 'no-store',
+  })
+  const payload = (await res.json().catch(() => ({}))) as { rows?: PosStockItem[]; error?: string }
+  if (!res.ok || !Array.isArray(payload.rows)) {
+    throw new Error(payload.error || 'Failed to export POS stock.')
+  }
+  return payload.rows
+}
+
+async function fetchPosStockApiPage(offset: number, limit: number): Promise<{ items: PosStockItem[]; total: number }> {
+  const res = await fetch(`/api/pos-stock?offset=${offset}&limit=${limit}`, {
+    method: 'GET',
+    credentials: 'include',
+    cache: 'no-store',
+  })
+  const payload = (await res.json().catch(() => ({}))) as PosStockApiPage
   if (!res.ok || !Array.isArray(payload.items)) {
     throw new Error(payload.error || 'Failed to load POS stock.')
   }
-  return payload.items
+  return {
+    items: payload.items,
+    total: typeof payload.total === 'number' ? payload.total : payload.items.length,
+  }
+}
+
+/**
+ * Full catalog hydrate for lookups/import matching.
+ * Uses hasMore (chunk length) so a bad/missing count cannot stall at the first page.
+ */
+async function fetchPosStockItemsFromApi(
+  onProgress?: (items: PosStockItem[], meta: { total: number; done: boolean }) => void
+): Promise<PosStockItem[]> {
+  const all: PosStockItem[] = []
+  let offset = 0
+  let reportedTotal = 0
+  let hasMore = true
+
+  while (hasMore) {
+    const waveRequests = []
+    for (let i = 0; i < POS_STOCK_CLIENT_PARALLEL_PAGES && hasMore; i += 1) {
+      const pageOffset = offset + i * POS_STOCK_CLIENT_PAGE_SIZE
+      waveRequests.push(fetchPosStockApiPage(pageOffset, POS_STOCK_CLIENT_PAGE_SIZE))
+    }
+    const pages = await Promise.all(waveRequests)
+    let shortPage = false
+    for (const page of pages) {
+      if (page.total > reportedTotal) reportedTotal = page.total
+      all.push(...page.items)
+      if (page.items.length < POS_STOCK_CLIENT_PAGE_SIZE) shortPage = true
+    }
+    offset += pages.length * POS_STOCK_CLIENT_PAGE_SIZE
+    hasMore = !shortPage && pages.every((page) => page.items.length === POS_STOCK_CLIENT_PAGE_SIZE)
+    const total = Math.max(reportedTotal, all.length)
+    onProgress?.(all, { total, done: !hasMore })
+  }
+
+  return all
 }
 
 function parseOptionalText(value: unknown): string {
@@ -289,8 +451,12 @@ export function formatPosStockDiscount(value: number | null): string {
   return `${formatProductPrice(value)}%`
 }
 
-export async function fetchPosStockItems(options?: { force?: boolean }): Promise<PosStockItem[]> {
+export async function fetchPosStockItems(options?: {
+  force?: boolean
+  onProgress?: (items: PosStockItem[], meta: { total: number; done: boolean }) => void
+}): Promise<PosStockItem[]> {
   if (!options?.force && posStockCache) {
+    options?.onProgress?.(posStockCache.items, { total: posStockCache.items.length, done: true })
     return posStockCache.items
   }
 
@@ -298,7 +464,10 @@ export async function fetchPosStockItems(options?: { force?: boolean }): Promise
     return posStockFetchPromise
   }
 
-  posStockFetchPromise = fetchPosStockItemsFromApi()
+  posStockFetchPromise = fetchPosStockItemsFromApi((items, meta) => {
+    posStockCache = { items, fetchedAt: Date.now() }
+    options?.onProgress?.(items, meta)
+  })
     .then((items) => {
       posStockCache = { items, fetchedAt: Date.now() }
       return items

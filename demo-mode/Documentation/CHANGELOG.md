@@ -13,7 +13,8 @@ All notable changes to Trends WD Size Chart System are documented here.
 - POS Stock Actions: **Push Barcode & Prices** split into **Push Barcode** and **Push Prices** (Compare at + Sale price) as separate Shopify updates.
 - POS Stock import/load performance: CSV import writes in large server batches (insert 500 / update 500 via RPC with fallback); SKU matching uses a light id+sku index or the already-loaded list; list fetch page size increased for faster load of large catalogs.
 - POS Stock import mapping: Quantity prefers **Quantity on Hand** (and related on-hand headers) for auto-select.
-- POS Stock list load fixed for catalogs over ~18k rows: fetch pages at Supabase’s 1000-row limit (by id) so all database rows appear in the UI.
+- POS Stock list load fixed for catalogs over ~18k rows: fetch pages at Supabase’s 1000-row limit so all database rows appear in the UI.
+- POS Stock list loads progressively (first 1,000 rows show immediately; remaining pages hydrate in the background) so large catalogs are usable without a long blank loading state.
 
 ## [1.0.4] — 2026-10-21
 

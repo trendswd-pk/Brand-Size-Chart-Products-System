@@ -445,6 +445,25 @@ ALTER TABLE public.pos_stock ADD COLUMN IF NOT EXISTS shopify_available_quantity
 ALTER TABLE public.pos_stock ADD COLUMN IF NOT EXISTS shopify_committed_quantity integer;
 ALTER TABLE public.pos_stock ADD COLUMN IF NOT EXISTS shopify_checked_at timestamptz;
 
+-- Generated Net Qty for server-side list filters/sort (safe if already present).
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'pos_stock' AND column_name = 'net_qty'
+  ) THEN
+    ALTER TABLE public.pos_stock
+      ADD COLUMN net_qty integer
+      GENERATED ALWAYS AS (
+        CASE
+          WHEN shopify_committed_quantity IS NULL THEN NULL
+          ELSE quantity - shopify_committed_quantity
+        END
+      ) STORED;
+  END IF;
+END $$;
+CREATE INDEX IF NOT EXISTS idx_pos_stock_net_qty ON public.pos_stock (net_qty);
+
 CREATE TABLE IF NOT EXISTS public.pos_stock (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   name text NOT NULL,

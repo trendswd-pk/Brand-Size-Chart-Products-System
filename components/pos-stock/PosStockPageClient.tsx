@@ -19,14 +19,15 @@ import {
 import {
   createPosStockItem,
   createPosStockItems,
+  DEFAULT_POS_STOCK_LIST_PAGE_SIZE,
   deletePosStockItem,
   deletePosStockItems,
-  fetchPosStockItems,
+  fetchPosStockListPage,
+  fetchPosStockMatchingIds,
+  fetchPosStockMatchingRows,
   formatPosStockDiscount,
   formatPosStockPrice,
-  patchPosStockCache,
-  patchPosStockAvailableCache,
-  readPosStockCache,
+  POS_STOCK_SEARCH_DEBOUNCE_MS,
   updatePosStockItem,
   type PosStockInput,
   type PosStockItem,
@@ -43,20 +44,17 @@ import {
 } from '@/lib/posStockShopify'
 import PosStockColumnHeaderMenu from '@/components/pos-stock/PosStockColumnHeaderMenu'
 import {
-  comparePosStockByColumn,
   countHiddenPosStockColumns,
   getDefaultVisiblePosStockColumns,
   getPosStockColumnPickerColumnCount,
   getPosStockNetQty,
   POS_STOCK_COLUMN_PICKER_ROWS_PER_COLUMN,
   POS_STOCK_TABLE_COLUMNS,
-  posStockColumnFilterMatches,
   type PosStockColumnFilters,
   type PosStockColumnKey,
   type PosStockColumnSort,
 } from '@/lib/posStockTableColumns'
 import {
-  DEFAULT_SIZE_CHART_PAGE_SIZE,
   SIZE_CHART_STICKY_ACTION_WIDTH_PX,
   SIZE_CHART_STICKY_ARTICLE_WIDTH_PX,
   SIZE_CHART_TABLE_PAGE_SIZE_OPTIONS,
@@ -182,21 +180,6 @@ function PosStockFilterFields({ filters, setFilters, idSuffix = '', onFilterChan
   )
 }
 
-function matchesShopifyFilter(item: PosStockItem, filter: ShopifyStatusFilter): boolean {
-  if (filter === 'all') return true
-  if (filter === 'unchecked') return !item.shopify_status
-  return item.shopify_status === filter
-}
-
-function isZeroOrEmptyQuantity(value: number | null | undefined): boolean {
-  return value === null || value === undefined || value === 0
-}
-
-function isZeroOrEmptyNetQty(item: PosStockItem): boolean {
-  const netQty = getPosStockNetQty(item)
-  return netQty === null || netQty === 0
-}
-
 function ShopifyStatusBadge({ status }: { status: string | null }) {
   const { label, badgeClass } = formatPosStockShopifyStatus(status)
   return (
@@ -257,39 +240,18 @@ function PosStockColumnPicker({ visibleColumns, onToggle, onReset, idSuffix = ''
   )
 }
 
-function itemMatchesSearch(item: PosStockItem, query: string): boolean {
-  const q = query.trim().toLowerCase()
-  if (!q) return true
-  const fields = [
-    item.name,
-    item.sku,
-    item.barcode,
-    item.category,
-    item.product_type,
-    item.size,
-    item.color,
-    item.stuff,
-    String(item.quantity),
-    item.shopify_quantity === null ? '' : String(item.shopify_quantity),
-    item.shopify_available_quantity === null ? '' : String(item.shopify_available_quantity),
-    item.shopify_committed_quantity === null ? '' : String(item.shopify_committed_quantity),
-    (() => {
-      const netQty = getPosStockNetQty(item)
-      return netQty === null ? '' : String(netQty)
-    })(),
-  ]
-  return fields.some((field) => field.trim().toLowerCase().includes(q))
-}
-
 export default function PosStockPageClient() {
   const { canEdit, canDelete } = useAuth()
   const allowEdit = canEdit(PAGE_KEY)
   const allowDelete = canDelete(PAGE_KEY)
 
-  const [items, setItems] = useState<PosStockItem[]>(() => readPosStockCache() ?? [])
-  const [loading, setLoading] = useState(() => (readPosStockCache()?.length ?? 0) === 0)
+  const [items, setItems] = useState<PosStockItem[]>([])
+  const [totalCount, setTotalCount] = useState(0)
+  const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
+  const [listRefreshKey, setListRefreshKey] = useState(0)
+  const [debouncedSearch, setDebouncedSearch] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
 
@@ -333,49 +295,97 @@ export default function PosStockPageClient() {
   } | null>(null)
   const [shopifyVerifyMessage, setShopifyVerifyMessage] = useState<string | null>(null)
   const [currentPage, setCurrentPage] = useState(1)
-  const [listPageSize, setListPageSize] = useState(DEFAULT_SIZE_CHART_PAGE_SIZE)
+  const [listPageSize, setListPageSize] = useState(DEFAULT_POS_STOCK_LIST_PAGE_SIZE)
 
   const [actionRowId, setActionRowId] = useState<string | null>(null)
   const [actionDropdownPos, setActionDropdownPos] = useState<{ top: number; left: number } | null>(null)
 
-  const initialLoadStartedRef = useRef(false)
-
-  const reload = useCallback(async (options?: { silent?: boolean; force?: boolean }) => {
-    const silent = options?.silent ?? false
-    const hasVisibleData = items.length > 0 || (readPosStockCache()?.length ?? 0) > 0
-
-    if (silent) {
-      setRefreshing(true)
-    } else if (!hasVisibleData) {
-      setLoading(true)
-    }
-
-    setLoadError(null)
-    try {
-      const rows = await fetchPosStockItems({ force: options?.force })
-      setItems(rows)
-    } catch (err) {
-      setLoadError(err instanceof Error ? err.message : 'Failed to load POS stock.')
-    } finally {
-      if (silent) setRefreshing(false)
-      else setLoading(false)
-    }
+  const reload = useCallback((options?: { silent?: boolean }) => {
+    if (options?.silent && items.length > 0) setRefreshing(true)
+    setListRefreshKey((n) => n + 1)
   }, [items.length])
 
   useEffect(() => {
-    if (initialLoadStartedRef.current) return
-    initialLoadStartedRef.current = true
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(searchNeedle.trim())
+    }, POS_STOCK_SEARCH_DEBOUNCE_MS)
+    return () => window.clearTimeout(timer)
+  }, [searchNeedle])
 
-    const cached = readPosStockCache()
-    if (cached && cached.length > 0) {
-      setItems(cached)
-      setLoading(false)
-      void reload({ silent: true })
-      return
-    }
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [debouncedSearch, filters, columnFilters, columnSort, listPageSize])
 
-    void reload()
-  }, [reload])
+  useEffect(() => {
+    const ac = new AbortController()
+    const hasRows = items.length > 0
+    if (!hasRows) setLoading(true)
+    else setRefreshing(true)
+    setLoadError(null)
+
+    ;(async () => {
+      try {
+        const result = await fetchPosStockListPage({
+          page: currentPage,
+          pageSize: listPageSize,
+          search: debouncedSearch,
+          filters: {
+            shopifyStatus: filters.shopifyStatus,
+            hideZeroQuantity: filters.hideZeroQuantity,
+            hideZeroShopifyOnHand: filters.hideZeroShopifyOnHand,
+            hideZeroShopifyAvailable: filters.hideZeroShopifyAvailable,
+            hideZeroShopifyCommitted: filters.hideZeroShopifyCommitted,
+            hideZeroNetQty: filters.hideZeroNetQty,
+          },
+          columnFilters: columnFilters as Record<string, string>,
+          sort: columnSort,
+          signal: ac.signal,
+        })
+        if (ac.signal.aborted) return
+        setItems(result.rows)
+        setTotalCount(result.totalCount)
+      } catch (err) {
+        if (ac.signal.aborted) return
+        if (err instanceof DOMException && err.name === 'AbortError') return
+        if (err instanceof Error && err.name === 'AbortError') return
+        setLoadError(err instanceof Error ? err.message : 'Failed to load POS stock.')
+      } finally {
+        if (!ac.signal.aborted) {
+          setLoading(false)
+          setRefreshing(false)
+        }
+      }
+    })()
+
+    return () => ac.abort()
+    // items.length intentionally omitted — only gate spinner, not refetch
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    currentPage,
+    listPageSize,
+    debouncedSearch,
+    filters,
+    columnFilters,
+    columnSort,
+    listRefreshKey,
+  ])
+
+  const listQueryBase = useMemo(
+    () => ({
+      search: debouncedSearch,
+      filters: {
+        shopifyStatus: filters.shopifyStatus,
+        hideZeroQuantity: filters.hideZeroQuantity,
+        hideZeroShopifyOnHand: filters.hideZeroShopifyOnHand,
+        hideZeroShopifyAvailable: filters.hideZeroShopifyAvailable,
+        hideZeroShopifyCommitted: filters.hideZeroShopifyCommitted,
+        hideZeroNetQty: filters.hideZeroNetQty,
+      },
+      columnFilters: columnFilters as Record<string, string>,
+      sort: columnSort,
+    }),
+    [debouncedSearch, filters, columnFilters, columnSort]
+  )
 
   const applyShopifyStatusUpdates = useCallback(
     (updates: Array<{
@@ -402,16 +412,6 @@ export default function PosStockPageClient() {
           }
         })
       )
-      patchPosStockCache(
-        updates.map((update) => ({
-          id: update.id,
-          shopify_status: update.shopify_status,
-          shopify_quantity: update.shopify_quantity,
-          shopify_available_quantity: update.shopify_available_quantity,
-          shopify_committed_quantity: update.shopify_committed_quantity,
-          shopify_checked_at: update.shopify_checked_at,
-        }))
-      )
     },
     []
   )
@@ -431,7 +431,6 @@ export default function PosStockPageClient() {
           }
         })
       )
-      patchPosStockAvailableCache(updates)
     },
     []
   )
@@ -619,55 +618,44 @@ export default function PosStockPageClient() {
 
   const hiddenColumnCount = countHiddenPosStockColumns(visibleColumns)
 
-  const filteredItems = useMemo(() => {
-    const q = searchNeedle.trim()
-    let rows = items.filter((row) => {
-      if (!matchesShopifyFilter(row, filters.shopifyStatus)) return false
-      if (filters.hideZeroQuantity && row.quantity === 0) return false
-      if (filters.hideZeroShopifyOnHand && isZeroOrEmptyQuantity(row.shopify_quantity)) return false
-      if (filters.hideZeroShopifyAvailable && isZeroOrEmptyQuantity(row.shopify_available_quantity)) return false
-      if (filters.hideZeroShopifyCommitted && isZeroOrEmptyQuantity(row.shopify_committed_quantity)) return false
-      if (filters.hideZeroNetQty && isZeroOrEmptyNetQty(row)) return false
-      if (q && !itemMatchesSearch(row, q)) return false
+  // Server already applied search / filters / sort — `items` is the current page only.
+  const filteredItems = items
+  const paginatedItems = items
 
-      for (const [key, search] of Object.entries(columnFilters) as Array<[PosStockColumnKey, string | undefined]>) {
-        if (!posStockColumnFilterMatches(row, key, search)) return false
-      }
-
-      return true
-    })
-
-    if (columnSort) {
-      rows = [...rows].sort((left, right) => comparePosStockByColumn(left, right, columnSort))
+  const handleExportFiltered = useCallback(async () => {
+    closeExportPanel()
+    setRefreshing(true)
+    setFormError(null)
+    try {
+      const rows = await fetchPosStockMatchingRows(listQueryBase)
+      downloadPosStockCsv(rows, 'pos-stock-filtered.csv')
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'Failed to export filtered stock.')
+    } finally {
+      setRefreshing(false)
     }
+  }, [closeExportPanel, listQueryBase])
 
-    return rows
-  }, [
-    items,
-    searchNeedle,
-    filters.shopifyStatus,
-    filters.hideZeroQuantity,
-    filters.hideZeroShopifyOnHand,
-    filters.hideZeroShopifyAvailable,
-    filters.hideZeroShopifyCommitted,
-    filters.hideZeroNetQty,
-    columnFilters,
-    columnSort,
-  ])
-
-  const handleExportFiltered = useCallback(() => {
-    downloadPosStockCsv(filteredItems, 'pos-stock-filtered.csv')
+  const handleExportAll = useCallback(async () => {
     closeExportPanel()
-  }, [closeExportPanel, filteredItems])
-
-  const handleExportAll = useCallback(() => {
-    downloadPosStockCsv(items, 'pos-stock-all.csv')
-    closeExportPanel()
-  }, [closeExportPanel, items])
+    setRefreshing(true)
+    setFormError(null)
+    try {
+      const rows = await fetchPosStockMatchingRows({ search: '', filters: {}, columnFilters: {}, sort: null })
+      downloadPosStockCsv(rows, 'pos-stock-all.csv')
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'Failed to export stock.')
+    } finally {
+      setRefreshing(false)
+    }
+  }, [closeExportPanel])
 
   const activeFilterCount = countActivePosStockFilters(filters)
+  const hasActiveSearch = Boolean(debouncedSearch.trim())
+  const hasActiveColumnFilters = Object.values(columnFilters).some((value) => String(value ?? '').trim())
+  const hasListNarrowing = hasActiveSearch || activeFilterCount > 0 || hasActiveColumnFilters || Boolean(columnSort)
 
-  const totalItems = filteredItems.length
+  const totalItems = totalCount
   const totalPages = Math.max(1, Math.ceil(totalItems / listPageSize) || 1)
   const page = Math.min(Math.max(1, currentPage), totalPages)
 
@@ -679,11 +667,6 @@ export default function PosStockPageClient() {
     (p: number) => setCurrentPage(Math.max(1, Math.min(p, totalPages))),
     [totalPages]
   )
-
-  const paginatedItems = useMemo(() => {
-    const start = (page - 1) * listPageSize
-    return filteredItems.slice(start, start + listPageSize)
-  }, [filteredItems, page, listPageSize])
 
   const closeActionDropdown = useCallback(() => {
     setActionRowId(null)
@@ -735,12 +718,14 @@ export default function PosStockPageClient() {
     setSubmitting(true)
     setFormError(null)
     try {
-      const saved = editing
-        ? await updatePosStockItem(editing.id, values)
-        : await createPosStockItem(values)
-      setItems((prev) =>
-        editing ? prev.map((row) => (row.id === saved.id ? saved : row)) : [...prev, saved]
-      )
+      if (editing) {
+        const saved = await updatePosStockItem(editing.id, values)
+        setItems((prev) => prev.map((row) => (row.id === saved.id ? saved : row)))
+      } else {
+        await createPosStockItem(values)
+        setCurrentPage(1)
+        reload({ silent: true })
+      }
       setFormOpen(false)
       setEditing(null)
     } catch (err) {
@@ -756,8 +741,8 @@ export default function PosStockPageClient() {
     setFormError(null)
     try {
       await deletePosStockItem(deleteTarget.id)
-      setItems((prev) => prev.filter((row) => row.id !== deleteTarget.id))
       setDeleteTarget(null)
+      reload({ silent: true })
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Failed to delete stock item.')
     } finally {
@@ -766,19 +751,18 @@ export default function PosStockPageClient() {
   }
 
   const confirmBulkDelete = async () => {
-    const ids = filteredItems.map((row) => row.id)
-    if (ids.length === 0) {
-      setBulkDeleteOpen(false)
-      return
-    }
     setSubmitting(true)
     setFormError(null)
     try {
+      const ids = await fetchPosStockMatchingIds(listQueryBase)
+      if (ids.length === 0) {
+        setBulkDeleteOpen(false)
+        return
+      }
       await deletePosStockItems(ids)
-      const idSet = new Set(ids)
-      setItems((prev) => prev.filter((row) => !idSet.has(row.id)))
       setBulkDeleteOpen(false)
       setCurrentPage(1)
+      reload({ silent: true })
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Failed to delete stock items.')
     } finally {
@@ -835,19 +819,12 @@ export default function PosStockPageClient() {
     setFormError(null)
     await new Promise((resolve) => setTimeout(resolve, 0))
     try {
-      const result = await createPosStockItems(
-        rows,
-        (done, total) => {
-          setImportProgress({ done, total })
-        },
-        {
-          // Reuse already-loaded list for SKU matching (skips a full re-download).
-          existingRows: items.map((row) => ({ id: row.id, sku: row.sku })),
-        }
-      )
+      const result = await createPosStockItems(rows, (done, total) => {
+        setImportProgress({ done, total })
+      })
       closeImport()
       setCurrentPage(1)
-      await reload({ silent: true, force: true })
+      reload({ silent: true })
       const parts = [
         `${result.inserted.toLocaleString()} created`,
         `${result.updated.toLocaleString()} updated`,
@@ -959,17 +936,23 @@ export default function PosStockPageClient() {
     }
   }
 
+  const resolveBulkTargetIds = async (): Promise<{ ids?: string[]; empty: boolean }> => {
+    if (totalCount === 0) return { empty: true }
+    if (!hasListNarrowing) return { empty: false }
+    const ids = await fetchPosStockMatchingIds(listQueryBase)
+    return { ids, empty: ids.length === 0 }
+  }
+
   const verifyShopify = async () => {
-    const targetIds = filteredItems.map((row) => row.id)
-    if (targetIds.length === 0) return
     setVerifyingShopify(true)
     setShopifyVerifyMessage(null)
     setFormError(null)
     try {
-      const verifyAll =
-        !hasActiveSearch && filters.shopifyStatus === 'all' && activeFilterCount === 0 && targetIds.length === items.length
-      const result = await verifyPosStockWithShopify(verifyAll ? undefined : { ids: targetIds })
+      const target = await resolveBulkTargetIds()
+      if (target.empty) return
+      const result = await verifyPosStockWithShopify(target.ids ? { ids: target.ids } : undefined)
       applyShopifyStatusUpdates(result.updates ?? [])
+      reload({ silent: true })
       const statusParts = [
         `On Shopify: ${result.onShopify.toLocaleString()}`,
         result.draftOnShopify > 0 ? `Draft: ${result.draftOnShopify.toLocaleString()}` : '',
@@ -988,16 +971,15 @@ export default function PosStockPageClient() {
   }
 
   const pushNetQtyToShopifyBulk = async () => {
-    const targetIds = filteredItems.map((row) => row.id)
-    if (targetIds.length === 0) return
     setPushingNetQty(true)
     setShopifyVerifyMessage(null)
     setFormError(null)
     try {
-      const pushAll =
-        !hasActiveSearch && filters.shopifyStatus === 'all' && activeFilterCount === 0 && targetIds.length === items.length
-      const result = await pushNetQtyToShopify(pushAll ? undefined : { ids: targetIds })
+      const target = await resolveBulkTargetIds()
+      if (target.empty) return
+      const result = await pushNetQtyToShopify(target.ids ? { ids: target.ids } : undefined)
       applyShopifyAvailableUpdates(result.updates ?? [])
+      reload({ silent: true })
       const skippedParts = [
         result.skippedNoSku > 0 ? `${result.skippedNoSku.toLocaleString()} no SKU` : '',
         result.skippedNotOnShopify > 0 ? `${result.skippedNotOnShopify.toLocaleString()} not on Shopify` : '',
@@ -1015,19 +997,17 @@ export default function PosStockPageClient() {
   }
 
   const pushVariantFieldsBulk = async (fields: Exclude<PushVariantDetailsFields, 'all'>) => {
-    const targetIds = filteredItems.map((row) => row.id)
-    if (targetIds.length === 0) return
     if (fields === 'barcode') setPushingBarcode(true)
     else setPushingPrices(true)
     setShopifyVerifyMessage(null)
     setFormError(null)
     try {
-      const pushAll =
-        !hasActiveSearch && filters.shopifyStatus === 'all' && activeFilterCount === 0 && targetIds.length === items.length
+      const target = await resolveBulkTargetIds()
+      if (target.empty) return
       const result =
         fields === 'barcode'
-          ? await pushBarcodeToShopify(pushAll ? undefined : { ids: targetIds })
-          : await pushPricesToShopify(pushAll ? undefined : { ids: targetIds })
+          ? await pushBarcodeToShopify(target.ids ? { ids: target.ids } : undefined)
+          : await pushPricesToShopify(target.ids ? { ids: target.ids } : undefined)
       const skippedParts = [
         result.skippedNoSku > 0 ? `${result.skippedNoSku.toLocaleString()} no SKU` : '',
         result.skippedNoData > 0
@@ -1085,9 +1065,7 @@ export default function PosStockPageClient() {
 
   const showActions = allowEdit || allowDelete
   const tableColSpan = visibleColumnList.length + (showActions ? 1 : 0)
-  const needle = searchNeedle.trim()
-  const hasActiveSearch = Boolean(needle)
-  const bulkDeleteCount = filteredItems.length
+  const bulkDeleteCount = totalCount
   const shopifyToolbarBusy =
     verifyingShopify ||
     pushingNetQty ||
@@ -1568,7 +1546,7 @@ export default function PosStockPageClient() {
                 <button
                   type="button"
                   role="menuitem"
-                  disabled={loading || items.length === 0}
+                  disabled={loading || totalCount === 0}
                   className={posStockActionsMenuItemClass}
                   onClick={() => {
                     const anchor = actionsButtonRef.current
@@ -1670,7 +1648,7 @@ export default function PosStockPageClient() {
           </div>
         ) : totalItems === 0 ? (
           <div className="rounded-xl border border-gray-200 bg-white px-4 py-12 text-center text-sm text-gray-500 shadow-md dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400">
-            {needle || activeFilterCount > 0 ? 'No stock items match your search or filters.' : `No stock items yet.${allowEdit ? ' Tap Add to create one.' : ''}`}
+            {hasListNarrowing ? 'No stock items match your search or filters.' : `No stock items yet.${allowEdit ? ' Tap Add to create one.' : ''}`}
           </div>
         ) : (
           paginatedItems.map((row) => (
@@ -1741,7 +1719,7 @@ export default function PosStockPageClient() {
                 ) : totalItems === 0 ? (
                   <tr>
                     <td colSpan={tableColSpan} className="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
-                      {needle || activeFilterCount > 0 ? 'No stock items match your search or filters.' : `No stock items yet.${allowEdit ? ' Click Add to create one.' : ''}`}
+                      {hasListNarrowing ? 'No stock items match your search or filters.' : `No stock items yet.${allowEdit ? ' Click Add to create one.' : ''}`}
                     </td>
                   </tr>
                 ) : (
@@ -1856,21 +1834,21 @@ export default function PosStockPageClient() {
                   <div className="space-y-2">
                     <button
                       type="button"
-                      onClick={handleExportFiltered}
-                      disabled={filteredItems.length === 0}
+                      onClick={() => void handleExportFiltered()}
+                      disabled={totalCount === 0}
                       className="flex w-full items-center justify-between rounded-md border border-gray-300 px-3 py-2.5 text-sm text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700/50"
                     >
                       <span>Export filtered view</span>
-                      <span className="tabular-nums text-gray-500 dark:text-gray-400">{filteredItems.length.toLocaleString()}</span>
+                      <span className="tabular-nums text-gray-500 dark:text-gray-400">{totalCount.toLocaleString()}</span>
                     </button>
                     <button
                       type="button"
-                      onClick={handleExportAll}
-                      disabled={items.length === 0}
+                      onClick={() => void handleExportAll()}
+                      disabled={loading}
                       className="flex w-full items-center justify-between rounded-md border border-gray-300 px-3 py-2.5 text-sm text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700/50"
                     >
                       <span>Export all stock</span>
-                      <span className="tabular-nums text-gray-500 dark:text-gray-400">{items.length.toLocaleString()}</span>
+                      <span className="tabular-nums text-gray-500 dark:text-gray-400">all</span>
                     </button>
                   </div>
                 </FormModalBody>
@@ -1889,21 +1867,21 @@ export default function PosStockPageClient() {
                   <div className="space-y-2">
                     <button
                       type="button"
-                      onClick={handleExportFiltered}
-                      disabled={filteredItems.length === 0}
+                      onClick={() => void handleExportFiltered()}
+                      disabled={totalCount === 0}
                       className="flex w-full items-center justify-between rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700/50"
                     >
                       <span>Filtered view</span>
-                      <span className="tabular-nums text-gray-500 dark:text-gray-400">{filteredItems.length.toLocaleString()}</span>
+                      <span className="tabular-nums text-gray-500 dark:text-gray-400">{totalCount.toLocaleString()}</span>
                     </button>
                     <button
                       type="button"
-                      onClick={handleExportAll}
-                      disabled={items.length === 0}
+                      onClick={() => void handleExportAll()}
+                      disabled={loading}
                       className="flex w-full items-center justify-between rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700/50"
                     >
                       <span>All stock</span>
-                      <span className="tabular-nums text-gray-500 dark:text-gray-400">{items.length.toLocaleString()}</span>
+                      <span className="tabular-nums text-gray-500 dark:text-gray-400">all</span>
                     </button>
                   </div>
                 </div>

@@ -24,7 +24,7 @@ Tracks POS inventory rows (SKU, barcode, size, color, quantities, prices). Suppo
 
 ## Steps
 
-1. Browse or search stock by SKU or product fields.
+1. Browse or search stock by SKU or product fields. The table loads **one page at a time** from the server (same pattern as large courier shipment lists), so large catalogs stay fast.
 2. Select **Add** to create a row.
 3. Import from spreadsheet when bulk loading — matching **SKU** rows update existing stock; new SKUs are created. Large files are written in server batches for speed.
 4. Export CSV for offline review.

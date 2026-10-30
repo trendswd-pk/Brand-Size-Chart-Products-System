@@ -17,12 +17,6 @@ function parseOptionalText(value: unknown): string {
   return String(value ?? '').trim()
 }
 
-function comparePosStockItems(a: PosStockItem, b: PosStockItem): number {
-  const nameCmp = a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
-  if (nameCmp !== 0) return nameCmp
-  return a.sku.localeCompare(b.sku, undefined, { sensitivity: 'base' })
-}
-
 function rowToPosStockItem(row: Record<string, unknown>): PosStockItem {
   const base = row.base_price
   const discount = row.discount_percent
@@ -70,45 +64,339 @@ function rowToPosStockItem(row: Record<string, unknown>): PosStockItem {
   }
 }
 
-export async function fetchAllPosStockServer(): Promise<PosStockItem[]> {
+export type PosStockPageResult = {
+  items: PosStockItem[]
+  total: number
+  offset: number
+  limit: number
+}
+
+/** Courier-style list caps — UI never loads the full catalog into the browser. */
+export const DEFAULT_POS_STOCK_LIST_PAGE_SIZE = 50
+export const MAX_POS_STOCK_LIST_PAGE_SIZE = 50
+export const MAX_POS_STOCK_BATCH_PAGE_SIZE = 1000
+export const POS_STOCK_SEARCH_DEBOUNCE_MS = 500
+
+export type PosStockShopifyStatusFilter = 'all' | 'on_shopify' | 'not_on_shopify' | 'no_sku' | 'unchecked'
+
+export type PosStockListFiltersInput = {
+  shopifyStatus?: PosStockShopifyStatusFilter
+  hideZeroQuantity?: boolean
+  hideZeroShopifyOnHand?: boolean
+  hideZeroShopifyAvailable?: boolean
+  hideZeroShopifyCommitted?: boolean
+  hideZeroNetQty?: boolean
+}
+
+export type PosStockListSortInput = {
+  key: string
+  direction: 'asc' | 'desc'
+} | null
+
+export type PosStockListQuery = {
+  page: number
+  pageSize?: number
+  /** Allow up to {@link MAX_POS_STOCK_BATCH_PAGE_SIZE} for export / id collection. */
+  allowLargePageSize?: boolean
+  search?: string
+  filters?: PosStockListFiltersInput
+  columnFilters?: Record<string, string>
+  sort?: PosStockListSortInput
+  countMode?: 'exact' | 'estimated' | 'planned' | 'none'
+  /** When true, only `id` (+sku for matching) is selected — for bulk id collection. */
+  idsOnly?: boolean
+}
+
+export type PosStockListResult = {
+  rows: PosStockItem[]
+  totalCount: number
+  page: number
+  pageSize: number
+}
+
+const POS_STOCK_SEARCH_COLUMNS = [
+  'name',
+  'sku',
+  'barcode',
+  'category',
+  'product_type',
+  'size',
+  'color',
+  'stuff',
+] as const
+
+const POS_STOCK_DB_COLUMN_BY_KEY: Record<string, string> = {
+  name: 'name',
+  sku: 'sku',
+  barcode: 'barcode',
+  category: 'category',
+  product_type: 'product_type',
+  size: 'size',
+  color: 'color',
+  stuff: 'stuff',
+  quantity: 'quantity',
+  shopify_qnt: 'shopify_quantity',
+  shopify_available: 'shopify_available_quantity',
+  shopify_committed: 'shopify_committed_quantity',
+  base_price: 'base_price',
+  discount_percent: 'discount_percent',
+  sale_price: 'sale_price',
+  shopify: 'shopify_status',
+}
+
+const POS_STOCK_NUMERIC_DB_COLUMNS = new Set([
+  'quantity',
+  'shopify_quantity',
+  'shopify_available_quantity',
+  'shopify_committed_quantity',
+  'base_price',
+  'discount_percent',
+  'sale_price',
+])
+
+export function sanitizePosStockSearchTerm(raw: string): string {
+  return String(raw ?? '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/[%,()]/g, '')
+    .replace(/_/g, '')
+    .slice(0, 120)
+}
+
+function escapeIlike(value: string): string {
+  return value.replace(/\\/g, '\\\\').replace(/%/g, '\\%').replace(/_/g, '\\_')
+}
+
+function applyPosStockListFilters(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  query: any,
+  params: {
+    search: string
+    filters: PosStockListFiltersInput
+    columnFilters: Record<string, string>
+  }
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+): any {
+  let q = query
+  const needle = sanitizePosStockSearchTerm(params.search)
+  if (needle.length > 0) {
+    const pattern = `%${escapeIlike(needle)}%`
+    const orClause = POS_STOCK_SEARCH_COLUMNS.map((col) => `${col}.ilike.${pattern}`).join(',')
+    q = q.or(orClause)
+  }
+
+  const f = params.filters
+  const shopifyStatus = f.shopifyStatus ?? 'all'
+  if (shopifyStatus === 'unchecked') {
+    q = q.is('shopify_status', null)
+  } else if (shopifyStatus !== 'all') {
+    q = q.eq('shopify_status', shopifyStatus)
+  }
+
+  if (f.hideZeroQuantity) q = q.gt('quantity', 0)
+  if (f.hideZeroShopifyOnHand) q = q.gt('shopify_quantity', 0)
+  if (f.hideZeroShopifyAvailable) q = q.gt('shopify_available_quantity', 0)
+  if (f.hideZeroShopifyCommitted) q = q.gt('shopify_committed_quantity', 0)
+  // Requires generated column `net_qty` (see database/migrations/2026-10-30-pos-stock-net-qty.sql).
+  if (f.hideZeroNetQty) {
+    q = q.not('net_qty', 'is', null).neq('net_qty', 0)
+  }
+
+  for (const [key, raw] of Object.entries(params.columnFilters)) {
+    const value = String(raw ?? '').trim()
+    if (!value) continue
+    if (key === 'net_qty') {
+      const n = Number(value.replace(/,/g, ''))
+      if (Number.isFinite(n)) q = q.eq('net_qty', Math.trunc(n))
+      continue
+    }
+    const dbCol = POS_STOCK_DB_COLUMN_BY_KEY[key]
+    if (!dbCol) continue
+    if (POS_STOCK_NUMERIC_DB_COLUMNS.has(dbCol)) {
+      const n = Number(value.replace(/,/g, ''))
+      if (Number.isFinite(n)) q = q.eq(dbCol, n)
+      continue
+    }
+    q = q.ilike(dbCol, `%${escapeIlike(value)}%`)
+  }
+
+  return q
+}
+
+function applyPosStockListOrder(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  query: any,
+  sort: PosStockListSortInput
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+): any {
+  if (sort?.key) {
+    if (sort.key === 'net_qty') {
+      return query.order('net_qty', { ascending: sort.direction === 'asc', nullsFirst: false }).order('id', {
+        ascending: true,
+      })
+    }
+    const dbCol = POS_STOCK_DB_COLUMN_BY_KEY[sort.key]
+    if (dbCol) {
+      return query.order(dbCol, { ascending: sort.direction === 'asc' }).order('id', { ascending: true })
+    }
+  }
+  return query
+    .order('name', { ascending: true })
+    .order('sku', { ascending: true })
+    .order('id', { ascending: true })
+}
+
+function usesPosStockNetQtyColumn(params: PosStockListQuery): boolean {
+  if (params.filters?.hideZeroNetQty) return true
+  if (params.sort?.key === 'net_qty') return true
+  const netFilter = String(params.columnFilters?.net_qty ?? '').trim()
+  return Boolean(netFilter)
+}
+
+async function executePosStockListQuery(params: PosStockListQuery): Promise<PosStockListResult> {
   const admin = getSupabaseAdmin()
-  const { count, error: countError } = await admin.from('pos_stock').select('id', { count: 'exact', head: true })
-  if (countError) throw new Error(countError.message)
+  const page = Math.max(1, Math.trunc(params.page) || 1)
+  const pageCap = params.allowLargePageSize ? MAX_POS_STOCK_BATCH_PAGE_SIZE : MAX_POS_STOCK_LIST_PAGE_SIZE
+  const pageSize = Math.min(
+    Math.max(1, Math.trunc(params.pageSize ?? DEFAULT_POS_STOCK_LIST_PAGE_SIZE) || DEFAULT_POS_STOCK_LIST_PAGE_SIZE),
+    pageCap
+  )
+  const rangeFrom = (page - 1) * pageSize
+  const rangeTo = page * pageSize - 1
+  const countMode = params.countMode ?? 'exact'
+  // Keep select string literal for Supabase typings; ids-only callers ignore extra fields.
+  const selectCols = params.idsOnly ? 'id, sku, name' : POS_STOCK_SELECT
 
-  const total = count ?? 0
-  if (total === 0) return []
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  let query: any =
+    countMode === 'none'
+      ? admin.from('pos_stock').select(selectCols)
+      : admin.from('pos_stock').select(selectCols, { count: countMode })
 
-  const pageCount = Math.ceil(total / FETCH_PAGE_SIZE)
+  query = applyPosStockListFilters(query, {
+    search: params.search ?? '',
+    filters: params.filters ?? {},
+    columnFilters: params.columnFilters ?? {},
+  })
+  query = applyPosStockListOrder(query, params.sort ?? null)
+  query = query.range(rangeFrom, rangeTo)
+
+  const { data, error, count } = await query
+  if (error) throw new Error(error.message)
+
+  const rows = ((data ?? []) as Record<string, unknown>[]).map((row) => rowToPosStockItem(row))
+  return {
+    rows,
+    totalCount: countMode === 'none' ? rows.length : count ?? 0,
+    page,
+    pageSize,
+  }
+}
+
+/**
+ * Courier-style server page: only the current slice is loaded (default 50 rows).
+ * Search / filters / sort run in PostgREST so 100k+ catalogs stay fast.
+ */
+export async function queryPosStockListServer(params: PosStockListQuery): Promise<PosStockListResult> {
+  try {
+    return await executePosStockListQuery(params)
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err)
+    // net_qty generated column is optional until migration is applied.
+    if (usesPosStockNetQtyColumn(params) && /net_qty/i.test(message)) {
+      return executePosStockListQuery({
+        ...params,
+        filters: { ...(params.filters ?? {}), hideZeroNetQty: false },
+        columnFilters: { ...(params.columnFilters ?? {}), net_qty: '' },
+        sort: params.sort?.key === 'net_qty' ? null : params.sort,
+      })
+    }
+    throw err
+  }
+}
+
+/** Collect all matching ids for bulk actions (pages of 1000). */
+export async function queryPosStockMatchingIdsServer(
+  params: Omit<PosStockListQuery, 'page' | 'pageSize' | 'allowLargePageSize' | 'idsOnly'>
+): Promise<string[]> {
+  const ids: string[] = []
+  let page = 1
+  for (;;) {
+    const result = await queryPosStockListServer({
+      ...params,
+      page,
+      pageSize: MAX_POS_STOCK_BATCH_PAGE_SIZE,
+      allowLargePageSize: true,
+      idsOnly: true,
+      countMode: 'none',
+    })
+    for (const row of result.rows) {
+      if (row.id) ids.push(row.id)
+    }
+    if (result.rows.length < MAX_POS_STOCK_BATCH_PAGE_SIZE) break
+    page += 1
+  }
+  return ids
+}
+
+/** Collect all matching rows for CSV export (pages of 1000). */
+export async function queryPosStockMatchingRowsServer(
+  params: Omit<PosStockListQuery, 'page' | 'pageSize' | 'allowLargePageSize' | 'idsOnly'>
+): Promise<PosStockItem[]> {
   const all: PosStockItem[] = []
+  let page = 1
+  for (;;) {
+    const result = await queryPosStockListServer({
+      ...params,
+      page,
+      pageSize: MAX_POS_STOCK_BATCH_PAGE_SIZE,
+      allowLargePageSize: true,
+      countMode: 'none',
+    })
+    all.push(...result.rows)
+    if (result.rows.length < MAX_POS_STOCK_BATCH_PAGE_SIZE) break
+    page += 1
+  }
+  return all
+}
 
-  // Page by stable id so every row is returned (name/sku order can skip/dupe on ties).
-  // Fetch in parallel waves to keep large catalogs (45k+) reasonably fast.
-  for (let startPage = 0; startPage < pageCount; startPage += FETCH_PARALLEL_PAGES) {
+/** One page of POS stock (≤1000 rows). Stable order: name → sku → id. */
+export async function fetchPosStockPageServer(offset = 0, limit = FETCH_PAGE_SIZE): Promise<PosStockPageResult> {
+  const pageSize = Math.min(FETCH_PAGE_SIZE, Math.max(1, Math.trunc(limit) || FETCH_PAGE_SIZE))
+  const page = Math.floor(Math.max(0, Math.trunc(offset) || 0) / pageSize) + 1
+  const result = await queryPosStockListServer({
+    page,
+    pageSize,
+    allowLargePageSize: true,
+    countMode: 'exact',
+  })
+  return {
+    items: result.rows,
+    total: result.totalCount,
+    offset: (page - 1) * pageSize,
+    limit: pageSize,
+  }
+}
+
+export async function fetchAllPosStockServer(): Promise<PosStockItem[]> {
+  const first = await fetchPosStockPageServer(0, FETCH_PAGE_SIZE)
+  if (first.total === 0) return []
+
+  const all: PosStockItem[] = [...first.items]
+  const pageCount = Math.ceil(first.total / FETCH_PAGE_SIZE)
+
+  for (let startPage = 1; startPage < pageCount; startPage += FETCH_PARALLEL_PAGES) {
     const waveEnd = Math.min(startPage + FETCH_PARALLEL_PAGES, pageCount)
     const pageRequests = []
     for (let page = startPage; page < waveEnd; page += 1) {
-      const from = page * FETCH_PAGE_SIZE
-      pageRequests.push(
-        admin
-          .from('pos_stock')
-          .select(POS_STOCK_SELECT)
-          .order('id', { ascending: true })
-          .range(from, from + FETCH_PAGE_SIZE - 1)
-      )
+      pageRequests.push(fetchPosStockPageServer(page * FETCH_PAGE_SIZE, FETCH_PAGE_SIZE))
     }
-
     const pages = await Promise.all(pageRequests)
     for (const page of pages) {
-      if (page.error) throw new Error(page.error.message)
-      const rows = page.data ?? []
-      if (rows.length === 0) continue
-      for (const row of rows) {
-        all.push(rowToPosStockItem(row as Record<string, unknown>))
-      }
+      all.push(...page.items)
     }
   }
 
-  all.sort(comparePosStockItems)
   return all
 }
 

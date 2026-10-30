@@ -276,8 +276,110 @@ export function formatPosStockDiscount(value: number | null): string {
   return `${formatProductPrice(value)}%`
 }
 
-export async function fetchPosStockItems(options?: { force?: boolean }): Promise<PosStockItem[]> {
+export const DEFAULT_POS_STOCK_LIST_PAGE_SIZE = 50
+export const POS_STOCK_SEARCH_DEBOUNCE_MS = 500
+
+export type PosStockListClientFilters = {
+  shopifyStatus?: 'all' | 'on_shopify' | 'not_on_shopify' | 'no_sku' | 'unchecked'
+  hideZeroQuantity?: boolean
+  hideZeroShopifyOnHand?: boolean
+  hideZeroShopifyAvailable?: boolean
+  hideZeroShopifyCommitted?: boolean
+  hideZeroNetQty?: boolean
+}
+
+export type PosStockListClientQuery = {
+  page: number
+  pageSize?: number
+  search?: string
+  filters?: PosStockListClientFilters
+  columnFilters?: Record<string, string>
+  sort?: { key: string; direction: 'asc' | 'desc' } | null
+  signal?: AbortSignal
+}
+
+export type PosStockListClientResult = {
+  rows: PosStockItem[]
+  totalCount: number
+  page: number
+  pageSize: number
+}
+
+function demoFilterPosStockItems(
+  items: PosStockItem[],
+  query: Omit<PosStockListClientQuery, 'page' | 'pageSize' | 'signal'>
+): PosStockItem[] {
+  const q = String(query.search ?? '').trim().toLowerCase()
+  const f = query.filters ?? {}
+  return items.filter((row) => {
+    if (f.shopifyStatus && f.shopifyStatus !== 'all') {
+      if (f.shopifyStatus === 'unchecked') {
+        if (row.shopify_status) return false
+      } else if (row.shopify_status !== f.shopifyStatus) {
+        return false
+      }
+    }
+    if (f.hideZeroQuantity && row.quantity === 0) return false
+    if (f.hideZeroShopifyOnHand && (row.shopify_quantity === null || row.shopify_quantity === 0)) return false
+    if (f.hideZeroShopifyAvailable && (row.shopify_available_quantity === null || row.shopify_available_quantity === 0))
+      return false
+    if (f.hideZeroShopifyCommitted && (row.shopify_committed_quantity === null || row.shopify_committed_quantity === 0))
+      return false
+    if (f.hideZeroNetQty) {
+      if (row.shopify_committed_quantity === null) return false
+      if (row.quantity - row.shopify_committed_quantity === 0) return false
+    }
+    if (q) {
+      const hay = [row.name, row.sku, row.barcode, row.category, row.product_type, row.size, row.color, row.stuff]
+        .join(' ')
+        .toLowerCase()
+      if (!hay.includes(q)) return false
+    }
+    for (const [key, raw] of Object.entries(query.columnFilters ?? {})) {
+      const needle = String(raw ?? '').trim().toLowerCase()
+      if (!needle) continue
+      const value = String((row as Record<string, unknown>)[key] ?? '').toLowerCase()
+      if (!value.includes(needle)) return false
+    }
+    return true
+  })
+}
+
+export async function fetchPosStockListPage(query: PosStockListClientQuery): Promise<PosStockListClientResult> {
+  if (query.signal?.aborted) throw new DOMException('Aborted', 'AbortError')
+  const all = await fetchPosStockItems()
+  const filtered = demoFilterPosStockItems(all, query)
+  const pageSize = Math.max(1, query.pageSize ?? DEFAULT_POS_STOCK_LIST_PAGE_SIZE)
+  const page = Math.max(1, query.page || 1)
+  const start = (page - 1) * pageSize
+  return {
+    rows: filtered.slice(start, start + pageSize),
+    totalCount: filtered.length,
+    page,
+    pageSize,
+  }
+}
+
+export async function fetchPosStockMatchingIds(
+  query: Omit<PosStockListClientQuery, 'page' | 'pageSize' | 'signal'>
+): Promise<string[]> {
+  const all = await fetchPosStockItems()
+  return demoFilterPosStockItems(all, query).map((row) => row.id)
+}
+
+export async function fetchPosStockMatchingRows(
+  query: Omit<PosStockListClientQuery, 'page' | 'pageSize' | 'signal'>
+): Promise<PosStockItem[]> {
+  const all = await fetchPosStockItems()
+  return demoFilterPosStockItems(all, query)
+}
+
+export async function fetchPosStockItems(options?: {
+  force?: boolean
+  onProgress?: (items: PosStockItem[], meta: { total: number; done: boolean }) => void
+}): Promise<PosStockItem[]> {
   if (!options?.force && posStockCache) {
+    options?.onProgress?.(posStockCache.items, { total: posStockCache.items.length, done: true })
     return posStockCache.items
   }
 
@@ -285,14 +387,17 @@ export async function fetchPosStockItems(options?: { force?: boolean }): Promise
     return posStockFetchPromise
   }
 
-  posStockFetchPromise = Promise.resolve().then(() => {
-    const userId = requireUserId()
-    const items = loadPosStock(userId).map((row) => rowToPosStockItem(row as unknown as Record<string, unknown>))
-    posStockCache = { items, fetchedAt: Date.now() }
-    return items
-  }).finally(() => {
-    posStockFetchPromise = null
-  })
+  posStockFetchPromise = Promise.resolve()
+    .then(() => {
+      const userId = requireUserId()
+      const items = loadPosStock(userId).map((row) => rowToPosStockItem(row as unknown as Record<string, unknown>))
+      posStockCache = { items, fetchedAt: Date.now() }
+      options?.onProgress?.(items, { total: items.length, done: true })
+      return items
+    })
+    .finally(() => {
+      posStockFetchPromise = null
+    })
 
   return posStockFetchPromise
 }
