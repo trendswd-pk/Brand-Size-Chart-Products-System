@@ -18,6 +18,7 @@ All notable changes to Trends WD Size Chart System are documented here.
 - POS Stock list uses **Courier-style server pagination** (50 rows per page): search, filters, and sort run on the server so 45k–100k+ catalogs open instantly without loading the full table into the browser. Export / bulk actions fetch matching rows or ids in server batches.
 - Products Details → Variants: Item Code (POS Stock Name) selects matching **sizes** on the Size picker; each color/size row fills **SKU**, **Barcode** (new column), Sale, Retail, and Quantity from that POS Stock row. Values refresh from POS when the name is connected or POS data changes. Shopify create/export include variant barcode.
 - Products Details no longer downloads the full POS catalog for variant pricing (avoids hundreds of Supabase page calls); it uses the by-name API only.
+- Products Details → Description: when Category is **Kids**, shirt/bottom length fields are hidden and are not auto-filled from the size chart (Women still syncs Small-size lengths).
 
 ## [1.0.4] — 2026-10-21
 

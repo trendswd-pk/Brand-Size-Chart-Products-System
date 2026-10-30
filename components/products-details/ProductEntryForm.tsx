@@ -387,6 +387,14 @@ export default function ProductEntryForm({
         sizes: [],
         rows: syncProductVariantRows(prev.colors, [], prev.rows),
       }))
+      // Kids: no top/bottom length fields — clear any Women length autofill.
+      if (nextCategory === 'kids') {
+        setDescriptionData((prev) => {
+          const garment_lengths: Record<string, string> = { ...prev.garment_lengths }
+          for (const key of Object.keys(garment_lengths)) garment_lengths[key] = ''
+          return { ...prev, garment_lengths }
+        })
+      }
     }
   }, [open, values.category])
 
@@ -534,16 +542,21 @@ export default function ProductEntryForm({
     if (editing || autoDescriptionPrefillDoneRef.current) return
 
     autoDescriptionPrefillDoneRef.current = true
-    const prefill = buildDescriptionPrefillFromSizeChart(match, garmentTypeRows)
+    const prefill = buildDescriptionPrefillFromSizeChart(match, garmentTypeRows, {
+      category: sizeChartCategory,
+    })
     setDescriptionData((prev) =>
       withAutoDescriptionFields(
         {
           ...prev,
           selected_garment_types: prefill.selected_garment_types,
-          garment_lengths: {
-            ...prev.garment_lengths,
-            ...prefill.garment_lengths,
-          },
+          garment_lengths:
+            sizeChartCategory === 'kids'
+              ? Object.fromEntries(Object.keys(prev.garment_lengths).map((key) => [key, '']))
+              : {
+                  ...prev.garment_lengths,
+                  ...prefill.garment_lengths,
+                },
         },
         garmentTypeRows
       )
@@ -619,16 +632,21 @@ export default function ProductEntryForm({
   const applySizeChartDescriptionPrefill = (chart: SizeChart | null | undefined) => {
     if (!chart) return
     autoDescriptionPrefillDoneRef.current = true
-    const prefill = buildDescriptionPrefillFromSizeChart(chart, garmentTypeRows)
+    const prefill = buildDescriptionPrefillFromSizeChart(chart, garmentTypeRows, {
+      category: sizeChartCategory,
+    })
     setDescriptionData((prev) =>
       withAutoDescriptionFields(
         {
           ...prev,
           selected_garment_types: prefill.selected_garment_types,
-          garment_lengths: {
-            ...prev.garment_lengths,
-            ...prefill.garment_lengths,
-          },
+          garment_lengths:
+            sizeChartCategory === 'kids'
+              ? Object.fromEntries(Object.keys(prev.garment_lengths).map((key) => [key, '']))
+              : {
+                  ...prev.garment_lengths,
+                  ...prefill.garment_lengths,
+                },
         },
         garmentTypeRows
       )
@@ -963,8 +981,8 @@ export default function ProductEntryForm({
                           ariaLabel="Size Chart help"
                           title={
                             sizeChartRequired
-                              ? 'Required. Uncheck the box to save without a size chart. Auto-matches Item Code to article code (full name, prefix before dash, then digits). You can still pick manually. Selecting a chart also fills matching description garment types and Small-size lengths.'
-                              : 'Optional. Check the box to require a size chart. Auto-matches Item Code to article code (full name, prefix before dash, then digits). You can still pick manually. Selecting a chart also fills matching description garment types and Small-size lengths.'
+                              ? 'Required. Uncheck the box to save without a size chart. Auto-matches Item Code to article code. Selecting a chart fills matching description garment types; Women also fills Small-size lengths (Kids skips length fields).'
+                              : 'Optional. Check the box to require a size chart. Auto-matches Item Code to article code. Selecting a chart fills matching description garment types; Women also fills Small-size lengths (Kids skips length fields).'
                           }
                         >
                           {sizeChartRequired
@@ -977,8 +995,10 @@ export default function ProductEntryForm({
                               ? 'Women'
                               : 'Women or Kids'}{' '}
                           list (full name, then prefix before dash, then digits). You can still pick manually. Selecting
-                          a chart also checks matching description garment types and fills Small-size shirt length /
-                          bottom opening from the chart.
+                          a chart checks matching description garment types
+                          {sizeChartCategory === 'kids'
+                            ? '; Kids does not auto-fill shirt or bottom lengths.'
+                            : ' and fills Small-size shirt length / bottom opening from the chart (Women).'}
                         </FieldInfoIcon>
                       </div>
                       {String(values.size_chart_id ?? '').trim() ? (
@@ -1133,23 +1153,25 @@ export default function ProductEntryForm({
                               disabled={submitting}
                             />
                           </div>
-                          <div>
-                            <label
-                              htmlFor={`garment-length-${row.slug}`}
-                              className="mb-1 block text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400"
-                            >
-                              {garmentLengthFieldLabel(row)}
-                            </label>
-                            <input
-                              id={`garment-length-${row.slug}`}
-                              type="text"
-                              value={descriptionData.garment_lengths[row.slug] ?? ''}
-                              onChange={(e) => setGarmentLength(row.slug, e.target.value)}
-                              placeholder={`e.g. 47.5" inches`}
-                              className={inputClass}
-                              disabled={submitting}
-                            />
-                          </div>
+                          {sizeChartCategory === 'kids' ? null : (
+                            <div>
+                              <label
+                                htmlFor={`garment-length-${row.slug}`}
+                                className="mb-1 block text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400"
+                              >
+                                {garmentLengthFieldLabel(row)}
+                              </label>
+                              <input
+                                id={`garment-length-${row.slug}`}
+                                type="text"
+                                value={descriptionData.garment_lengths[row.slug] ?? ''}
+                                onChange={(e) => setGarmentLength(row.slug, e.target.value)}
+                                placeholder={`e.g. 47.5" inches`}
+                                className={inputClass}
+                                disabled={submitting}
+                              />
+                            </div>
+                          )}
                         </div>
                       </div>
                     ))}

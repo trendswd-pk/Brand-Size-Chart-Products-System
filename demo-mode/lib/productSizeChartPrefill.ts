@@ -115,10 +115,12 @@ function measurementForSize(
 /**
  * From a linked size chart: select the same garment types, and fill length fields
  * from the Small size (shirt → length, bottom → bottom/open).
+ * Kids category: never auto-fill top or bottom lengths (fields stay empty / hidden in the form).
  */
 export function buildDescriptionPrefillFromSizeChart(
   chart: SizeChart,
-  garmentTypeRows: GarmentTypeRow[]
+  garmentTypeRows: GarmentTypeRow[],
+  options?: { category?: 'women' | 'kids' | null }
 ): Pick<ProductDescriptionData, 'selected_garment_types' | 'garment_lengths'> {
   const chartSlugs = new Set(chart.garment_types.map((slug) => String(slug).trim().toLowerCase()))
   const selected_garment_types = garmentTypeRows
@@ -126,6 +128,11 @@ export function buildDescriptionPrefillFromSizeChart(
     .filter((slug) => chartSlugs.has(slug))
 
   const garment_lengths: Record<string, string> = {}
+  const skipLengths = options?.category === 'kids' || chart.category === 'kids'
+  if (skipLengths) {
+    return { selected_garment_types, garment_lengths }
+  }
+
   for (const row of garmentTypeRows) {
     if (!chartSlugs.has(row.slug)) continue
     const small = resolveSmallSizeLabel(chart.selected_sizes[row.slug] ?? [])
