@@ -321,48 +321,105 @@ export async function createPosStockItem(input: PosStockInput): Promise<PosStock
 
 export type PosStockBulkInsertResult = {
   inserted: number
+  updated: number
   skipped: number
   errors: string[]
 }
 
 export async function createPosStockItems(
   inputs: PosStockInput[],
-  onProgress?: (inserted: number, total: number) => void
+  onProgress?: (done: number, total: number) => void
 ): Promise<PosStockBulkInsertResult> {
-  if (inputs.length === 0) return { inserted: 0, skipped: 0, errors: [] }
+  if (inputs.length === 0) return { inserted: 0, updated: 0, skipped: 0, errors: [] }
 
-  const payloads: ReturnType<typeof buildPayload>[] = []
+  type BuiltRow = { payload: ReturnType<typeof buildPayload> }
+  const built: BuiltRow[] = []
   const buildErrors: string[] = []
 
   inputs.forEach((input, index) => {
     try {
-      payloads.push(buildPayload(input))
+      built.push({ payload: buildPayload(input) })
     } catch (err) {
       buildErrors.push(`Row ${index + 2}: ${err instanceof Error ? err.message : 'Invalid row.'}`)
     }
   })
 
-  if (payloads.length === 0) {
+  if (built.length === 0) {
     throw new Error(buildErrors[0] ?? 'No valid rows to import.')
   }
 
-  const chunkSize = 100
-  let inserted = 0
-  onProgress?.(0, payloads.length)
+  // Same SKU in the file more than once → last row wins.
+  const bySku = new Map<string, BuiltRow>()
+  const noSkuRows: BuiltRow[] = []
+  for (const entry of built) {
+    const key = normalizePosStockSku(entry.payload.sku)
+    if (!key) {
+      noSkuRows.push(entry)
+      continue
+    }
+    bySku.set(key, entry)
+  }
+  const uniqueRows = [...bySku.values(), ...noSkuRows]
 
-  for (let i = 0; i < payloads.length; i += chunkSize) {
-    const chunk = payloads.slice(i, i + chunkSize)
+  const existing = await fetchPosStockItems({ force: true })
+  const skuToIds = new Map<string, string[]>()
+  for (const item of existing) {
+    const key = normalizePosStockSku(item.sku)
+    if (!key) continue
+    const list = skuToIds.get(key) ?? []
+    list.push(item.id)
+    skuToIds.set(key, list)
+  }
+
+  const toInsert: ReturnType<typeof buildPayload>[] = []
+  const toUpdate: { id: string; payload: ReturnType<typeof buildPayload> }[] = []
+
+  for (const entry of uniqueRows) {
+    const key = normalizePosStockSku(entry.payload.sku)
+    const ids = key ? skuToIds.get(key) : undefined
+    if (ids && ids.length > 0) {
+      for (const id of ids) {
+        toUpdate.push({ id, payload: entry.payload })
+      }
+    } else {
+      toInsert.push(entry.payload)
+    }
+  }
+
+  let inserted = 0
+  let updated = 0
+  const totalWork = toInsert.length + toUpdate.length
+  onProgress?.(0, Math.max(totalWork, 1))
+
+  const insertChunkSize = 100
+  for (let i = 0; i < toInsert.length; i += insertChunkSize) {
+    const chunk = toInsert.slice(i, i + insertChunkSize)
     const { error } = await supabase.from('pos_stock').insert(chunk)
     if (error) throw new Error(error.message)
     inserted += chunk.length
-    onProgress?.(inserted, payloads.length)
+    onProgress?.(inserted + updated, totalWork)
+  }
+
+  const updateBatchSize = 20
+  for (let i = 0; i < toUpdate.length; i += updateBatchSize) {
+    const batch = toUpdate.slice(i, i + updateBatchSize)
+    const results = await Promise.all(
+      batch.map(async ({ id, payload }) => {
+        const { error } = await supabase.from('pos_stock').update(payload).eq('id', id)
+        if (error) throw new Error(error.message)
+      })
+    )
+    void results
+    updated += batch.length
+    onProgress?.(inserted + updated, totalWork)
   }
 
   invalidatePosStockCache()
 
   return {
     inserted,
-    skipped: inputs.length - payloads.length,
+    updated,
+    skipped: inputs.length - built.length,
     errors: buildErrors,
   }
 }

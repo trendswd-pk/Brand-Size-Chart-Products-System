@@ -2,6 +2,12 @@
 
 All notable changes to Trends WD Size Chart System are documented here.
 
+## [1.0.5] — 2026-10-30
+
+### Changed
+- POS Stock import matches rows by **SKU**: existing SKUs update all stock fields from the file; new SKUs create rows. Duplicate SKUs in the same file use the last row. Import summary shows created / updated counts.
+- POS Stock toolbar: Columns, Shopify verify/push, Export, Import, and Delete move into an **Actions** menu between Search and Filter.
+
 ## [1.0.4] — 2026-10-21
 
 ### Added

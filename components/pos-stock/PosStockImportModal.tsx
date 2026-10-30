@@ -216,7 +216,8 @@ export default function PosStockImportModal({
 
             <p className="text-sm text-gray-600 dark:text-gray-300">
               Ready to import <strong className="text-gray-900 dark:text-white">{preview.rows.length}</strong>{' '}
-              {preview.rows.length === 1 ? 'item' : 'items'}.
+              {preview.rows.length === 1 ? 'item' : 'items'}. Matching <strong>SKU</strong> rows update existing stock;
+              new SKUs are created.
             </p>
           </div>
         </FormModalBody>

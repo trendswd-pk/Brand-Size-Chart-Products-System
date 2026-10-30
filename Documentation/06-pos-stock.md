@@ -18,15 +18,15 @@ Tracks POS inventory rows (SKU, barcode, size, color, quantities, prices). Suppo
 
 ## Layout at a glance
 
-- Search, column filters, column visibility
-- Add / import / export actions
+- Search, **Actions** menu (columns, Shopify verify/push, import/export, delete), filters
+- Add button
 - Stock table with Shopify status columns
 
 ## Steps
 
 1. Browse or search stock by SKU or product fields.
 2. Select **Add** to create a row.
-3. Import from spreadsheet when bulk loading.
+3. Import from spreadsheet when bulk loading — matching **SKU** rows update existing stock; new SKUs are created.
 4. Export CSV for offline review.
 5. Use Shopify actions when connected (Demo Mode updates local status only).
 

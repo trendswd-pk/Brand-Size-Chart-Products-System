@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronLeft, ChevronRight, Columns2, Download, Filter, Loader2, MoreVertical, Pencil, Plus, RefreshCw, ScanBarcode, Trash2, Upload, UploadCloud } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Columns2, Download, Filter, Loader2, MoreHorizontal, MoreVertical, Pencil, Plus, RefreshCw, ScanBarcode, Trash2, Upload, UploadCloud } from 'lucide-react'
 import { ShipmentsSearchField } from '@/components/ShipmentsSearchField'
 import PosStockEntryForm from '@/components/pos-stock/PosStockEntryForm'
 import PosStockImportModal from '@/components/pos-stock/PosStockImportModal'
@@ -62,11 +62,11 @@ import {
 
 const PAGE_KEY = 'pos-stock'
 
-const posStockToolbarIconButtonClass =
-  'inline-flex box-border h-10 w-10 shrink-0 items-center justify-center rounded-md border border-gray-300 bg-white text-gray-700 shadow-sm transition-colors hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 dark:hover:bg-gray-600'
+const posStockActionsMenuItemClass =
+  'flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50 dark:text-gray-200 dark:hover:bg-gray-700/50'
 
-const posStockToolbarDangerIconButtonClass =
-  'inline-flex box-border h-10 w-10 shrink-0 items-center justify-center rounded-md border border-red-300 bg-white text-red-600 shadow-sm transition-colors hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-red-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-red-800 dark:bg-gray-700 dark:text-red-400 dark:hover:bg-red-950/40'
+const posStockActionsMenuDangerItemClass =
+  'flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50 dark:text-red-400 dark:hover:bg-red-950/40'
 
 const mobileCardClass =
   'rounded-xl border border-gray-200 bg-white p-4 shadow-md dark:border-gray-700 dark:bg-gray-800'
@@ -297,11 +297,14 @@ export default function PosStockPageClient() {
   const [importProgress, setImportProgress] = useState<{ done: number; total: number } | null>(null)
 
   const importFileInputRef = useRef<HTMLInputElement>(null)
+  const actionsButtonRef = useRef<HTMLButtonElement>(null)
+  const actionsMenuRef = useRef<HTMLDivElement>(null)
 
   const [searchNeedle, setSearchNeedle] = useState('')
   const [filters, setFilters] = useState<PosStockListFilters>(EMPTY_POS_STOCK_FILTERS)
   const [filterOpen, setFilterOpen] = useState(false)
   const [filterPos, setFilterPos] = useState<{ top: number; left: number } | null>(null)
+  const [actionsMenuOpen, setActionsMenuOpen] = useState(false)
   const [columnsOpen, setColumnsOpen] = useState(false)
   const [columnsPos, setColumnsPos] = useState<{ top: number; left: number } | null>(null)
   const [exportOpen, setExportOpen] = useState(false)
@@ -436,6 +439,10 @@ export default function PosStockPageClient() {
     setFilterPos(null)
   }, [])
 
+  const closeActionsMenu = useCallback(() => {
+    setActionsMenuOpen(false)
+  }, [])
+
   const closeColumnsPanel = useCallback(() => {
     setColumnsOpen(false)
     setColumnsPos(null)
@@ -452,6 +459,7 @@ export default function PosStockPageClient() {
         closeFilterPanel()
         return
       }
+      closeActionsMenu()
       closeColumnsPanel()
       closeExportPanel()
       const rect = e.currentTarget.getBoundingClientRect()
@@ -463,18 +471,31 @@ export default function PosStockPageClient() {
       })
       setFilterOpen(true)
     },
-    [closeColumnsPanel, closeExportPanel, closeFilterPanel, filterOpen]
+    [closeActionsMenu, closeColumnsPanel, closeExportPanel, closeFilterPanel, filterOpen]
   )
 
-  const openColumnsPanel = useCallback(
-    (e: React.MouseEvent<HTMLButtonElement>) => {
+  const toggleActionsMenu = useCallback(() => {
+    setActionsMenuOpen((prev) => {
+      const next = !prev
+      if (next) {
+        closeFilterPanel()
+        closeColumnsPanel()
+        closeExportPanel()
+      }
+      return next
+    })
+  }, [closeColumnsPanel, closeExportPanel, closeFilterPanel])
+
+  const openColumnsPanelFromAnchor = useCallback(
+    (anchor: HTMLElement) => {
       if (columnsOpen) {
         closeColumnsPanel()
         return
       }
+      closeActionsMenu()
       closeFilterPanel()
       closeExportPanel()
-      const rect = e.currentTarget.getBoundingClientRect()
+      const rect = anchor.getBoundingClientRect()
       const columnCount = getPosStockColumnPickerColumnCount()
       const panelWidth = Math.min(columnCount * 168 + 32, window.innerWidth - 16)
       const panelHeight = POS_STOCK_COLUMN_PICKER_ROWS_PER_COLUMN * 32 + 72
@@ -489,20 +510,21 @@ export default function PosStockPageClient() {
       })
       setColumnsOpen(true)
     },
-    [closeColumnsPanel, closeExportPanel, closeFilterPanel, columnsOpen]
+    [closeActionsMenu, closeColumnsPanel, closeExportPanel, closeFilterPanel, columnsOpen]
   )
 
-  const openExportPanel = useCallback(
-    (e: React.MouseEvent<HTMLButtonElement>) => {
+  const openExportPanelFromAnchor = useCallback(
+    (anchor: HTMLElement) => {
       if (exportOpen) {
         closeExportPanel()
         return
       }
+      closeActionsMenu()
       closeFilterPanel()
       closeColumnsPanel()
       setOpenColumnMenuKey(null)
       setColumnMenuPos(null)
-      const rect = e.currentTarget.getBoundingClientRect()
+      const rect = anchor.getBoundingClientRect()
       const panelWidth = 256
       const left = Math.max(8, Math.min(rect.right - panelWidth, window.innerWidth - panelWidth - 8))
       setExportPos({
@@ -511,7 +533,7 @@ export default function PosStockPageClient() {
       })
       setExportOpen(true)
     },
-    [closeColumnsPanel, closeExportPanel, closeFilterPanel, exportOpen]
+    [closeActionsMenu, closeColumnsPanel, closeExportPanel, closeFilterPanel, exportOpen]
   )
 
   const toggleVisibleColumn = useCallback((key: PosStockColumnKey) => {
@@ -539,6 +561,7 @@ export default function PosStockPageClient() {
         closeColumnMenu()
         return
       }
+      closeActionsMenu()
       closeFilterPanel()
       closeColumnsPanel()
       closeExportPanel()
@@ -548,7 +571,7 @@ export default function PosStockPageClient() {
       setColumnMenuPos({ top: rect.bottom + 4, left })
       setOpenColumnMenuKey(key)
     },
-    [closeColumnMenu, closeColumnsPanel, closeExportPanel, closeFilterPanel, openColumnMenuKey]
+    [closeActionsMenu, closeColumnMenu, closeColumnsPanel, closeExportPanel, closeFilterPanel, openColumnMenuKey]
   )
 
   const handleColumnFilterChange = useCallback(
@@ -807,11 +830,14 @@ export default function PosStockPageClient() {
       closeImport()
       setCurrentPage(1)
       await reload({ silent: true, force: true })
+      const parts = [
+        `${result.inserted.toLocaleString()} created`,
+        `${result.updated.toLocaleString()} updated`,
+      ]
       if (result.skipped > 0) {
-        setFormError(
-          `Imported ${result.inserted.toLocaleString()} items. ${result.skipped.toLocaleString()} row(s) were skipped.`
-        )
+        parts.push(`${result.skipped.toLocaleString()} skipped`)
       }
+      setShopifyVerifyMessage(`Import complete: ${parts.join(', ')}.`)
     } catch (err) {
       setImportError(err instanceof Error ? err.message : 'Failed to import stock items.')
     } finally {
@@ -991,114 +1017,43 @@ export default function PosStockPageClient() {
     return () => window.clearTimeout(timer)
   }, [shopifyVerifyMessage])
 
+  useEffect(() => {
+    if (!actionsMenuOpen) return
+    const onPointerDown = (event: MouseEvent) => {
+      const target = event.target as Node
+      if (actionsButtonRef.current?.contains(target)) return
+      if (actionsMenuRef.current?.contains(target)) return
+      closeActionsMenu()
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') closeActionsMenu()
+    }
+    document.addEventListener('mousedown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [actionsMenuOpen, closeActionsMenu])
+
   const showActions = allowEdit || allowDelete
   const tableColSpan = visibleColumnList.length + (showActions ? 1 : 0)
   const needle = searchNeedle.trim()
   const hasActiveSearch = Boolean(needle)
   const bulkDeleteCount = filteredItems.length
+  const shopifyToolbarBusy =
+    verifyingShopify ||
+    pushingNetQty ||
+    pushingVariantDetails ||
+    pushingNetQtyRowId !== null ||
+    pushingVariantDetailsRowId !== null
+  const shopifyBulkDisabled =
+    loading || submitting || shopifyToolbarBusy || bulkDeleteCount === 0
 
-  const toolbarImportDeleteButtons = (
-    <>
-      <button
-        type="button"
-        onClick={openColumnsPanel}
-        className={`${posStockFilterButtonClass}${hiddenColumnCount > 0 ? ' border-primary-500 text-primary-700 dark:border-primary-400 dark:text-primary-300' : ''}`}
-        aria-label="Show or hide table columns"
-        aria-expanded={columnsOpen}
-        title="Columns"
-      >
-        <Columns2 className="h-4 w-4" aria-hidden />
-        {hiddenColumnCount > 0 ? (
-          <span className="absolute -right-1 -top-1 inline-flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-primary-600 px-1 text-[10px] font-semibold text-white">
-            {hiddenColumnCount}
-          </span>
-        ) : null}
-      </button>
-      {allowEdit ? (
-        <button
-          type="button"
-          onClick={() => void verifyShopify()}
-          disabled={loading || submitting || verifyingShopify || pushingNetQty || pushingVariantDetails || pushingNetQtyRowId !== null || pushingVariantDetailsRowId !== null || bulkDeleteCount === 0}
-          className={posStockToolbarIconButtonClass}
-          aria-label="Verify SKUs on Shopify"
-          title="Verify Shopify"
-        >
-          {verifyingShopify ? (
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-          ) : (
-            <RefreshCw className="h-4 w-4" aria-hidden />
-          )}
-        </button>
-      ) : null}
-      {allowEdit ? (
-        <button
-          type="button"
-          onClick={() => void pushNetQtyToShopifyBulk()}
-          disabled={loading || submitting || verifyingShopify || pushingNetQty || pushingVariantDetails || pushingNetQtyRowId !== null || pushingVariantDetailsRowId !== null || bulkDeleteCount === 0}
-          className={posStockToolbarIconButtonClass}
-          aria-label="Push Net Qty to Shopify Available"
-          title="Push Net Qty to Shopify"
-        >
-          {pushingNetQty ? (
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-          ) : (
-            <UploadCloud className="h-4 w-4" aria-hidden />
-          )}
-        </button>
-      ) : null}
-      {allowEdit ? (
-        <button
-          type="button"
-          onClick={() => void pushVariantDetailsBulk()}
-          disabled={loading || submitting || verifyingShopify || pushingNetQty || pushingVariantDetails || pushingNetQtyRowId !== null || pushingVariantDetailsRowId !== null || bulkDeleteCount === 0}
-          className={posStockToolbarIconButtonClass}
-          aria-label="Push Barcode and Prices to Shopify"
-          title="Push Barcode & Prices"
-        >
-          {pushingVariantDetails ? (
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-          ) : (
-            <ScanBarcode className="h-4 w-4" aria-hidden />
-          )}
-        </button>
-      ) : null}
-      <button
-        type="button"
-        onClick={openExportPanel}
-        disabled={loading || items.length === 0}
-        className={posStockToolbarIconButtonClass}
-        aria-label="Export stock data"
-        aria-expanded={exportOpen}
-        title="Export CSV"
-      >
-        <Download className="h-4 w-4" aria-hidden />
-      </button>
-      {allowEdit ? (
-        <button
-          type="button"
-          onClick={openImportPicker}
-          disabled={loading || submitting}
-          className={posStockToolbarIconButtonClass}
-          aria-label="Import stock data"
-          title="Import CSV"
-        >
-          <Upload className="h-4 w-4" aria-hidden />
-        </button>
-      ) : null}
-      {allowDelete ? (
-        <button
-          type="button"
-          onClick={() => setBulkDeleteOpen(true)}
-          disabled={loading || bulkDeleteCount === 0}
-          className={posStockToolbarDangerIconButtonClass}
-          aria-label="Delete filtered stock items"
-          title="Delete"
-        >
-          <Trash2 className="h-4 w-4" aria-hidden />
-        </button>
-      ) : null}
-    </>
-  )
+  const runToolbarAction = (action: () => void) => {
+    closeActionsMenu()
+    action()
+  }
 
   const stickyNameHeaderClass =
     'sticky left-0 z-[30] bg-primary-700 px-4 py-4 text-left text-xs font-semibold uppercase tracking-wider truncate shadow-[2px_0_6px_-2px_rgba(0,0,0,0.2)]'
@@ -1441,13 +1396,152 @@ export default function PosStockPageClient() {
           </div>
         </div>
         <div className="flex w-full items-center gap-2 lg:w-auto lg:justify-end">
-          {toolbarImportDeleteButtons}
           <ShipmentsSearchField
             onNeedleChange={handleSearchNeedleChange}
             placeholder="Search name, SKU, barcode…"
             aria-label="Search POS stock"
             className={`${sizeChartToolbarSearchClass} min-w-0 flex-1 !w-auto !max-w-none lg:!max-w-[280px] lg:flex-none`}
           />
+          <div className="relative shrink-0">
+            <button
+              ref={actionsButtonRef}
+              type="button"
+              onClick={toggleActionsMenu}
+              className={`${posStockFilterButtonClass}${
+                actionsMenuOpen || hiddenColumnCount > 0
+                  ? ' border-primary-500 text-primary-700 dark:border-primary-400 dark:text-primary-300'
+                  : ''
+              }`}
+              aria-label="POS stock actions"
+              aria-expanded={actionsMenuOpen}
+              aria-haspopup="menu"
+              title="Actions"
+            >
+              {shopifyToolbarBusy ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+              ) : (
+                <MoreHorizontal className="h-4 w-4" aria-hidden />
+              )}
+              {hiddenColumnCount > 0 ? (
+                <span className="absolute -right-1 -top-1 inline-flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-primary-600 px-1 text-[10px] font-semibold text-white">
+                  {hiddenColumnCount}
+                </span>
+              ) : null}
+            </button>
+            {actionsMenuOpen ? (
+              <div
+                ref={actionsMenuRef}
+                role="menu"
+                aria-label="POS stock actions"
+                className="absolute right-0 z-[60] mt-2 w-56 overflow-hidden rounded-lg border border-gray-200 bg-white py-1 shadow-lg dark:border-gray-600 dark:bg-gray-800"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  className={posStockActionsMenuItemClass}
+                  onClick={() => {
+                    const anchor = actionsButtonRef.current
+                    if (!anchor) return
+                    openColumnsPanelFromAnchor(anchor)
+                  }}
+                >
+                  <Columns2 className="h-4 w-4 shrink-0" aria-hidden />
+                  <span className="min-w-0 flex-1">Columns</span>
+                  {hiddenColumnCount > 0 ? (
+                    <span className="rounded-full bg-primary-100 px-1.5 text-[10px] font-semibold text-primary-700 dark:bg-primary-900/40 dark:text-primary-300">
+                      {hiddenColumnCount}
+                    </span>
+                  ) : null}
+                </button>
+                {allowEdit ? (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={shopifyBulkDisabled}
+                    className={posStockActionsMenuItemClass}
+                    onClick={() => runToolbarAction(() => void verifyShopify())}
+                  >
+                    {verifyingShopify ? (
+                      <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden />
+                    ) : (
+                      <RefreshCw className="h-4 w-4 shrink-0" aria-hidden />
+                    )}
+                    <span>Verify Shopify</span>
+                  </button>
+                ) : null}
+                {allowEdit ? (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={shopifyBulkDisabled}
+                    className={posStockActionsMenuItemClass}
+                    onClick={() => runToolbarAction(() => void pushNetQtyToShopifyBulk())}
+                  >
+                    {pushingNetQty ? (
+                      <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden />
+                    ) : (
+                      <UploadCloud className="h-4 w-4 shrink-0" aria-hidden />
+                    )}
+                    <span>Push Net Qty</span>
+                  </button>
+                ) : null}
+                {allowEdit ? (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={shopifyBulkDisabled}
+                    className={posStockActionsMenuItemClass}
+                    onClick={() => runToolbarAction(() => void pushVariantDetailsBulk())}
+                  >
+                    {pushingVariantDetails ? (
+                      <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden />
+                    ) : (
+                      <ScanBarcode className="h-4 w-4 shrink-0" aria-hidden />
+                    )}
+                    <span>Push Barcode & Prices</span>
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={loading || items.length === 0}
+                  className={posStockActionsMenuItemClass}
+                  onClick={() => {
+                    const anchor = actionsButtonRef.current
+                    if (!anchor) return
+                    openExportPanelFromAnchor(anchor)
+                  }}
+                >
+                  <Download className="h-4 w-4 shrink-0" aria-hidden />
+                  <span>Export CSV</span>
+                </button>
+                {allowEdit ? (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={loading || submitting}
+                    className={posStockActionsMenuItemClass}
+                    onClick={() => runToolbarAction(openImportPicker)}
+                  >
+                    <Upload className="h-4 w-4 shrink-0" aria-hidden />
+                    <span>Import CSV</span>
+                  </button>
+                ) : null}
+                {allowDelete ? (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    disabled={loading || bulkDeleteCount === 0}
+                    className={posStockActionsMenuDangerItemClass}
+                    onClick={() => runToolbarAction(() => setBulkDeleteOpen(true))}
+                  >
+                    <Trash2 className="h-4 w-4 shrink-0" aria-hidden />
+                    <span>Delete filtered</span>
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
           <button
             type="button"
             onClick={openFilterPanel}

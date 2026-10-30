@@ -321,40 +321,78 @@ export async function createPosStockItem(input: PosStockInput): Promise<PosStock
 
 export type PosStockBulkInsertResult = {
   inserted: number
+  updated: number
   skipped: number
   errors: string[]
 }
 
 export async function createPosStockItems(
   inputs: PosStockInput[],
-  onProgress?: (inserted: number, total: number) => void
+  onProgress?: (done: number, total: number) => void
 ): Promise<PosStockBulkInsertResult> {
-  if (inputs.length === 0) return { inserted: 0, skipped: 0, errors: [] }
+  if (inputs.length === 0) return { inserted: 0, updated: 0, skipped: 0, errors: [] }
 
   const userId = requireUserId()
-  const payloads: ReturnType<typeof buildPayload>[] = []
+  type BuiltRow = { payload: ReturnType<typeof buildPayload> }
+  const built: BuiltRow[] = []
   const buildErrors: string[] = []
 
   inputs.forEach((input, index) => {
     try {
-      payloads.push(buildPayload(input))
+      built.push({ payload: buildPayload(input) })
     } catch (err) {
       buildErrors.push(`Row ${index + 2}: ${err instanceof Error ? err.message : 'Invalid row.'}`)
     }
   })
 
-  if (payloads.length === 0) {
+  if (built.length === 0) {
     throw new Error(buildErrors[0] ?? 'No valid rows to import.')
   }
 
-  const now = new Date().toISOString()
-  const items = loadPosStock(userId)
-  let inserted = 0
-  onProgress?.(0, payloads.length)
+  const bySku = new Map<string, BuiltRow>()
+  const noSkuRows: BuiltRow[] = []
+  for (const entry of built) {
+    const key = normalizePosStockSku(entry.payload.sku)
+    if (!key) {
+      noSkuRows.push(entry)
+      continue
+    }
+    bySku.set(key, entry)
+  }
+  const uniqueRows = [...bySku.values(), ...noSkuRows]
 
-  for (const payload of payloads) {
-    items.push(
-      rowToPosStockItem({
+  const items = loadPosStock(userId)
+  const skuToIndexes = new Map<string, number[]>()
+  items.forEach((item, index) => {
+    const key = normalizePosStockSku(item.sku)
+    if (!key) return
+    const list = skuToIndexes.get(key) ?? []
+    list.push(index)
+    skuToIndexes.set(key, list)
+  })
+
+  const now = new Date().toISOString()
+  let inserted = 0
+  let updated = 0
+  onProgress?.(0, uniqueRows.length)
+
+  for (let i = 0; i < uniqueRows.length; i += 1) {
+    const payload = uniqueRows[i].payload
+    const key = normalizePosStockSku(payload.sku)
+    const indexes = key ? skuToIndexes.get(key) : undefined
+
+    if (indexes && indexes.length > 0) {
+      for (const idx of indexes) {
+        items[idx] = rowToPosStockItem({
+          ...items[idx],
+          ...payload,
+          id: items[idx].id,
+          updated_at: now,
+        } as unknown as Record<string, unknown>)
+      }
+      updated += 1
+    } else {
+      const item = rowToPosStockItem({
         ...payload,
         id: newId('pos'),
         shopify_status: null,
@@ -365,9 +403,13 @@ export async function createPosStockItems(
         created_at: now,
         updated_at: now,
       })
-    )
-    inserted += 1
-    onProgress?.(inserted, payloads.length)
+      items.push(item)
+      if (key) {
+        skuToIndexes.set(key, [items.length - 1])
+      }
+      inserted += 1
+    }
+    onProgress?.(i + 1, uniqueRows.length)
   }
 
   savePosStock(userId, items)
@@ -375,7 +417,8 @@ export async function createPosStockItems(
 
   return {
     inserted,
-    skipped: inputs.length - payloads.length,
+    updated,
+    skipped: inputs.length - built.length,
     errors: buildErrors,
   }
 }
