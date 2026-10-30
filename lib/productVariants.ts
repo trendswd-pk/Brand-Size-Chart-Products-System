@@ -2,6 +2,7 @@ export type ProductVariantRow = {
   color: string
   size: string
   sku: string
+  barcode: string
   sale_price: string
   retail_price: string
   quantity: string
@@ -53,6 +54,7 @@ function normalizeVariantRow(raw: unknown): ProductVariantRow | null {
     color,
     size,
     sku: String(obj.sku ?? '').trim(),
+    barcode: String(obj.barcode ?? '').trim(),
     sale_price: String(obj.sale_price ?? '').trim(),
     retail_price: String(obj.retail_price ?? '').trim(),
     quantity: String(obj.quantity ?? '').trim(),
@@ -84,6 +86,7 @@ export function syncProductVariantRows(
           color,
           size,
           sku: '',
+          barcode: '',
           sale_price: '',
           retail_price: '',
           quantity: '',

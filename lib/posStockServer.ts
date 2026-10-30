@@ -167,16 +167,34 @@ function escapeIlike(value: string): string {
   return value.replace(/\\/g, '\\\\').replace(/%/g, '\\%').replace(/_/g, '\\_')
 }
 
+/** Minimal PostgREST builder surface used by list filter/order helpers. */
+type PosStockListQueryBuilder = {
+  or: (filters: string) => PosStockListQueryBuilder
+  is: (column: string, value: null) => PosStockListQueryBuilder
+  eq: (column: string, value: string | number) => PosStockListQueryBuilder
+  gt: (column: string, value: number) => PosStockListQueryBuilder
+  not: (column: string, operator: string, value: unknown) => PosStockListQueryBuilder
+  neq: (column: string, value: number) => PosStockListQueryBuilder
+  ilike: (column: string, pattern: string) => PosStockListQueryBuilder
+  order: (
+    column: string,
+    options?: { ascending?: boolean; nullsFirst?: boolean }
+  ) => PosStockListQueryBuilder
+  range: (from: number, to: number) => PromiseLike<{
+    data: Record<string, unknown>[] | null
+    error: { message: string } | null
+    count: number | null
+  }>
+}
+
 function applyPosStockListFilters(
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  query: any,
+  query: PosStockListQueryBuilder,
   params: {
     search: string
     filters: PosStockListFiltersInput
     columnFilters: Record<string, string>
   }
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-): any {
+): PosStockListQueryBuilder {
   let q = query
   const needle = sanitizePosStockSearchTerm(params.search)
   if (needle.length > 0) {
@@ -224,11 +242,9 @@ function applyPosStockListFilters(
 }
 
 function applyPosStockListOrder(
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  query: any,
+  query: PosStockListQueryBuilder,
   sort: PosStockListSortInput
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-): any {
+): PosStockListQueryBuilder {
   if (sort?.key) {
     if (sort.key === 'net_qty') {
       return query.order('net_qty', { ascending: sort.direction === 'asc', nullsFirst: false }).order('id', {
@@ -267,24 +283,22 @@ async function executePosStockListQuery(params: PosStockListQuery): Promise<PosS
   // Keep select string literal for Supabase typings; ids-only callers ignore extra fields.
   const selectCols = params.idsOnly ? 'id, sku, name' : POS_STOCK_SELECT
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let query: any =
+  const baseQuery =
     countMode === 'none'
       ? admin.from('pos_stock').select(selectCols)
       : admin.from('pos_stock').select(selectCols, { count: countMode })
 
-  query = applyPosStockListFilters(query, {
+  let query = applyPosStockListFilters(baseQuery as unknown as PosStockListQueryBuilder, {
     search: params.search ?? '',
     filters: params.filters ?? {},
     columnFilters: params.columnFilters ?? {},
   })
   query = applyPosStockListOrder(query, params.sort ?? null)
-  query = query.range(rangeFrom, rangeTo)
 
-  const { data, error, count } = await query
+  const { data, error, count } = await query.range(rangeFrom, rangeTo)
   if (error) throw new Error(error.message)
 
-  const rows = ((data ?? []) as Record<string, unknown>[]).map((row) => rowToPosStockItem(row))
+  const rows = (data ?? []).map((row) => rowToPosStockItem(row))
   return {
     rows,
     totalCount: countMode === 'none' ? rows.length : count ?? 0,
@@ -395,6 +409,38 @@ export async function fetchAllPosStockServer(): Promise<PosStockItem[]> {
     for (const page of pages) {
       all.push(...page.items)
     }
+  }
+
+  return all
+}
+
+/**
+ * All POS Stock rows for an exact Name (case-insensitive).
+ * Used by product Item Code → variants sync (sizes, SKU, barcode, prices, qty).
+ */
+export async function fetchPosStockRowsByNameServer(name: string): Promise<PosStockItem[]> {
+  const key = String(name ?? '').trim()
+  if (!key) return []
+
+  const admin = getSupabaseAdmin()
+  const escaped = escapeIlike(key)
+  const all: PosStockItem[] = []
+  let from = 0
+
+  for (;;) {
+    const { data, error } = await admin
+      .from('pos_stock')
+      .select(POS_STOCK_SELECT)
+      .ilike('name', escaped)
+      .order('sku', { ascending: true })
+      .order('id', { ascending: true })
+      .range(from, from + FETCH_PAGE_SIZE - 1)
+
+    if (error) throw new Error(error.message)
+    const batch = (data ?? []).map((row) => rowToPosStockItem(row as Record<string, unknown>))
+    all.push(...batch)
+    if (batch.length < FETCH_PAGE_SIZE) break
+    from += FETCH_PAGE_SIZE
   }
 
   return all

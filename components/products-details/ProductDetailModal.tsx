@@ -215,6 +215,7 @@ export default function ProductDetailModal({ open, product, onClose }: ProductDe
                       <tr className="bg-gray-50 text-left text-xs font-semibold uppercase tracking-wide text-gray-600 dark:bg-gray-700 dark:text-gray-200">
                         <th className="border-b border-gray-200 px-3 py-2 dark:border-gray-600">Variant</th>
                         <th className="border-b border-gray-200 px-3 py-2 dark:border-gray-600">SKU</th>
+                        <th className="border-b border-gray-200 px-3 py-2 dark:border-gray-600">Barcode</th>
                         <th className="border-b border-gray-200 px-3 py-2 dark:border-gray-600">Sale</th>
                         <th className="border-b border-gray-200 px-3 py-2 dark:border-gray-600">Retail</th>
                         <th className="border-b border-gray-200 px-3 py-2 dark:border-gray-600">Qty</th>
@@ -227,6 +228,7 @@ export default function ProductDetailModal({ open, product, onClose }: ProductDe
                             {formatVariantLabel(row)}
                           </td>
                           <td className="px-3 py-2 text-gray-700 dark:text-gray-300">{row.sku || '—'}</td>
+                          <td className="px-3 py-2 text-gray-700 dark:text-gray-300">{row.barcode || '—'}</td>
                           <td className="px-3 py-2 text-gray-700 dark:text-gray-300">
                             {row.sale_price ? row.sale_price : formatProductPrice(product.sale_price)}
                           </td>

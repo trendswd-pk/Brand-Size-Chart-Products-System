@@ -16,6 +16,8 @@ All notable changes to Trends WD Size Chart System are documented here.
 - POS Stock list load fixed for catalogs over ~18k rows: fetch pages at Supabase’s 1000-row limit so all database rows appear in the UI.
 - POS Stock list loads progressively (first 1,000 rows show immediately; remaining pages hydrate in the background) so large catalogs are usable without a long blank loading state.
 - POS Stock list uses **Courier-style server pagination** (50 rows per page): search, filters, and sort run on the server so 45k–100k+ catalogs open instantly without loading the full table into the browser. Export / bulk actions fetch matching rows or ids in server batches.
+- Products Details → Variants: Item Code (POS Stock Name) selects matching **sizes** on the Size picker; each color/size row fills **SKU**, **Barcode** (new column), Sale, Retail, and Quantity from that POS Stock row. Values refresh from POS when the name is connected or POS data changes. Shopify create/export include variant barcode.
+- Products Details no longer downloads the full POS catalog for variant pricing (avoids hundreds of Supabase page calls); it uses the by-name API only.
 
 ## [1.0.4] — 2026-10-21
 

@@ -1,4 +1,4 @@
-import { fetchPosStockItemsForLookup, type PosStockItem } from '@/lib/posStock'
+import type { PosStockItem } from '@/lib/posStock'
 import { normalizeProductCategory } from '@/lib/productVariants'
 
 export function normalizePosStockName(value: string | null | undefined): string {
@@ -18,6 +18,7 @@ export function posStockVariantColorSizeKey(color: string, size: string): string
 
 export type PosStockVariantMatch = {
   sku: string
+  barcode: string
   retail_price: number | null
   sale_price: number | null
   quantity: number | null
@@ -44,6 +45,7 @@ export function buildPosStockVariantDetailsIndexFromRows(rows: PosStockItem[]): 
     const qty = finiteOrNull(row.quantity)
     map.set(key, {
       sku: row.sku.trim(),
+      barcode: row.barcode.trim(),
       retail_price: finiteOrNull(row.base_price),
       sale_price: finiteOrNull(row.sale_price),
       quantity: qty === null ? null : Math.trunc(qty),
@@ -90,11 +92,6 @@ export function uniquePosStockNames(items: PosStockItem[]): string[] {
   return uniqueNonEmptyValues(items.map((item) => item.name)).sort((a, b) =>
     a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true })
   )
-}
-
-export async function fetchUniquePosStockNames(options?: { force?: boolean }): Promise<string[]> {
-  const items = await fetchPosStockItemsForLookup({ force: options?.force })
-  return uniquePosStockNames(items)
 }
 
 /** Typeahead: unique POS Stock names matching `query` (server search — no full table download). */
@@ -173,14 +170,31 @@ export function summarizePosStockByName(items: PosStockItem[], itemCode: string)
   }
 }
 
+/** Load POS Stock rows for one Name (server filter — does not download the full catalog). */
+export async function fetchPosStockRowsByName(name: string): Promise<PosStockItem[]> {
+  const trimmed = String(name ?? '').trim()
+  if (!trimmed) return []
+  const res = await fetch(`/api/pos-stock/by-name?name=${encodeURIComponent(trimmed)}`, {
+    method: 'GET',
+    credentials: 'include',
+    cache: 'no-store',
+  })
+  const payload = (await res.json().catch(() => ({}))) as { items?: PosStockItem[]; error?: string }
+  if (!res.ok || !Array.isArray(payload.items)) {
+    throw new Error(payload.error || 'Failed to load POS Stock rows for this name.')
+  }
+  return payload.items
+}
+
 export async function lookupPosStockByItemCode(
   itemCode: string,
-  options?: { force?: boolean }
+  _options?: { force?: boolean }
 ): Promise<PosStockNameMatchSummary | null> {
   const trimmed = itemCode.trim()
   if (!trimmed) return null
-  const items = await fetchPosStockItemsForLookup({ force: options?.force })
-  return summarizePosStockByName(items, trimmed)
+  // Never fall back to a full-catalog dump (45k+ rows / hundreds of Supabase calls).
+  const rows = await fetchPosStockRowsByName(trimmed)
+  return summarizePosStockByName(rows, trimmed)
 }
 
 export function mapPosStockCategoryToProduct(category: string): string {

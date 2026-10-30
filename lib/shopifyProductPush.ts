@@ -297,6 +297,8 @@ function buildVariantSetInput(
     ],
   }
 
+  const barcode = String(variant.barcode ?? '').trim()
+  if (barcode) input.barcode = barcode
   if (compareAtPrice) input.compareAtPrice = compareAtPrice
 
   return input

@@ -27,7 +27,7 @@ Manages the product catalog: item codes, titles, pricing, description fields, va
 
 1. Search by item code, title, stuff, category, type, or status.
 2. Open **Filter** to narrow by status, category, stuff, type, or discount.
-3. Select **Add** to create a product (Details, Description, and Variants tabs).
+3. Select **Add** to create a product (Details, Description, and Variants tabs). On Details, search **Item Code** by POS Stock Name — Variants then select matching sizes and fill each color/size row’s SKU, Barcode, prices, and quantity from POS Stock (updates when POS Stock changes).
 4. On Details, choose **Category** (Women or Kids), optionally link a matching **Size Chart**, and pick **Shopify Collections** from the searchable multi-select (handles like `formal`, `new-arrival`, `frock`).
 5. Use row actions to open a product (details popup includes **View chart** for a linked size chart), **Duplicate** (copies Description + Collections only into a new form), change status (**Pending → Processing → Updated**), export, or **Create on Shopify** (creates as **Draft**, enables all sales channels / catalogs, joins the selected collections; when a size chart is linked, its image is pushed to metafield `custom.products_size_chart`). Use the **Item Code** list icon to multi-select products; toolbar **Status** and **Shopify** appear after selection — Status updates them together, Shopify creates the selected eligible products (skips already **Updated**). Size Chart is required by default; uncheck the box beside the label to save without one.
 

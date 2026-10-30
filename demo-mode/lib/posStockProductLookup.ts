@@ -18,6 +18,7 @@ export function posStockVariantColorSizeKey(color: string, size: string): string
 
 export type PosStockVariantMatch = {
   sku: string
+  barcode: string
   retail_price: number | null
   sale_price: number | null
   quantity: number | null
@@ -44,6 +45,7 @@ export function buildPosStockVariantDetailsIndexFromRows(rows: PosStockItem[]): 
     const qty = finiteOrNull(row.quantity)
     map.set(key, {
       sku: row.sku.trim(),
+      barcode: row.barcode.trim(),
       retail_price: finiteOrNull(row.base_price),
       sale_price: finiteOrNull(row.sale_price),
       quantity: qty === null ? null : Math.trunc(qty),
@@ -92,12 +94,7 @@ export function uniquePosStockNames(items: PosStockItem[]): string[] {
   )
 }
 
-export async function fetchUniquePosStockNames(options?: { force?: boolean }): Promise<string[]> {
-  const items = await fetchPosStockItemsForLookup({ force: options?.force })
-  return uniquePosStockNames(items)
-}
-
-/** Typeahead: unique POS Stock names matching `query` (filters cached demo stock). */
+/** Typeahead: unique POS Stock names matching `query` (demo: filter local seed). */
 export async function searchUniquePosStockNames(query: string, limit = 40): Promise<string[]> {
   const q = String(query ?? '').trim().toLowerCase()
   if (!q) return []
@@ -163,6 +160,14 @@ export function summarizePosStockByName(items: PosStockItem[], itemCode: string)
     color_codes,
     rows,
   }
+}
+
+/** Load POS Stock rows for one Name (demo: filter local seed). */
+export async function fetchPosStockRowsByName(name: string): Promise<PosStockItem[]> {
+  const trimmed = String(name ?? '').trim()
+  if (!trimmed) return []
+  const items = await fetchPosStockItemsForLookup({ force: true })
+  return filterPosStockByName(items, trimmed)
 }
 
 export async function lookupPosStockByItemCode(

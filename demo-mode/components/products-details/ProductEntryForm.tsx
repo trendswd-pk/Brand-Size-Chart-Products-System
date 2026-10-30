@@ -414,8 +414,9 @@ export default function ProductEntryForm({
       try {
         // On edit, force a fresh POS Stock fetch so Retail / Discount match the latest
         // POS Stock page values (cache can otherwise keep the first connection forever).
+        // Always prefer a fresh by-name POS fetch so Details/Variants stay in sync with POS Stock.
         const summary = await lookupPosStockByItemCode(requestedCode, {
-          force: isEditingSameItemCode,
+          force: true,
         })
         if (cancelled) return
         // Ignore late responses if the user already changed the item code.

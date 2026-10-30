@@ -35,3 +35,5 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
+# Local reference clone (not part of this product)
+/Courier-Dashboard/

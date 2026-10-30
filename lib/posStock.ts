@@ -86,29 +86,30 @@ export function buildPosStockSkuPriceIndex(
   return index
 }
 
+/**
+ * @deprecated Prefer by-name / list APIs. Full-catalog price index floods Supabase on large tables.
+ * Returns cache only; does not download the catalog.
+ */
 export async function fetchPosStockSkuPriceIndex(options?: { force?: boolean }): Promise<Map<string, PosStockSkuPrices>> {
   if (!options?.force && posStockSkuPriceIndexCache) {
     return posStockSkuPriceIndexCache
   }
-
-  const items = await fetchPosStockItemsForLookup({ force: options?.force })
-  posStockSkuPriceIndexCache = buildPosStockSkuPriceIndex(items)
-  return posStockSkuPriceIndexCache
+  const cached = readPosStockCache()
+  if (cached && cached.length > 0) {
+    posStockSkuPriceIndexCache = buildPosStockSkuPriceIndex(cached)
+    return posStockSkuPriceIndexCache
+  }
+  return new Map()
 }
 
+/**
+ * @deprecated Prefer `/api/pos-stock/by-name` or paginated list. Avoids downloading 45k+ rows.
+ * Returns in-memory cache only — never triggers a full offset crawl.
+ */
 export async function fetchPosStockItemsForLookup(options?: { force?: boolean }): Promise<PosStockItem[]> {
-  if (!options?.force) {
-    const cached = readPosStockCache()
-    if (cached && cached.length > 0) return cached
-  }
-
-  try {
-    return await fetchPosStockItems(options)
-  } catch {
-    const { data, error } = await supabase.from('pos_stock').select(POS_STOCK_SELECT)
-    if (error) throw new Error(error.message)
-    return (data ?? []).map((row) => rowToPosStockItem(row as Record<string, unknown>))
-  }
+  void options
+  const cached = readPosStockCache()
+  return cached ?? []
 }
 
 export function invalidatePosStockCache(): void {
