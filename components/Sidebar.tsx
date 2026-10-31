@@ -9,6 +9,7 @@ import {
   Shirt,
   Baby,
   Warehouse,
+  ClipboardList,
   Settings,
   ChevronDown,
   Sun,
@@ -134,6 +135,12 @@ export default function Sidebar({ open = false, onClose }: SidebarProps) {
         path: '/pos-stock',
         pageKey: 'pos-stock',
         icon: Warehouse,
+      },
+      {
+        name: 'STR Stock',
+        path: '/str-stock',
+        pageKey: 'str-stock',
+        icon: ClipboardList,
       },
       {
         name: 'Settings',

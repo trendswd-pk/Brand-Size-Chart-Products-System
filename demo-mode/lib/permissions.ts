@@ -5,6 +5,7 @@ export const PAGE_KEYS = [
   { key: 'women-size-chart', label: 'Women Size Chart' },
   { key: 'kids-size-chart', label: 'Kids Size Chart' },
   { key: 'pos-stock', label: 'POS Stock' },
+  { key: 'str-stock', label: 'STR Stock' },
   { key: 'settings', label: 'Settings' },
   { key: 'settings-variants', label: 'Variants' },
   { key: 'settings-measurements', label: 'Measurements' },
@@ -28,6 +29,7 @@ export function getPageKeyFromPath(pathname: string): PageKey | null {
   if (pathname === '/women-size-chart') return 'women-size-chart'
   if (pathname === '/kids-size-chart') return 'kids-size-chart'
   if (pathname === '/pos-stock') return 'pos-stock'
+  if (pathname === '/str-stock') return 'str-stock'
   if (pathname === '/settings/users-access') return 'settings-users-access'
   if (pathname === '/settings/variants') return 'settings-variants'
   if (pathname === '/settings/measurements') return 'settings-measurements'
@@ -42,6 +44,7 @@ const PAGE_KEY_TO_PATH: Record<PageKey, string> = {
   'women-size-chart': '/women-size-chart',
   'kids-size-chart': '/kids-size-chart',
   'pos-stock': '/pos-stock',
+  'str-stock': '/str-stock',
   settings: '/settings',
   'settings-variants': '/settings/variants',
   'settings-measurements': '/settings/measurements',

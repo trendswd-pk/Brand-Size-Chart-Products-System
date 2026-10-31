@@ -4,6 +4,7 @@ import type { BusinessProfile } from './businessProfile'
 import type { ProductDetail } from './productDetails'
 import type { SizeChart } from './sizeCharts'
 import type { PosStockItem } from './posStock'
+import type { StrStockItem } from './strStock'
 import type { SizeVariants, SizeVariantRow, GarmentTypeRow } from './sizeVariants'
 import type { PermissionRow } from './permissions'
 import { permissionsForRole } from './demoUsers'
@@ -639,6 +640,41 @@ function buildPosStock(): PosStockItem[] {
   ]
 }
 
+function buildStrStock(): StrStockItem[] {
+  return [
+    {
+      id: 'seed-str-1',
+      sku: 'TW-W-2401-IVY-M',
+      barcode: '8901002401011',
+      received_quantity: 24,
+      shopify_status: 'on_shopify',
+      shopify_checked_at: RECENT,
+      created_at: NOW,
+      updated_at: RECENT,
+    },
+    {
+      id: 'seed-str-2',
+      sku: 'TW-W-2401-MNT-L',
+      barcode: '8901002401012',
+      received_quantity: 12,
+      shopify_status: null,
+      shopify_checked_at: null,
+      created_at: NOW,
+      updated_at: LATER,
+    },
+    {
+      id: 'seed-str-3',
+      sku: 'TW-K-1102-NVY-8',
+      barcode: '8901001102088',
+      received_quantity: 40,
+      shopify_status: 'not_on_shopify',
+      shopify_checked_at: RECENT,
+      created_at: NOW,
+      updated_at: RECENT,
+    },
+  ]
+}
+
 function buildAdminUsers(): DemoAppUser[] {
   return [
     {
@@ -676,6 +712,7 @@ export function seedDemoData(userId: string): void {
   writeJson(userId, 'products', buildProducts())
   writeJson(userId, 'sizeCharts', buildSizeCharts())
   writeJson(userId, 'posStock', buildPosStock())
+  writeJson(userId, 'strStock', buildStrStock())
 
   // Admin sandbox includes Users & Access demo rows (editor + viewer).
   if (userId === 'demo-admin') {

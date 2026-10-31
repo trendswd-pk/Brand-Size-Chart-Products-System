@@ -2,6 +2,20 @@
 
 All notable changes to Trends WD Size Chart System are documented here.
 
+## [1.0.6] — 2026-10-31
+
+### Added
+- **STR Stock** page (`/str-stock`) in the sidebar after POS Stock, with table columns SKU, Barcode, Received Quantity, Shopify, and Action.
+- Users & Access permission key **STR Stock** (`str-stock`) so non-admin roles can be granted view/edit/delete.
+- STR Stock toolbar: **Add**, search, **Filter** (Shopify status), and **Actions** menu with **Verify Shopify** and **Import CSV** (upsert by SKU from a stock file).
+
+### Changed
+- STR Stock **Import CSV** auto-detects the header row (looks for **SKU** plus Barcode / Product Name / Received Quantity), so STOCK TRANSFER exports can upload without deleting title and metadata rows above the table.
+- STR Stock list table matches POS Stock: sticky SKU + Action columns, gradient header, scroll shell, and the same pagination controls.
+- STR Stock Actions: **Push Stock** adds each verified SKU’s Received Quantity onto current Shopify Available (Active / Draft / Archived) — plus-only, does not overwrite existing stock down.
+- STR Stock Actions: **Delete filtered** clears all rows matching the current search/filters (or the full list when nothing is narrowed), same pattern as POS Stock.
+- STR Stock table: wider sticky **SKU** column and a narrower **Barcode** column so SKUs are readable.
+
 ## [1.0.5] — 2026-10-30
 
 ### Changed

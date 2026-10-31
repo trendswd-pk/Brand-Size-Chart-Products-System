@@ -28,7 +28,7 @@ const VARIANTS_INVENTORY_QUERY = `
                   location {
                     id
                   }
-                  quantities(names: ["on_hand"]) {
+                  quantities(names: ["on_hand", "available"]) {
                     name
                     quantity
                   }
@@ -77,7 +77,7 @@ export type ShopifyInventoryQuantityUpdate = {
 
 export type ShopifySkuInventoryTarget = {
   inventoryItemId: string
-  levels: Array<{ locationId: string; onHandQuantity: number }>
+  levels: Array<{ locationId: string; onHandQuantity: number; availableQuantity: number }>
 }
 
 export type ShopifySkuInventoryIndex = Map<string, ShopifySkuInventoryTarget>
@@ -133,6 +133,14 @@ async function runShopifyGraphql<T>(query: string, variables?: Record<string, un
   return payload.data
 }
 
+function readQuantity(
+  quantities: Array<{ name?: string | null; quantity?: number | null }> | undefined,
+  name: string
+): number {
+  const raw = quantities?.find((entry) => entry.name === name)?.quantity
+  return typeof raw === 'number' && Number.isFinite(raw) ? raw : 0
+}
+
 function buildInventoryTarget(node: VariantInventoryNode | undefined): ShopifySkuInventoryTarget | null {
   const inventoryItemId = node?.inventoryItem?.id
   if (!inventoryItemId) return null
@@ -141,13 +149,22 @@ function buildInventoryTarget(node: VariantInventoryNode | undefined): ShopifySk
     .map((edge) => {
       const locationId = edge.node?.location?.id
       if (!locationId) return null
-      const onHand = edge.node?.quantities?.find((entry) => entry.name === 'on_hand')?.quantity ?? 0
+      const quantities = edge.node?.quantities
+      const onHandQuantity = readQuantity(quantities, 'on_hand')
+      const availableRaw = quantities?.find((entry) => entry.name === 'available')?.quantity
+      const availableQuantity =
+        typeof availableRaw === 'number' && Number.isFinite(availableRaw) ? availableRaw : onHandQuantity
       return {
         locationId,
-        onHandQuantity: typeof onHand === 'number' && Number.isFinite(onHand) ? onHand : 0,
+        onHandQuantity,
+        availableQuantity,
       }
     })
-    .filter((level): level is { locationId: string; onHandQuantity: number } => level !== null)
+    .filter(
+      (
+        level
+      ): level is { locationId: string; onHandQuantity: number; availableQuantity: number } => level !== null
+    )
 
   if (levels.length === 0) return null
   return { inventoryItemId, levels }
@@ -217,6 +234,42 @@ export function buildAvailableQuantityUpdates(
     inventoryItemId: target.inventoryItemId,
     locationId: level.locationId,
     quantity: level.locationId === primary.locationId ? quantity : 0,
+  }))
+}
+
+/**
+ * Add qty onto current Shopify Available (plus-only). Other locations keep their current available.
+ * Used by STR Stock push — never overwrites down to a lower absolute stock.
+ */
+export function buildAdditiveAvailableQuantityUpdates(
+  target: ShopifySkuInventoryTarget,
+  addQuantity: number
+): ShopifyInventoryQuantityUpdate[] {
+  const add = Math.max(0, Math.trunc(addQuantity))
+  if (add === 0 || target.levels.length === 0) return []
+
+  if (target.levels.length === 1) {
+    const level = target.levels[0]
+    return [
+      {
+        inventoryItemId: target.inventoryItemId,
+        locationId: level.locationId,
+        quantity: Math.max(0, Math.trunc(level.availableQuantity) + add),
+      },
+    ]
+  }
+
+  const primary =
+    target.levels.reduce((best, level) => (level.onHandQuantity > best.onHandQuantity ? level : best), target.levels[0]) ??
+    target.levels[0]
+
+  return target.levels.map((level) => ({
+    inventoryItemId: target.inventoryItemId,
+    locationId: level.locationId,
+    quantity:
+      level.locationId === primary.locationId
+        ? Math.max(0, Math.trunc(level.availableQuantity) + add)
+        : Math.max(0, Math.trunc(level.availableQuantity)),
   }))
 }
 

@@ -1,8 +1,8 @@
 {
   "site": "Trends WD Size Chart System Documentation",
   "base_url": "https://trendswd.com/projects/Brand-Size-Chart-Products-System/doc",
-  "version": "1.0.5",
-  "version_date": "2026-10-30",
+  "version": "1.0.6",
+  "version_date": "2026-10-31",
   "navigation": [
     { "title": "Home", "path": "/docs", "file": "index.md" },
     {
@@ -22,6 +22,7 @@
         { "title": "Women Size Chart", "path": "/docs/04-women-size-chart", "file": "04-women-size-chart.md" },
         { "title": "Kids Size Chart", "path": "/docs/05-kids-size-chart", "file": "05-kids-size-chart.md" },
         { "title": "POS Stock", "path": "/docs/06-pos-stock", "file": "06-pos-stock.md" },
+        { "title": "STR Stock", "path": "/docs/07-str-stock", "file": "07-str-stock.md" },
         { "title": "Settings — Variants", "path": "/docs/07-settings-variants", "file": "07-settings-variants.md" },
         { "title": "Settings — Measurements", "path": "/docs/08-settings-measurements", "file": "08-settings-measurements.md" },
         { "title": "Users and Access", "path": "/docs/09-settings-users-access", "file": "09-settings-users-access.md" },

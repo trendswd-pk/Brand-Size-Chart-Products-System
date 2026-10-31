@@ -4,6 +4,7 @@ export type DemoResource =
   | 'products'
   | 'sizeCharts'
   | 'posStock'
+  | 'strStock'
   | 'sizeVariants'
   | 'measurementFields'
   | 'businessProfile'
@@ -49,6 +50,7 @@ const ALL_RESOURCES: DemoResource[] = [
   'products',
   'sizeCharts',
   'posStock',
+  'strStock',
   'sizeVariants',
   'measurementFields',
   'businessProfile',

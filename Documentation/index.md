@@ -2,8 +2,8 @@
 
 | Field | Value |
 |-------|--------|
-| Version | 1.0.5 |
-| Released | 2026-10-30 |
+| Version | 1.0.6 |
+| Released | 2026-10-31 |
 | Category | Web application |
 
 ## Live demo
@@ -34,6 +34,7 @@ An internal operations platform for garment **size charts**, **product catalog**
 - [Women Size Chart](./04-women-size-chart.md)
 - [Kids Size Chart](./05-kids-size-chart.md)
 - [POS Stock](./06-pos-stock.md)
+- [STR Stock](./07-str-stock.md)
 - [Settings — Variants](./07-settings-variants.md)
 - [Settings — Measurements](./08-settings-measurements.md)
 - [Settings — Users and Access](./09-settings-users-access.md)
@@ -49,6 +50,7 @@ Login
         ├── Women Size Chart
         ├── Kids Size Chart
         ├── POS Stock
+        ├── STR Stock
         └── Settings
               ├── Variants
               ├── Measurements

@@ -64,6 +64,7 @@ CROSS JOIN (
     ('women-size-chart'),
     ('kids-size-chart'),
     ('pos-stock'),
+    ('str-stock'),
     ('settings'),
     ('settings-variants'),
     ('settings-measurements'),
@@ -312,6 +313,25 @@ CREATE INDEX IF NOT EXISTS idx_pos_stock_updated ON public.pos_stock (updated_at
 CREATE INDEX IF NOT EXISTS idx_pos_stock_shopify_status ON public.pos_stock (shopify_status);
 
 -- -----------------------------------------------------------------------------
+-- 6c. STR stock (STR Stock page)
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.str_stock (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  sku text NOT NULL DEFAULT '',
+  barcode text NOT NULL DEFAULT '',
+  received_quantity integer NOT NULL DEFAULT 0 CHECK (received_quantity >= 0),
+  shopify_status text,
+  shopify_checked_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_str_stock_sku ON public.str_stock (sku);
+CREATE INDEX IF NOT EXISTS idx_str_stock_barcode ON public.str_stock (barcode);
+CREATE INDEX IF NOT EXISTS idx_str_stock_updated ON public.str_stock (updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_str_stock_shopify_status ON public.str_stock (shopify_status);
+
+-- -----------------------------------------------------------------------------
 -- 7. Updated-at triggers
 -- -----------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.set_product_details_updated_at()
@@ -352,6 +372,19 @@ DROP TRIGGER IF EXISTS trg_pos_stock_updated_at ON public.pos_stock;
 CREATE TRIGGER trg_pos_stock_updated_at
   BEFORE UPDATE ON public.pos_stock
   FOR EACH ROW EXECUTE FUNCTION public.set_pos_stock_updated_at();
+
+CREATE OR REPLACE FUNCTION public.set_str_stock_updated_at()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  NEW.updated_at = now();
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_str_stock_updated_at ON public.str_stock;
+CREATE TRIGGER trg_str_stock_updated_at
+  BEFORE UPDATE ON public.str_stock
+  FOR EACH ROW EXECUTE FUNCTION public.set_str_stock_updated_at();
 
 -- Bulk update helper for POS Stock CSV import (large batches).
 CREATE OR REPLACE FUNCTION public.bulk_update_pos_stock(rows jsonb)
@@ -592,6 +625,16 @@ CREATE POLICY "Allow anon update pos_stock" ON public.pos_stock FOR UPDATE TO an
 DROP POLICY IF EXISTS "Allow anon delete pos_stock" ON public.pos_stock;
 CREATE POLICY "Allow anon delete pos_stock" ON public.pos_stock FOR DELETE TO anon USING (true);
 
+ALTER TABLE public.str_stock ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Allow anon read str_stock" ON public.str_stock;
+CREATE POLICY "Allow anon read str_stock" ON public.str_stock FOR SELECT TO anon USING (true);
+DROP POLICY IF EXISTS "Allow anon insert str_stock" ON public.str_stock;
+CREATE POLICY "Allow anon insert str_stock" ON public.str_stock FOR INSERT TO anon WITH CHECK (true);
+DROP POLICY IF EXISTS "Allow anon update str_stock" ON public.str_stock;
+CREATE POLICY "Allow anon update str_stock" ON public.str_stock FOR UPDATE TO anon USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS "Allow anon delete str_stock" ON public.str_stock;
+CREATE POLICY "Allow anon delete str_stock" ON public.str_stock FOR DELETE TO anon USING (true);
+
 DROP POLICY IF EXISTS "Allow anon read size_charts" ON public.size_charts;
 CREATE POLICY "Allow anon read size_charts" ON public.size_charts FOR SELECT TO anon USING (true);
 DROP POLICY IF EXISTS "Allow anon insert size_charts" ON public.size_charts;
@@ -619,6 +662,7 @@ GRANT ALL ON public.bottom_measurements TO anon, service_role;
 GRANT ALL ON public.dupatta_measurements TO anon, service_role;
 GRANT ALL ON public.product_details TO anon, service_role;
 GRANT ALL ON public.pos_stock TO anon, service_role;
+GRANT ALL ON public.str_stock TO anon, service_role;
 GRANT ALL ON public.size_charts TO anon, service_role;
 
 -- -----------------------------------------------------------------------------

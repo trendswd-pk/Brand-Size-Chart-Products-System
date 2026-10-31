@@ -1,0 +1,39 @@
+# STR Stock
+
+**Version:** 1.0.6 · **Route:** `/str-stock`
+
+## Who can access
+
+Users with **STR Stock** view permission (Admins always). Edit permission is required for Add, Import, and Verify Shopify. Delete permission is required for row delete.
+
+## What this page does
+
+STR Stock tracks store-received inventory by SKU. The toolbar matches POS Stock:
+
+| Control | Notes |
+|--------|--------|
+| **Add** | Create a row (SKU required, barcode, received quantity) |
+| **Search** | Filter by SKU or barcode |
+| **Filter** | Shopify status (On Shopify, Not on Shopify, No SKU, Not checked) |
+| **Actions** | **Verify Shopify**, **Push Stock** (plus Received Quantity onto Shopify Available), **Import CSV**, and **Delete filtered** (clears matching search/filters or the full list) |
+
+### Table columns
+
+| Column | Notes |
+|--------|--------|
+| SKU | Stock keeping unit |
+| Barcode | Barcode for the SKU |
+| Received Quantity | Quantity received |
+| Shopify | Status from Verify Shopify |
+| Action | Edit, Verify (row), Delete |
+
+### CSV import
+
+Import a CSV with a **SKU** column. Optional columns: **Barcode**, **Received Quantity** (also accepts STR Quantity / Quantity / Qty / Quantity on Hand). Existing SKUs update; new SKUs insert.
+
+Title and metadata rows above the table (for example STOCK TRANSFER Request invoice details) are skipped automatically — the importer finds the header row that contains **SKU**.
+
+## Related
+
+- [POS Stock](./06-pos-stock.md)
+- [Users and Access](./09-settings-users-access.md)
