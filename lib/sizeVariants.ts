@@ -201,14 +201,29 @@ export function readCachedSizeVariants(): SizeVariants {
   }
 }
 
-export function cacheSizeVariants(variants: SizeVariants): void {
+/** Write size-variants cache only — does not broadcast (safe inside the provider apply path). */
+export function persistSizeVariants(variants: SizeVariants): void {
   if (typeof window === 'undefined') return
   try {
     window.localStorage.setItem(SIZE_VARIANTS_CACHE_KEY, JSON.stringify(variants))
+  } catch {
+    // ignore
+  }
+}
+
+export function notifySizeVariantsUpdated(variants: SizeVariants): void {
+  if (typeof window === 'undefined') return
+  try {
     window.dispatchEvent(new CustomEvent(SIZE_VARIANTS_UPDATED_EVENT, { detail: variants }))
   } catch {
     // ignore
   }
+}
+
+/** Persist + notify other listeners (settings mutations / cross-tab sync). */
+export function cacheSizeVariants(variants: SizeVariants): void {
+  persistSizeVariants(variants)
+  notifySizeVariantsUpdated(variants)
 }
 
 async function fetchSizeRows(table: SizeVariantTable): Promise<SizeVariantRow[]> {

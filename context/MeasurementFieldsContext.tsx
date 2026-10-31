@@ -12,7 +12,7 @@ import {
 import {
   DEFAULT_MEASUREMENT_FIELDS,
   MEASUREMENT_FIELDS_UPDATED_EVENT,
-  cacheMeasurementFields,
+  persistMeasurementFields,
   fetchMeasurementFields,
   fieldsForProfile,
   readCachedMeasurementFields,
@@ -34,9 +34,10 @@ export function MeasurementFieldsProvider({ children }: { children: React.ReactN
   const [catalog, setCatalog] = useState<MeasurementFieldsCatalog>(DEFAULT_MEASUREMENT_FIELDS)
   const [loading, setLoading] = useState(true)
 
+  // Persist without notify — cacheMeasurementFields also dispatches, which would re-enter this provider.
   const applyCatalog = useCallback((next: MeasurementFieldsCatalog) => {
     setCatalog(next)
-    cacheMeasurementFields(next)
+    persistMeasurementFields(next)
   }, [])
 
   const refreshMeasurementFields = useCallback(async () => {
@@ -73,11 +74,12 @@ export function MeasurementFieldsProvider({ children }: { children: React.ReactN
   useEffect(() => {
     const onUpdated = (ev: Event) => {
       const detail = (ev as CustomEvent<MeasurementFieldsCatalog>).detail
-      if (detail) applyCatalog(detail)
+      // Sender already persisted; only update React state (never re-broadcast).
+      if (detail) setCatalog(detail)
     }
     window.addEventListener(MEASUREMENT_FIELDS_UPDATED_EVENT, onUpdated as EventListener)
     return () => window.removeEventListener(MEASUREMENT_FIELDS_UPDATED_EVENT, onUpdated as EventListener)
-  }, [applyCatalog])
+  }, [])
 
   const getFieldsForProfile = useCallback(
     (profile: MeasurementProfile) => fieldsForProfile(profile, catalog),

@@ -12,7 +12,7 @@ import {
 import {
   DEFAULT_SIZE_VARIANTS,
   SIZE_VARIANTS_UPDATED_EVENT,
-  cacheSizeVariants,
+  persistSizeVariants,
   fetchSizeVariants,
   readCachedSizeVariants,
   autoSelectSizesForCategory,
@@ -39,9 +39,10 @@ export function SizeVariantsProvider({ children }: { children: React.ReactNode }
   const [variants, setVariants] = useState<SizeVariants>(DEFAULT_SIZE_VARIANTS)
   const [loading, setLoading] = useState(true)
 
+  // Persist without notify — cacheSizeVariants also dispatches, which would re-enter this provider.
   const applyVariants = useCallback((next: SizeVariants) => {
     setVariants(next)
-    cacheSizeVariants(next)
+    persistSizeVariants(next)
   }, [])
 
   const refreshVariants = useCallback(async () => {
@@ -78,11 +79,12 @@ export function SizeVariantsProvider({ children }: { children: React.ReactNode }
   useEffect(() => {
     const onUpdated = (ev: Event) => {
       const detail = (ev as CustomEvent<SizeVariants>).detail
-      if (detail) applyVariants(detail)
+      // Sender already persisted; only update React state (never re-broadcast).
+      if (detail) setVariants(detail)
     }
     window.addEventListener(SIZE_VARIANTS_UPDATED_EVENT, onUpdated as EventListener)
     return () => window.removeEventListener(SIZE_VARIANTS_UPDATED_EVENT, onUpdated as EventListener)
-  }, [applyVariants])
+  }, [])
 
   const getSizesForCategory = useCallback(
     (category: SizeChartCategory) => sizesForCategory(category, variants),

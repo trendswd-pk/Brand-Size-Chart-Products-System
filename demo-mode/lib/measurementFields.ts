@@ -142,14 +142,29 @@ export function readCachedMeasurementFields(): MeasurementFieldsCatalog {
   }
 }
 
-export function cacheMeasurementFields(catalog: MeasurementFieldsCatalog): void {
+/** Write measurement-fields cache only — does not broadcast (safe inside the provider apply path). */
+export function persistMeasurementFields(catalog: MeasurementFieldsCatalog): void {
   if (typeof window === 'undefined') return
   try {
     window.localStorage.setItem(MEASUREMENT_FIELDS_CACHE_KEY, JSON.stringify(catalog))
+  } catch {
+    // ignore
+  }
+}
+
+export function notifyMeasurementFieldsUpdated(catalog: MeasurementFieldsCatalog): void {
+  if (typeof window === 'undefined') return
+  try {
     window.dispatchEvent(new CustomEvent(MEASUREMENT_FIELDS_UPDATED_EVENT, { detail: catalog }))
   } catch {
     // ignore
   }
+}
+
+/** Persist + notify other listeners (settings mutations / cross-tab sync). */
+export function cacheMeasurementFields(catalog: MeasurementFieldsCatalog): void {
+  persistMeasurementFields(catalog)
+  notifyMeasurementFieldsUpdated(catalog)
 }
 
 function catalogKey(table: MeasurementFieldTable): keyof MeasurementFieldsCatalog {

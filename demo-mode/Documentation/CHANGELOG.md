@@ -9,6 +9,9 @@ All notable changes to Trends WD Size Chart System are documented here.
 - Users & Access permission key **STR Stock** (`str-stock`) so non-admin roles can be granted view/edit/delete.
 - STR Stock toolbar: **Add**, search, **Filter** (Shopify status), and **Actions** menu with **Verify Shopify** and **Import CSV** (upsert by SKU from a stock file).
 
+### Fixed
+- App shell no longer crashes with **Maximum call stack size exceeded** after load: Size Variants and Measurement Fields providers were re-broadcasting their own cache events in a synchronous loop.
+
 ### Changed
 - STR Stock **Import CSV** auto-detects the header row (looks for **SKU** plus Barcode / Product Name / Received Quantity), so STOCK TRANSFER exports can upload without deleting title and metadata rows above the table.
 - STR Stock list table matches POS Stock: sticky SKU + Action columns, gradient header, scroll shell, and the same pagination controls.
