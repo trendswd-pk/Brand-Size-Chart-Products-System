@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom'
 import {
   ChevronLeft,
   ChevronRight,
+  ExternalLink,
   Filter,
   Loader2,
   MoreHorizontal,
@@ -15,6 +16,7 @@ import {
   Trash2,
   Upload,
   UploadCloud,
+  X,
 } from 'lucide-react'
 import StrStockEntryForm from '@/components/str-stock/StrStockEntryForm'
 import { ShipmentsSearchField } from '@/components/ShipmentsSearchField'
@@ -28,7 +30,7 @@ import {
   formModalSecondaryButtonClass,
 } from '@/components/FormModal'
 import { useAuth } from '@/context/AuthContext'
-import { formatPosStockShopifyStatus } from '@/lib/posStockShopify'
+import { ShopifyStatusBadge } from '@/components/shopifyStatusBadge'
 import {
   createStrStockItem,
   deleteStrStockItem,
@@ -115,6 +117,8 @@ export default function StrStockPageClient() {
 
   const [verifyingShopify, setVerifyingShopify] = useState(false)
   const [pushingStock, setPushingStock] = useState(false)
+  /** Enables Push Stock after Verify Shopify succeeds (also inferred from synced rows). */
+  const [shopifyVerified, setShopifyVerified] = useState(false)
   const [importProgress, setImportProgress] = useState<{ done: number; total: number } | null>(null)
 
   const [actionRowId, setActionRowId] = useState<string | null>(null)
@@ -129,6 +133,12 @@ export default function StrStockPageClient() {
   useEffect(() => {
     setCurrentPage(1)
   }, [debouncedSearch, filters.shopifyStatus, listPageSize])
+
+  useEffect(() => {
+    if (!message) return
+    const timer = window.setTimeout(() => setMessage(null), 6000)
+    return () => window.clearTimeout(timer)
+  }, [message])
 
   const reload = useCallback(
     async (options?: { silent?: boolean; page?: number }) => {
@@ -150,6 +160,9 @@ export default function StrStockPageClient() {
         if (controller.signal.aborted) return
         setItems(result.rows)
         setTotalCount(result.totalCount)
+        if (result.rows.some((row) => Boolean(row.shopify_checked_at))) {
+          setShopifyVerified(true)
+        }
       } catch (err) {
         if (controller.signal.aborted) return
         setLoadError(err instanceof Error ? err.message : 'Failed to load STR stock.')
@@ -380,6 +393,7 @@ export default function StrStockPageClient() {
     setFormError(null)
     try {
       const result = await verifyStrStockWithShopify(ids ? { ids } : undefined)
+      setShopifyVerified(true)
       setMessage(
         `Verified ${result.checked}: On Shopify ${result.onShopify}, Draft ${result.draftOnShopify}, Archived ${result.archivedOnShopify}, Not on Shopify ${result.notOnShopify}, No SKU ${result.noSku}.`
       )
@@ -392,6 +406,10 @@ export default function StrStockPageClient() {
   }
 
   const pushStock = async (ids?: string[]) => {
+    if (!shopifyVerified) {
+      setFormError('Run Verify Shopify first, then Push Stock.')
+      return
+    }
     setPushingStock(true)
     setMessage(null)
     setFormError(null)
@@ -421,6 +439,8 @@ export default function StrStockPageClient() {
   }
 
   const shopifyToolbarBusy = verifyingShopify || pushingStock || Boolean(importProgress)
+  const pushStockDisabled =
+    loading || submitting || shopifyToolbarBusy || totalCount === 0 || !shopifyVerified
 
   const handleImportFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -437,7 +457,8 @@ export default function StrStockPageClient() {
         result.updated ? `${result.updated} updated` : null,
         result.skipped ? `${result.skipped} skipped` : null,
       ].filter(Boolean)
-      setMessage(`Import complete: ${parts.join(', ') || 'no changes'}.`)
+      setShopifyVerified(false)
+      setMessage(`Import complete: ${parts.join(', ') || 'no changes'}. Run Verify Shopify before Push Stock.`)
       if (result.errors.length > 0) {
         setFormError(result.errors.slice(0, 3).join(' '))
       }
@@ -457,7 +478,7 @@ export default function StrStockPageClient() {
   }
 
   const actionRow = actionRowId ? items.find((row) => row.id === actionRowId) ?? null : null
-  const tableColSpan = showActions ? 5 : 4
+  const tableColSpan = showActions ? 6 : 5
 
   const stickySkuHeaderClass =
     'sticky left-0 z-[30] bg-primary-700 px-4 py-4 text-left text-xs font-semibold uppercase tracking-wider truncate shadow-[2px_0_6px_-2px_rgba(0,0,0,0.2)]'
@@ -467,13 +488,6 @@ export default function StrStockPageClient() {
     'sticky left-0 z-[10] isolate truncate bg-white px-4 py-3 text-sm font-medium text-gray-900 shadow-[2px_0_6px_-2px_rgba(0,0,0,0.08)] group-hover:bg-gray-50 dark:bg-gray-800 dark:text-gray-100 dark:shadow-[2px_0_6px_-2px_rgba(0,0,0,0.35)] dark:group-hover:bg-gray-700'
   const stickyActionCellClass =
     'sticky right-0 z-[10] isolate whitespace-nowrap bg-white px-4 py-3 text-right shadow-[-2px_0_6px_-2px_rgba(0,0,0,0.08)] group-hover:bg-gray-50 dark:bg-gray-800 dark:shadow-[-2px_0_6px_-2px_rgba(0,0,0,0.35)] dark:group-hover:bg-gray-700'
-
-  const renderShopifyBadge = (status: string | null) => {
-    const { label, badgeClass } = formatPosStockShopifyStatus(status)
-    return (
-      <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${badgeClass}`}>{label}</span>
-    )
-  }
 
   const listPaginationBar =
     totalCount > 0 ? (
@@ -630,10 +644,14 @@ export default function StrStockPageClient() {
                   <button
                     type="button"
                     role="menuitem"
-                    disabled={loading || submitting || shopifyToolbarBusy || totalCount === 0}
+                    disabled={pushStockDisabled}
                     className={actionsMenuItemClass}
                     onClick={() => runToolbarAction(() => void pushStock())}
-                    title="Adds Received Quantity onto current Shopify Available (Active / Draft / Archived)"
+                    title={
+                      shopifyVerified
+                        ? 'Adds Received Quantity onto current Shopify Available (Active / Draft / Archived)'
+                        : 'Run Verify Shopify first'
+                    }
                   >
                     {pushingStock ? (
                       <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden />
@@ -711,14 +729,11 @@ export default function StrStockPageClient() {
       </div>
 
       {importProgress ? (
-        <div className="mb-4 rounded-md border border-primary-200 bg-primary-50 px-3 py-2 text-sm text-primary-800 dark:border-primary-800 dark:bg-primary-950/40 dark:text-primary-200">
-          Importing {importProgress.done} / {importProgress.total}…
-        </div>
-      ) : null}
-
-      {message ? (
-        <div className="mb-4 rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
-          {message}
+        <div className="mb-4 flex items-center gap-2 rounded-md border border-sky-300 bg-sky-100 px-3 py-2 text-sm font-medium text-sky-950 dark:border-sky-700 dark:bg-sky-950 dark:text-sky-100">
+          <Loader2 className="h-4 w-4 shrink-0 animate-spin text-sky-700 dark:text-sky-200" aria-hidden />
+          <span>
+            Importing {importProgress.done.toLocaleString()} / {importProgress.total.toLocaleString()}…
+          </span>
         </div>
       ) : null}
 
@@ -760,7 +775,20 @@ export default function StrStockPageClient() {
                 <div className="min-w-0 flex-1">
                   <p className={mobileFieldLabelClass}>SKU</p>
                   <p className="mt-0.5 break-words text-sm font-semibold text-gray-900 dark:text-gray-100">
-                    {row.sku || '—'}
+                    {row.shopify_admin_url ? (
+                      <a
+                        href={row.shopify_admin_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex max-w-full items-center gap-1 text-primary-700 underline-offset-2 hover:underline dark:text-primary-300"
+                        title="Open variant in Shopify Admin"
+                      >
+                        <span className="min-w-0 break-words">{row.sku || '—'}</span>
+                        <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                      </a>
+                    ) : (
+                      row.sku || '—'
+                    )}
                   </p>
                 </div>
                 {showActions ? (
@@ -783,9 +811,19 @@ export default function StrStockPageClient() {
                   <p className={mobileFieldLabelClass}>Received Quantity</p>
                   <p className="mt-0.5 text-sm text-gray-800 dark:text-gray-200">{row.received_quantity}</p>
                 </div>
+                <div>
+                  <p className={mobileFieldLabelClass}>Shopify Qty</p>
+                  <p className="mt-0.5 text-sm text-gray-800 dark:text-gray-200">
+                    {row.shopify_quantity === null || row.shopify_quantity === undefined
+                      ? '—'
+                      : row.shopify_quantity}
+                  </p>
+                </div>
                 <div className="col-span-2">
                   <p className={mobileFieldLabelClass}>Shopify</p>
-                  <div className="mt-0.5">{renderShopifyBadge(row.shopify_status)}</div>
+                  <div className="mt-0.5">
+                    <ShopifyStatusBadge status={row.shopify_status} />
+                  </div>
                 </div>
               </div>
             </article>
@@ -831,6 +869,13 @@ export default function StrStockPageClient() {
                     className="min-w-[9rem] px-4 py-4 text-left text-xs font-semibold uppercase tracking-wider whitespace-nowrap"
                   >
                     Received Quantity
+                  </th>
+                  <th
+                    scope="col"
+                    className="min-w-[7rem] px-4 py-4 text-left text-xs font-semibold uppercase tracking-wider whitespace-nowrap"
+                    title="Shopify Available quantity synced on Verify Shopify"
+                  >
+                    Shopify Qty
                   </th>
                   <th
                     scope="col"
@@ -882,9 +927,22 @@ export default function StrStockPageClient() {
                         }}
                         title={row.sku || undefined}
                       >
-                        <span className="relative z-10 block max-w-full truncate bg-inherit font-medium text-gray-900 dark:text-gray-100">
-                          {row.sku || '—'}
-                        </span>
+                        {row.shopify_admin_url ? (
+                          <a
+                            href={row.shopify_admin_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="relative z-10 inline-flex max-w-full items-center gap-1 truncate bg-inherit font-medium text-primary-700 hover:underline dark:text-primary-300"
+                            title={`Open ${row.sku} in Shopify Admin`}
+                          >
+                            <span className="min-w-0 truncate">{row.sku || '—'}</span>
+                            <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-80" aria-hidden />
+                          </a>
+                        ) : (
+                          <span className="relative z-10 block max-w-full truncate bg-inherit font-medium text-gray-900 dark:text-gray-100">
+                            {row.sku || '—'}
+                          </span>
+                        )}
                       </td>
                       <td
                         className="whitespace-nowrap px-4 py-3 text-sm text-gray-700 dark:text-gray-300"
@@ -899,8 +957,13 @@ export default function StrStockPageClient() {
                       <td className="min-w-[9rem] whitespace-nowrap px-4 py-3 text-sm text-gray-700 dark:text-gray-300">
                         {row.received_quantity}
                       </td>
+                      <td className="min-w-[7rem] whitespace-nowrap px-4 py-3 text-sm text-gray-700 dark:text-gray-300">
+                        {row.shopify_quantity === null || row.shopify_quantity === undefined
+                          ? '—'
+                          : row.shopify_quantity}
+                      </td>
                       <td className="min-w-[8rem] whitespace-nowrap px-4 py-3 text-sm">
-                        {renderShopifyBadge(row.shopify_status)}
+                        <ShopifyStatusBadge status={row.shopify_status} />
                       </td>
                       {showActions ? (
                         <td
@@ -1012,7 +1075,12 @@ export default function StrStockPageClient() {
                   type="button"
                   role="menuitem"
                   className={actionsMenuItemClass}
-                  disabled={shopifyToolbarBusy}
+                  disabled={pushStockDisabled || !actionRow.shopify_checked_at}
+                  title={
+                    actionRow.shopify_checked_at
+                      ? 'Adds Received Quantity onto Shopify Available'
+                      : 'Verify this row first'
+                  }
                   onClick={() => {
                     closeActionDropdown()
                     void pushStock([actionRow.id])
@@ -1135,6 +1203,27 @@ export default function StrStockPageClient() {
           </div>
         </div>
       ) : null}
+
+      {typeof document !== 'undefined' && message
+        ? createPortal(
+            <div
+              className="fixed bottom-4 left-4 z-[200] flex max-w-md items-start gap-3 rounded-lg border border-emerald-400 bg-emerald-100 px-4 py-3 text-sm font-medium leading-relaxed text-emerald-950 shadow-lg dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-100"
+              role="status"
+              aria-live="polite"
+            >
+              <p className="min-w-0 flex-1">{message}</p>
+              <button
+                type="button"
+                onClick={() => setMessage(null)}
+                className="shrink-0 rounded p-0.5 text-emerald-800 hover:bg-emerald-200/80 focus:outline-none focus:ring-2 focus:ring-emerald-500 dark:text-emerald-200 dark:hover:bg-emerald-900"
+                aria-label="Dismiss message"
+              >
+                <X className="h-4 w-4" aria-hidden />
+              </button>
+            </div>,
+            document.body
+          )
+        : null}
     </div>
   )
 }

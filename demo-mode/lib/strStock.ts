@@ -5,6 +5,8 @@ export type StrStockItem = {
   sku: string
   barcode: string
   received_quantity: number
+  shopify_quantity: number | null
+  shopify_admin_url: string | null
   shopify_status: string | null
   shopify_checked_at: string | null
   created_at: string
@@ -96,6 +98,8 @@ export async function createStrStockItem(input: StrStockInput): Promise<StrStock
   const item: StrStockItem = {
     id: newId('str'),
     ...payload,
+    shopify_quantity: null,
+    shopify_admin_url: null,
     shopify_status: null,
     shopify_checked_at: null,
     created_at: now,
@@ -314,6 +318,8 @@ export async function importStrStockCsv(
       const item: StrStockItem = {
         id: newId('str'),
         ...payload,
+        shopify_quantity: null,
+        shopify_admin_url: null,
         shopify_status: null,
         shopify_checked_at: null,
         created_at: now,
@@ -361,9 +367,20 @@ export async function verifyStrStockWithShopify(input?: {
       : item.shopify_status && item.shopify_status !== 'not_on_shopify'
         ? item.shopify_status
         : 'on_shopify'
+    const shopify_quantity =
+      status === 'no_sku' || status === 'not_on_shopify'
+        ? null
+        : Math.max(0, item.shopify_quantity ?? item.received_quantity)
+    const shopify_admin_url =
+      status === 'no_sku' || status === 'not_on_shopify'
+        ? null
+        : item.shopify_admin_url ||
+          `https://demo-store.myshopify.com/admin/products/1000${i}/variants/2000${i}`
     items[i] = {
       ...item,
       shopify_status: status,
+      shopify_quantity,
+      shopify_admin_url,
       shopify_checked_at: checkedAt,
       updated_at: checkedAt,
     }
@@ -428,7 +445,12 @@ export async function pushStrStockToShopify(input?: {
     const existing = bySku.get(key)
     if (existing) existing.ids.push(item.id)
     else bySku.set(key, { ids: [item.id] })
-    items[i] = { ...item, shopify_checked_at: checkedAt, updated_at: checkedAt }
+    items[i] = {
+      ...item,
+      shopify_quantity: Math.max(0, (item.shopify_quantity ?? 0) + item.received_quantity),
+      shopify_checked_at: checkedAt,
+      updated_at: checkedAt,
+    }
   }
 
   saveStrStock(userId, items)

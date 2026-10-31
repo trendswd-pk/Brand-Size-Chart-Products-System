@@ -2,7 +2,7 @@ import { getSupabaseAdmin } from '@/lib/supabase-server'
 import { normalizeStrStockSku, type StrStockItem, type StrStockInput } from '@/lib/strStock'
 
 const STR_STOCK_SELECT =
-  'id, sku, barcode, received_quantity, shopify_status, shopify_checked_at, created_at, updated_at'
+  'id, sku, barcode, received_quantity, shopify_quantity, shopify_admin_url, shopify_status, shopify_checked_at, created_at, updated_at'
 
 export const DEFAULT_STR_STOCK_LIST_PAGE_SIZE = 50
 export const MAX_STR_STOCK_LIST_PAGE_SIZE = 50
@@ -33,6 +33,14 @@ export function rowToStrStockItem(row: Record<string, unknown>): StrStockItem {
     sku: parseOptionalText(row.sku),
     barcode: parseOptionalText(row.barcode),
     received_quantity: parseNonNegInt(row.received_quantity, 0),
+    shopify_quantity:
+      row.shopify_quantity === null || row.shopify_quantity === undefined || row.shopify_quantity === ''
+        ? null
+        : Number(row.shopify_quantity),
+    shopify_admin_url:
+      row.shopify_admin_url === null || row.shopify_admin_url === undefined || row.shopify_admin_url === ''
+        ? null
+        : String(row.shopify_admin_url),
     shopify_status:
       row.shopify_status === null || row.shopify_status === undefined || row.shopify_status === ''
         ? null
@@ -312,6 +320,8 @@ export async function importStrStockRowsServer(
 export type StrStockShopifyStatusRow = {
   id: string
   shopify_status: string
+  shopify_quantity: number | null
+  shopify_admin_url: string | null
   shopify_checked_at: string
 }
 
@@ -327,6 +337,8 @@ export async function applyStrStockShopifyStatuses(updates: StrStockShopifyStatu
           .from('str_stock')
           .update({
             shopify_status: row.shopify_status,
+            shopify_quantity: row.shopify_quantity,
+            shopify_admin_url: row.shopify_admin_url,
             shopify_checked_at: row.shopify_checked_at,
           })
           .eq('id', row.id)

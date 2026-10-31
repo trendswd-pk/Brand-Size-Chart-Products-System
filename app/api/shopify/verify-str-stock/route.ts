@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getCookieName, verifySession } from '@/lib/auth'
-import { fetchAllShopifySkus, normalizeShopifySku, type ShopifyProductStatus, type ShopifySkuIndex } from '@/lib/shopify'
+import {
+  fetchAllShopifySkus,
+  normalizeShopifySku,
+  shopifyVariantAdminUrl,
+  type ShopifyProductStatus,
+  type ShopifySkuIndex,
+} from '@/lib/shopify'
 import type { PosStockShopifyStatus } from '@/lib/posStockShopify'
 import { applyStrStockShopifyStatuses } from '@/lib/strStockServer'
 import { getSupabaseAdmin } from '@/lib/supabase-server'
@@ -52,6 +58,32 @@ function resolveStatus(sku: string, shopifySkus: ShopifySkuIndex): PosStockShopi
   const info = shopifySkus.get(key)
   if (!info) return 'not_on_shopify'
   return mapShopifyStatus(info.productStatus)
+}
+
+function resolveShopifyQuantity(
+  sku: string,
+  shopifySkus: ShopifySkuIndex,
+  shopify_status: PosStockShopifyStatus
+): number | null {
+  if (shopify_status === 'no_sku' || shopify_status === 'not_on_shopify') return null
+  const key = normalizeShopifySku(sku)
+  if (!key) return null
+  const info = shopifySkus.get(key)
+  if (!info) return null
+  return info.availableQuantity
+}
+
+function resolveShopifyAdminUrl(
+  sku: string,
+  shopifySkus: ShopifySkuIndex,
+  shopify_status: PosStockShopifyStatus
+): string | null {
+  if (shopify_status === 'no_sku' || shopify_status === 'not_on_shopify') return null
+  const key = normalizeShopifySku(sku)
+  if (!key) return null
+  const info = shopifySkus.get(key)
+  if (!info) return null
+  return shopifyVariantAdminUrl(info.productId, info.variantId)
 }
 
 type StrRow = { id: string; sku: string | null }
@@ -135,6 +167,8 @@ export async function POST(request: NextRequest) {
       return {
         id: row.id,
         shopify_status,
+        shopify_quantity: resolveShopifyQuantity(String(row.sku ?? ''), shopifySkus, shopify_status),
+        shopify_admin_url: resolveShopifyAdminUrl(String(row.sku ?? ''), shopifySkus, shopify_status),
         shopify_checked_at: checkedAt,
       }
     })

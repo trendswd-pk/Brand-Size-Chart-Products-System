@@ -320,6 +320,8 @@ CREATE TABLE IF NOT EXISTS public.str_stock (
   sku text NOT NULL DEFAULT '',
   barcode text NOT NULL DEFAULT '',
   received_quantity integer NOT NULL DEFAULT 0 CHECK (received_quantity >= 0),
+  shopify_quantity integer,
+  shopify_admin_url text,
   shopify_status text,
   shopify_checked_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(),
@@ -330,6 +332,10 @@ CREATE INDEX IF NOT EXISTS idx_str_stock_sku ON public.str_stock (sku);
 CREATE INDEX IF NOT EXISTS idx_str_stock_barcode ON public.str_stock (barcode);
 CREATE INDEX IF NOT EXISTS idx_str_stock_updated ON public.str_stock (updated_at DESC);
 CREATE INDEX IF NOT EXISTS idx_str_stock_shopify_status ON public.str_stock (shopify_status);
+
+ALTER TABLE public.str_stock ADD COLUMN IF NOT EXISTS shopify_quantity integer;
+ALTER TABLE public.str_stock ADD COLUMN IF NOT EXISTS shopify_admin_url text;
+CREATE INDEX IF NOT EXISTS idx_str_stock_shopify_quantity ON public.str_stock (shopify_quantity);
 
 -- -----------------------------------------------------------------------------
 -- 7. Updated-at triggers

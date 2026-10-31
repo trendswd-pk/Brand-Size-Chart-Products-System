@@ -7,6 +7,31 @@ export type ShopifyVariantInfo = {
   onHandQuantity: number
   availableQuantity: number
   committedQuantity: number
+  /** GraphQL GIDs — used to build Admin variant URLs. */
+  productId: string | null
+  variantId: string | null
+}
+
+/** Admin deep-link to a product variant (opens Shopify admin). */
+export function shopifyVariantAdminUrl(
+  productId: string | null | undefined,
+  variantId: string | null | undefined
+): string | null {
+  const productNumeric = String(productId ?? '')
+    .split('/')
+    .pop()
+    ?.trim()
+  const variantNumeric = String(variantId ?? '')
+    .split('/')
+    .pop()
+    ?.trim()
+  if (!productNumeric || !variantNumeric) return null
+  try {
+    const store = getShopifyStoreDomain()
+    return `https://${store}/admin/products/${productNumeric}/variants/${variantNumeric}`
+  } catch {
+    return null
+  }
 }
 
 export type ShopifySkuIndex = Map<string, ShopifyVariantInfo>
@@ -160,9 +185,11 @@ const VARIANTS_QUERY = `
       }
       edges {
         node {
+          id
           sku
           inventoryQuantity
           product {
+            id
             status
           }
           inventoryItem {
@@ -197,9 +224,10 @@ function preferShopifyProductStatus(
 }
 
 type VariantNode = {
+  id?: string | null
   sku?: string | null
   inventoryQuantity?: number | null
-  product?: { status?: string | null }
+  product?: { id?: string | null; status?: string | null }
   inventoryItem?: {
     inventoryLevels?: {
       edges?: Array<{
@@ -243,14 +271,27 @@ function mergeVariantInfo(
   status: ShopifyProductStatus,
   onHandQuantity: number,
   availableQuantity: number,
-  committedQuantity: number
+  committedQuantity: number,
+  productId: string | null,
+  variantId: string | null
 ): ShopifyVariantInfo {
-  if (!existing) return { productStatus: status, onHandQuantity, availableQuantity, committedQuantity }
+  if (!existing) {
+    return {
+      productStatus: status,
+      onHandQuantity,
+      availableQuantity,
+      committedQuantity,
+      productId,
+      variantId,
+    }
+  }
   return {
     productStatus: preferShopifyProductStatus(existing.productStatus, status),
     onHandQuantity: existing.onHandQuantity + onHandQuantity,
     availableQuantity: existing.availableQuantity + availableQuantity,
     committedQuantity: existing.committedQuantity + committedQuantity,
+    productId: existing.productId || productId,
+    variantId: existing.variantId || variantId,
   }
 }
 
@@ -313,7 +354,20 @@ export async function fetchAllShopifySkus(
       if (!sku) continue
       const status = normalizeShopifyProductStatus(edge.node?.product?.status)
       const { onHandQuantity, availableQuantity, committedQuantity } = extractInventoryQuantities(edge.node)
-      index.set(sku, mergeVariantInfo(index.get(sku), status, onHandQuantity, availableQuantity, committedQuantity))
+      const productId = edge.node?.product?.id ? String(edge.node.product.id) : null
+      const variantId = edge.node?.id ? String(edge.node.id) : null
+      index.set(
+        sku,
+        mergeVariantInfo(
+          index.get(sku),
+          status,
+          onHandQuantity,
+          availableQuantity,
+          committedQuantity,
+          productId,
+          variantId
+        )
+      )
     }
 
     fetched += edges.length

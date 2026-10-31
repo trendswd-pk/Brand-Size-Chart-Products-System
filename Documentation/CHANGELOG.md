@@ -15,6 +15,13 @@ All notable changes to Trends WD Size Chart System are documented here.
 - STR Stock Actions: **Push Stock** adds each verified SKU’s Received Quantity onto current Shopify Available (Active / Draft / Archived) — plus-only, does not overwrite existing stock down.
 - STR Stock Actions: **Delete filtered** clears all rows matching the current search/filters (or the full list when nothing is narrowed), same pattern as POS Stock.
 - STR Stock table: wider sticky **SKU** column and a narrower **Barcode** column so SKUs are readable.
+- STR Stock table: **Shopify Qty** column (after Received Quantity) stores Shopify Available stock synced on **Verify Shopify**; **Push Stock** refreshes it after adding.
+- STR Stock import / success banners use higher-contrast colors so progress and result text stay readable.
+- STR Stock **Push Stock** stays disabled until **Verify Shopify** has been run (tooltip explains why).
+- STR Stock success messages (verify / import / push / delete) show as a bottom-left toast with close and auto-dismiss.
+- Shopify status badges (On Shopify / Draft / etc.) use stronger contrast so labels stay readable on light and dark backgrounds.
+- Shopify status badge styles moved into a scanned UI component so dark-mode text/background classes are not purged by Tailwind.
+- STR Stock **SKU** links to the matching Shopify Admin variant after **Verify Shopify** (external icon).
 
 ## [1.0.5] — 2026-10-30
 

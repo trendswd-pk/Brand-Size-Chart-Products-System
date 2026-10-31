@@ -3,6 +3,10 @@ export type StrStockItem = {
   sku: string
   barcode: string
   received_quantity: number
+  /** Shopify Available quantity synced on Verify Shopify. */
+  shopify_quantity: number | null
+  /** Shopify Admin URL for this SKU’s variant (synced on Verify). */
+  shopify_admin_url: string | null
   shopify_status: string | null
   shopify_checked_at: string | null
   created_at: string

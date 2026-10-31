@@ -4,6 +4,8 @@ CREATE TABLE IF NOT EXISTS public.str_stock (
   sku text NOT NULL DEFAULT '',
   barcode text NOT NULL DEFAULT '',
   received_quantity integer NOT NULL DEFAULT 0 CHECK (received_quantity >= 0),
+  shopify_quantity integer,
+  shopify_admin_url text,
   shopify_status text,
   shopify_checked_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(),

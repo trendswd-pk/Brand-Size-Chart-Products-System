@@ -15,17 +15,18 @@ STR Stock tracks store-received inventory by SKU. The toolbar matches POS Stock:
 | **Add** | Create a row (SKU required, barcode, received quantity) |
 | **Search** | Filter by SKU or barcode |
 | **Filter** | Shopify status (On Shopify, Not on Shopify, No SKU, Not checked) |
-| **Actions** | **Verify Shopify**, **Push Stock** (plus Received Quantity onto Shopify Available), **Import CSV**, and **Delete filtered** (clears matching search/filters or the full list) |
+| **Actions** | **Verify Shopify**, **Push Stock** (enabled only after Verify; plus Received Quantity onto Shopify Available), **Import CSV**, and **Delete filtered** (clears matching search/filters or the full list) |
 
 ### Table columns
 
 | Column | Notes |
 |--------|--------|
-| SKU | Stock keeping unit |
+| SKU | Stock keeping unit — after Verify, opens the matching Shopify Admin variant when available |
 | Barcode | Barcode for the SKU |
 | Received Quantity | Quantity received |
+| Shopify Qty | Shopify Available quantity, filled when you run **Verify Shopify** |
 | Shopify | Status from Verify Shopify |
-| Action | Edit, Verify (row), Delete |
+| Action | Edit, Verify, Push Stock, Delete |
 
 ### CSV import
 

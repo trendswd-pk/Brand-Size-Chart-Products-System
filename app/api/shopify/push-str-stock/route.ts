@@ -145,7 +145,7 @@ export async function POST(request: NextRequest) {
     }
 
     const inventoryUpdates: ShopifyInventoryQuantityUpdate[] = []
-    const touchedIds: string[] = []
+    const localUpdates: Array<{ ids: string[]; shopify_quantity: number }> = []
     let skusPushed = 0
 
     for (const [skuKey, agg] of bySku) {
@@ -159,8 +159,10 @@ export async function POST(request: NextRequest) {
         continue
       }
 
-      inventoryUpdates.push(...buildAdditiveAvailableQuantityUpdates(inventoryTarget, agg.addQty))
-      touchedIds.push(...agg.ids)
+      const quantityUpdates = buildAdditiveAvailableQuantityUpdates(inventoryTarget, agg.addQty)
+      inventoryUpdates.push(...quantityUpdates)
+      const newAvailable = quantityUpdates.reduce((sum, entry) => sum + entry.quantity, 0)
+      localUpdates.push({ ids: agg.ids, shopify_quantity: newAvailable })
       updated += agg.ids.length
       skusPushed += 1
     }
@@ -173,14 +175,19 @@ export async function POST(request: NextRequest) {
 
     await setShopifyAvailableQuantities(uniqueInventoryUpdates)
 
-    const chunkSize = 100
-    for (let i = 0; i < touchedIds.length; i += chunkSize) {
-      const chunk = touchedIds.slice(i, i + chunkSize)
-      const { error } = await admin
-        .from('str_stock')
-        .update({ shopify_checked_at: checkedAt })
-        .in('id', chunk)
-      if (error) throw new Error(error.message)
+    for (const entry of localUpdates) {
+      const chunkSize = 100
+      for (let i = 0; i < entry.ids.length; i += chunkSize) {
+        const chunk = entry.ids.slice(i, i + chunkSize)
+        const { error } = await admin
+          .from('str_stock')
+          .update({
+            shopify_quantity: entry.shopify_quantity,
+            shopify_checked_at: checkedAt,
+          })
+          .in('id', chunk)
+        if (error) throw new Error(error.message)
+      }
     }
 
     return NextResponse.json(

@@ -47,32 +47,32 @@ export function formatPosStockShopifyStatus(status: string | null | undefined): 
       return {
         label: 'On Shopify',
         badgeClass:
-          'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300',
+          'bg-emerald-200 text-emerald-950 dark:bg-emerald-900 dark:text-emerald-50',
       }
     case 'draft_on_shopify':
       return {
         label: 'Draft',
-        badgeClass: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
+        badgeClass: 'bg-amber-200 text-amber-950 dark:bg-amber-900 dark:text-amber-50',
       }
     case 'archived_on_shopify':
       return {
         label: 'Archived',
-        badgeClass: 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300',
+        badgeClass: 'bg-gray-200 text-gray-900 dark:bg-gray-600 dark:text-gray-50',
       }
     case 'not_on_shopify':
       return {
         label: 'Not on Shopify',
-        badgeClass: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300',
+        badgeClass: 'bg-red-200 text-red-950 dark:bg-red-900 dark:text-red-50',
       }
     case 'no_sku':
       return {
         label: 'No SKU',
-        badgeClass: 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-400',
+        badgeClass: 'bg-gray-200 text-gray-800 dark:bg-gray-700 dark:text-gray-100',
       }
     default:
       return {
         label: 'Not checked',
-        badgeClass: 'bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400',
+        badgeClass: 'bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-200',
       }
   }
 }

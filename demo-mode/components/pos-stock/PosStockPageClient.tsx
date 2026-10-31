@@ -42,6 +42,7 @@ import {
   verifyPosStockWithShopify,
   type PushVariantDetailsFields,
 } from '@/lib/posStockShopify'
+import { ShopifyStatusBadge } from '@/components/shopifyStatusBadge'
 import PosStockColumnHeaderMenu from '@/components/pos-stock/PosStockColumnHeaderMenu'
 import {
   countHiddenPosStockColumns,
@@ -177,13 +178,6 @@ function PosStockFilterFields({ filters, setFilters, idSuffix = '', onFilterChan
         })}
       </div>
     </div>
-  )
-}
-
-function ShopifyStatusBadge({ status }: { status: string | null }) {
-  const { label, badgeClass } = formatPosStockShopifyStatus(status)
-  return (
-    <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${badgeClass}`}>{label}</span>
   )
 }
 
