@@ -30,6 +30,7 @@ function toInput(item: PosStockItem | null): PosStockInput {
       name: '',
       sku: '',
       barcode: '',
+      brand: '',
       category: '',
       product_type: '',
       size: '',
@@ -45,6 +46,7 @@ function toInput(item: PosStockItem | null): PosStockInput {
     name: item.name,
     sku: item.sku,
     barcode: item.barcode,
+    brand: item.brand,
     category: item.category,
     product_type: item.product_type,
     size: item.size,
@@ -73,6 +75,7 @@ export default function PosStockEntryForm({
       name: String(form.get('name') ?? ''),
       sku: String(form.get('sku') ?? ''),
       barcode: String(form.get('barcode') ?? ''),
+      brand: String(form.get('brand') ?? ''),
       category: String(form.get('category') ?? ''),
       product_type: String(form.get('product_type') ?? ''),
       size: String(form.get('size') ?? ''),
@@ -122,6 +125,12 @@ export default function PosStockEntryForm({
                   Barcode
                 </label>
                 <input id="pos-stock-barcode" name="barcode" defaultValue={defaults.barcode} className={fieldClass} />
+              </div>
+              <div>
+                <label htmlFor="pos-stock-brand" className={labelClass}>
+                  Brand
+                </label>
+                <input id="pos-stock-brand" name="brand" defaultValue={defaults.brand} className={fieldClass} />
               </div>
               <div>
                 <label htmlFor="pos-stock-category" className={labelClass}>

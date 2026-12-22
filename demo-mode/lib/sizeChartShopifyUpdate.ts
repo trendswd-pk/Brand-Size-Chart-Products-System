@@ -1,4 +1,5 @@
 import { SIZE_CHART_STATUS, updateSizeChartStatus } from '@/lib/sizeCharts'
+import { requireDemoShopifyStore } from '@/lib/connectedShopifyStoresClient'
 
 export type UpdateSizeChartOnShopifyInput = {
   sizeChartId: string
@@ -6,6 +7,7 @@ export type UpdateSizeChartOnShopifyInput = {
   productIds: string[]
   sizeChartImageBase64: string
   sizeChartImageFilename?: string
+  storeId: string
 }
 
 export type UpdateSizeChartOnShopifyResult = {
@@ -15,6 +17,8 @@ export type UpdateSizeChartOnShopifyResult = {
   failed: Array<{ productId: string; error: string }>
   sizeChartStatus: string | null
   imageUrl: string | null
+  storeName?: string
+  storeDomain?: string
   demo?: true
 }
 
@@ -31,6 +35,7 @@ export async function updateSizeChartOnShopifyProducts(
   if (!String(input.sizeChartImageBase64 ?? '').trim()) {
     throw new Error('Size chart image is required.')
   }
+  const store = requireDemoShopifyStore(input.storeId)
 
   await updateSizeChartStatus(input.sizeChartId, input.category, SIZE_CHART_STATUS.updated)
 
@@ -41,6 +46,8 @@ export async function updateSizeChartOnShopifyProducts(
     failed: [],
     sizeChartStatus: SIZE_CHART_STATUS.updated,
     imageUrl: 'https://cdn.shopify.com/demo-size-chart.png',
+    storeName: store.shop_name || store.domain,
+    storeDomain: store.domain,
     demo: true,
   }
 }

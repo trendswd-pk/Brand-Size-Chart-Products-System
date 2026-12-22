@@ -7,8 +7,14 @@ import {
   type ShopifyProductStatus,
   type ShopifySkuIndex,
 } from '@/lib/shopify'
+import { brandMatchesShopifyVendor } from '@/lib/shopifyBrandMatch'
 import type { PosStockShopifyStatus } from '@/lib/posStockShopify'
 import { applyStrStockShopifyStatuses } from '@/lib/strStockServer'
+import { attachPosBrandsToStrRows } from '@/lib/strStockBrand'
+import { groupRowsByBrandStore } from '@/lib/posStockBrandStores'
+import { shopifyStoreErrorStatus } from '@/lib/shopifyStoreAction'
+import { runWithShopifyStoreDomain } from '@/lib/shopifyStoreContext'
+import { listShopifyStoresServer } from '@/lib/shopifyStoresServer'
 import { getSupabaseAdmin } from '@/lib/supabase-server'
 
 export const maxDuration = 300
@@ -52,11 +58,14 @@ function mapShopifyStatus(productStatus: ShopifyProductStatus): PosStockShopifyS
   return 'on_shopify'
 }
 
-function resolveStatus(sku: string, shopifySkus: ShopifySkuIndex): PosStockShopifyStatus {
+function resolveStatus(sku: string, brand: string, shopifySkus: ShopifySkuIndex): PosStockShopifyStatus {
   const key = normalizeShopifySku(sku)
   if (!key) return 'no_sku'
   const info = shopifySkus.get(key)
   if (!info) return 'not_on_shopify'
+  if (brand.trim() && info.vendor && !brandMatchesShopifyVendor(brand, info.vendor)) {
+    return 'brand_mismatch'
+  }
   return mapShopifyStatus(info.productStatus)
 }
 
@@ -135,8 +144,13 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const shopifySkus = await fetchAllShopifySkus()
-    const rows = await fetchStrRows(ids)
+    const stores = await listShopifyStoresServer()
+    if (stores.length === 0) {
+      throw new Error('Connect a Shopify store in Settings → Shopify Stores first.')
+    }
+
+    const rows = await attachPosBrandsToStrRows(await fetchStrRows(ids))
+    const { groups, unmatched } = groupRowsByBrandStore(rows, stores)
     const checkedAt = new Date().toISOString()
 
     let onShopify = 0
@@ -144,34 +158,62 @@ export async function POST(request: NextRequest) {
     let noSku = 0
     let draftOnShopify = 0
     let archivedOnShopify = 0
+    let brandMismatch = 0
+    let shopifySkuCount = 0
+    const updates: Array<{
+      id: string
+      shopify_status: PosStockShopifyStatus
+      shopify_quantity: number | null
+      shopify_admin_url: string | null
+      shopify_checked_at: string
+    }> = []
+    const storeSummaries: Array<{ storeName: string; storeDomain: string; checked: number; brands: string[] }> = []
 
-    const updates = rows.map((row) => {
-      const shopify_status = resolveStatus(String(row.sku ?? ''), shopifySkus)
-      switch (shopify_status) {
-        case 'on_shopify':
-          onShopify++
-          break
-        case 'not_on_shopify':
-          notOnShopify++
-          break
-        case 'no_sku':
-          noSku++
-          break
-        case 'draft_on_shopify':
-          draftOnShopify++
-          break
-        case 'archived_on_shopify':
-          archivedOnShopify++
-          break
+    for (const group of groups) {
+      const shopifySkus = await runWithShopifyStoreDomain(group.store.domain, () => fetchAllShopifySkus())
+      shopifySkuCount += shopifySkus.size
+      const brands = [...new Set(group.rows.map((row) => String(row.brand ?? '').trim()).filter(Boolean))]
+
+      for (const row of group.rows) {
+        const sku = String(row.sku ?? '')
+        const brand = String(row.brand ?? '')
+        const shopify_status = resolveStatus(sku, brand, shopifySkus)
+        switch (shopify_status) {
+          case 'on_shopify':
+            onShopify++
+            break
+          case 'not_on_shopify':
+            notOnShopify++
+            break
+          case 'no_sku':
+            noSku++
+            break
+          case 'draft_on_shopify':
+            draftOnShopify++
+            break
+          case 'archived_on_shopify':
+            archivedOnShopify++
+            break
+          case 'brand_mismatch':
+            brandMismatch++
+            break
+        }
+        updates.push({
+          id: row.id,
+          shopify_status,
+          shopify_quantity: resolveShopifyQuantity(sku, shopifySkus, shopify_status),
+          shopify_admin_url: resolveShopifyAdminUrl(sku, shopifySkus, shopify_status),
+          shopify_checked_at: checkedAt,
+        })
       }
-      return {
-        id: row.id,
-        shopify_status,
-        shopify_quantity: resolveShopifyQuantity(String(row.sku ?? ''), shopifySkus, shopify_status),
-        shopify_admin_url: resolveShopifyAdminUrl(String(row.sku ?? ''), shopifySkus, shopify_status),
-        shopify_checked_at: checkedAt,
-      }
-    })
+
+      storeSummaries.push({
+        storeName: group.store.shop_name || group.store.domain,
+        storeDomain: group.store.domain,
+        checked: group.rows.length,
+        brands,
+      })
+    }
 
     await applyStrStockShopifyStatuses(updates)
 
@@ -183,15 +225,17 @@ export async function POST(request: NextRequest) {
         noSku,
         draftOnShopify,
         archivedOnShopify,
-        shopifySkuCount: shopifySkus.size,
+        brandMismatch,
+        skippedUnmatchedBrand: unmatched.length,
+        shopifySkuCount,
         updates,
+        stores: storeSummaries,
+        storeName: storeSummaries.map((entry) => entry.storeName).join(', '),
       },
       { headers: NO_STORE_HEADERS }
     )
   } catch (err) {
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : 'Shopify verification failed.' },
-      { status: 500, headers: NO_STORE_HEADERS }
-    )
+    const message = err instanceof Error ? err.message : 'Shopify verification failed.'
+    return NextResponse.json({ error: message }, { status: shopifyStoreErrorStatus(message), headers: NO_STORE_HEADERS })
   }
 }

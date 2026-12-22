@@ -68,6 +68,7 @@ CROSS JOIN (
     ('settings'),
     ('settings-variants'),
     ('settings-measurements'),
+    ('settings-shopify-stores'),
     ('settings-users-access')
 ) AS p(page_key)
 WHERE u.email = 'admin@admin.com'
@@ -287,6 +288,7 @@ CREATE TABLE IF NOT EXISTS public.pos_stock (
   name text NOT NULL,
   sku text,
   barcode text,
+  brand text,
   category text,
   product_type text,
   size text,
@@ -308,6 +310,7 @@ CREATE TABLE IF NOT EXISTS public.pos_stock (
 CREATE INDEX IF NOT EXISTS idx_pos_stock_name ON public.pos_stock (name);
 CREATE INDEX IF NOT EXISTS idx_pos_stock_sku ON public.pos_stock (sku);
 CREATE INDEX IF NOT EXISTS idx_pos_stock_barcode ON public.pos_stock (barcode);
+CREATE INDEX IF NOT EXISTS idx_pos_stock_brand ON public.pos_stock (brand);
 CREATE INDEX IF NOT EXISTS idx_pos_stock_category ON public.pos_stock (category);
 CREATE INDEX IF NOT EXISTS idx_pos_stock_updated ON public.pos_stock (updated_at DESC);
 CREATE INDEX IF NOT EXISTS idx_pos_stock_shopify_status ON public.pos_stock (shopify_status);
@@ -336,6 +339,25 @@ CREATE INDEX IF NOT EXISTS idx_str_stock_shopify_status ON public.str_stock (sho
 ALTER TABLE public.str_stock ADD COLUMN IF NOT EXISTS shopify_quantity integer;
 ALTER TABLE public.str_stock ADD COLUMN IF NOT EXISTS shopify_admin_url text;
 CREATE INDEX IF NOT EXISTS idx_str_stock_shopify_quantity ON public.str_stock (shopify_quantity);
+
+-- -----------------------------------------------------------------------------
+-- 6d. Connected Shopify stores (Settings → Shopify Stores)
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.shopify_stores (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  domain text NOT NULL,
+  shop_name text NOT NULL DEFAULT '',
+  is_default boolean NOT NULL DEFAULT false,
+  last_verified_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT shopify_stores_domain_unique UNIQUE (domain)
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_shopify_stores_one_default
+  ON public.shopify_stores (is_default)
+  WHERE is_default = true;
+CREATE INDEX IF NOT EXISTS idx_shopify_stores_domain ON public.shopify_stores (domain);
 
 -- -----------------------------------------------------------------------------
 -- 7. Updated-at triggers
@@ -392,6 +414,35 @@ CREATE TRIGGER trg_str_stock_updated_at
   BEFORE UPDATE ON public.str_stock
   FOR EACH ROW EXECUTE FUNCTION public.set_str_stock_updated_at();
 
+CREATE OR REPLACE FUNCTION public.set_shopify_stores_updated_at()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  NEW.updated_at = now();
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_shopify_stores_updated_at ON public.shopify_stores;
+CREATE TRIGGER trg_shopify_stores_updated_at
+  BEFORE UPDATE ON public.shopify_stores
+  FOR EACH ROW EXECUTE FUNCTION public.set_shopify_stores_updated_at();
+
+CREATE OR REPLACE FUNCTION public.distinct_pos_stock_brands()
+RETURNS TABLE (brand text)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT DISTINCT btrim(p.brand) AS brand
+  FROM public.pos_stock p
+  WHERE p.brand IS NOT NULL
+    AND btrim(p.brand) <> ''
+  ORDER BY 1;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.distinct_pos_stock_brands() TO service_role;
+
 -- Bulk update helper for POS Stock CSV import (large batches).
 CREATE OR REPLACE FUNCTION public.bulk_update_pos_stock(rows jsonb)
 RETURNS integer
@@ -408,6 +459,7 @@ BEGIN
     name = COALESCE(NULLIF(r->>'name', ''), p.name),
     sku = COALESCE(r->>'sku', ''),
     barcode = COALESCE(r->>'barcode', ''),
+    brand = COALESCE(r->>'brand', ''),
     category = COALESCE(r->>'category', ''),
     product_type = COALESCE(r->>'product_type', ''),
     size = COALESCE(r->>'size', ''),
@@ -478,6 +530,9 @@ END $$;
 
 CREATE INDEX IF NOT EXISTS idx_product_details_size_chart_id ON public.product_details (size_chart_id);
 
+ALTER TABLE public.pos_stock ADD COLUMN IF NOT EXISTS brand text;
+CREATE INDEX IF NOT EXISTS idx_pos_stock_brand ON public.pos_stock (brand);
+
 ALTER TABLE public.pos_stock ADD COLUMN IF NOT EXISTS shopify_status text;
 ALTER TABLE public.pos_stock ADD COLUMN IF NOT EXISTS shopify_quantity integer;
 ALTER TABLE public.pos_stock ADD COLUMN IF NOT EXISTS shopify_available_quantity integer;
@@ -508,6 +563,7 @@ CREATE TABLE IF NOT EXISTS public.pos_stock (
   name text NOT NULL,
   sku text,
   barcode text,
+  brand text,
   category text,
   product_type text,
   size text,
@@ -641,6 +697,16 @@ CREATE POLICY "Allow anon update str_stock" ON public.str_stock FOR UPDATE TO an
 DROP POLICY IF EXISTS "Allow anon delete str_stock" ON public.str_stock;
 CREATE POLICY "Allow anon delete str_stock" ON public.str_stock FOR DELETE TO anon USING (true);
 
+ALTER TABLE public.shopify_stores ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Allow anon read shopify_stores" ON public.shopify_stores;
+CREATE POLICY "Allow anon read shopify_stores" ON public.shopify_stores FOR SELECT TO anon USING (true);
+DROP POLICY IF EXISTS "Allow anon insert shopify_stores" ON public.shopify_stores;
+CREATE POLICY "Allow anon insert shopify_stores" ON public.shopify_stores FOR INSERT TO anon WITH CHECK (true);
+DROP POLICY IF EXISTS "Allow anon update shopify_stores" ON public.shopify_stores;
+CREATE POLICY "Allow anon update shopify_stores" ON public.shopify_stores FOR UPDATE TO anon USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS "Allow anon delete shopify_stores" ON public.shopify_stores;
+CREATE POLICY "Allow anon delete shopify_stores" ON public.shopify_stores FOR DELETE TO anon USING (true);
+
 DROP POLICY IF EXISTS "Allow anon read size_charts" ON public.size_charts;
 CREATE POLICY "Allow anon read size_charts" ON public.size_charts FOR SELECT TO anon USING (true);
 DROP POLICY IF EXISTS "Allow anon insert size_charts" ON public.size_charts;
@@ -669,6 +735,7 @@ GRANT ALL ON public.dupatta_measurements TO anon, service_role;
 GRANT ALL ON public.product_details TO anon, service_role;
 GRANT ALL ON public.pos_stock TO anon, service_role;
 GRANT ALL ON public.str_stock TO anon, service_role;
+GRANT ALL ON public.shopify_stores TO anon, service_role;
 GRANT ALL ON public.size_charts TO anon, service_role;
 
 -- -----------------------------------------------------------------------------

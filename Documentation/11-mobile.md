@@ -8,13 +8,13 @@ Same permissions as desktop; layout adapts for phones.
 
 ## Screenshots
 
-![Mobile dashboard](./images/14-mobile-dashboard.png)
+![Mobile dashboard](./images/15-mobile-dashboard.png)
 
-![Mobile navigation](./images/15-mobile-nav.png)
+![Mobile navigation](./images/16-mobile-nav.png)
 
-![Mobile products](./images/16-mobile-products.png)
+![Mobile products](./images/17-mobile-products.png)
 
-![Mobile profile](./images/17-mobile-profile.png)
+![Mobile profile](./images/18-mobile-profile.png)
 
 ## What this covers
 

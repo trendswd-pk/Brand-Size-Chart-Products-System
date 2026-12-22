@@ -44,6 +44,7 @@ import {
   type StrStockInput,
   type StrStockItem,
 } from '@/lib/strStock'
+import PosBrandPickModal from '@/components/pos-stock/PosBrandPickModal'
 import {
   DEFAULT_SIZE_CHART_PAGE_SIZE,
   SIZE_CHART_STICKY_ACTION_WIDTH_PX,
@@ -78,7 +79,7 @@ const mobileCardClass =
 const mobileFieldLabelClass =
   'text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400'
 
-type ShopifyStatusFilter = 'all' | 'on_shopify' | 'not_on_shopify' | 'no_sku' | 'unchecked'
+type ShopifyStatusFilter = 'all' | 'on_shopify' | 'not_on_shopify' | 'brand_mismatch' | 'no_sku' | 'unchecked'
 
 type ListFilters = {
   shopifyStatus: ShopifyStatusFilter
@@ -119,6 +120,7 @@ export default function StrStockPageClient() {
   const [pushingStock, setPushingStock] = useState(false)
   /** Enables Push Stock after Verify Shopify succeeds (also inferred from synced rows). */
   const [shopifyVerified, setShopifyVerified] = useState(false)
+  const [pushBrandPickOpen, setPushBrandPickOpen] = useState(false)
   const [importProgress, setImportProgress] = useState<{ done: number; total: number } | null>(null)
 
   const [actionRowId, setActionRowId] = useState<string | null>(null)
@@ -392,10 +394,16 @@ export default function StrStockPageClient() {
     setMessage(null)
     setFormError(null)
     try {
-      const result = await verifyStrStockWithShopify(ids ? { ids } : undefined)
+      const result = await verifyStrStockWithShopify({ ...(ids ? { ids } : {}) })
       setShopifyVerified(true)
+      const extra = [
+        result.brandMismatch > 0 ? `Brand mismatch ${result.brandMismatch}` : '',
+        result.skippedUnmatchedBrand > 0 ? `Skipped unmatched Brand ${result.skippedUnmatchedBrand}` : '',
+      ].filter(Boolean)
       setMessage(
-        `Verified ${result.checked}: On Shopify ${result.onShopify}, Draft ${result.draftOnShopify}, Archived ${result.archivedOnShopify}, Not on Shopify ${result.notOnShopify}, No SKU ${result.noSku}.`
+        `Verified ${result.checked} by Brand: On Shopify ${result.onShopify}, Draft ${result.draftOnShopify}, Archived ${result.archivedOnShopify}, Not on Shopify ${result.notOnShopify}, No SKU ${result.noSku}${
+          extra.length ? `, ${extra.join(', ')}` : ''
+        }.`
       )
       await reload({ silent: true })
     } catch (err) {
@@ -405,7 +413,7 @@ export default function StrStockPageClient() {
     }
   }
 
-  const pushStock = async (ids?: string[]) => {
+  const pushStock = async (brand: string, ids?: string[]) => {
     if (!shopifyVerified) {
       setFormError('Run Verify Shopify first, then Push Stock.')
       return
@@ -414,15 +422,16 @@ export default function StrStockPageClient() {
     setMessage(null)
     setFormError(null)
     try {
-      const result = await pushStrStockToShopify(ids ? { ids } : undefined)
+      const result = await pushStrStockToShopify({ brand, ...(ids ? { ids } : {}) })
       const skips = [
         result.skippedNotVerified ? `${result.skippedNotVerified} not verified` : null,
         result.skippedNotOnShopify ? `${result.skippedNotOnShopify} not on Shopify` : null,
         result.skippedZeroQty ? `${result.skippedZeroQty} zero qty` : null,
         result.skippedNoSku ? `${result.skippedNoSku} no SKU` : null,
+        result.skippedUnmatchedBrand ? `${result.skippedUnmatchedBrand} unmatched Brand` : null,
       ].filter(Boolean)
       setMessage(
-        `Pushed stock for ${result.skusPushed} SKU(s) (${result.updated} row(s)): Received Quantity added onto Shopify Available.${
+        `Pushed ${brand} stock for ${result.skusPushed} SKU(s) (${result.updated} row(s)): Received Quantity added onto Shopify Available.${
           skips.length ? ` Skipped: ${skips.join(', ')}.` : ''
         }`
       )
@@ -478,7 +487,7 @@ export default function StrStockPageClient() {
   }
 
   const actionRow = actionRowId ? items.find((row) => row.id === actionRowId) ?? null : null
-  const tableColSpan = showActions ? 6 : 5
+  const tableColSpan = showActions ? 7 : 6
 
   const stickySkuHeaderClass =
     'sticky left-0 z-[30] bg-primary-700 px-4 py-4 text-left text-xs font-semibold uppercase tracking-wider truncate shadow-[2px_0_6px_-2px_rgba(0,0,0,0.2)]'
@@ -646,7 +655,7 @@ export default function StrStockPageClient() {
                     role="menuitem"
                     disabled={pushStockDisabled}
                     className={actionsMenuItemClass}
-                    onClick={() => runToolbarAction(() => void pushStock())}
+                    onClick={() => runToolbarAction(() => setPushBrandPickOpen(true))}
                     title={
                       shopifyVerified
                         ? 'Adds Received Quantity onto current Shopify Available (Active / Draft / Archived)'
@@ -804,6 +813,10 @@ export default function StrStockPageClient() {
               </div>
               <div className="grid grid-cols-2 gap-x-4 gap-y-3">
                 <div>
+                  <p className={mobileFieldLabelClass}>Brand</p>
+                  <p className="mt-0.5 text-sm text-gray-800 dark:text-gray-200">{row.brand || '—'}</p>
+                </div>
+                <div>
                   <p className={mobileFieldLabelClass}>Barcode</p>
                   <p className="mt-0.5 text-sm text-gray-800 dark:text-gray-200">{row.barcode || '—'}</p>
                 </div>
@@ -852,6 +865,12 @@ export default function StrStockPageClient() {
                     }}
                   >
                     SKU
+                  </th>
+                  <th
+                    scope="col"
+                    className="min-w-[8rem] px-4 py-4 text-left text-xs font-semibold uppercase tracking-wider whitespace-nowrap"
+                  >
+                    Brand
                   </th>
                   <th
                     scope="col"
@@ -944,6 +963,9 @@ export default function StrStockPageClient() {
                           </span>
                         )}
                       </td>
+                      <td className="min-w-[8rem] whitespace-nowrap px-4 py-3 text-sm text-gray-700 dark:text-gray-300">
+                        {row.brand || '—'}
+                      </td>
                       <td
                         className="whitespace-nowrap px-4 py-3 text-sm text-gray-700 dark:text-gray-300"
                         style={{
@@ -1028,6 +1050,7 @@ export default function StrStockPageClient() {
                 <option value="all">All</option>
                 <option value="on_shopify">On Shopify</option>
                 <option value="not_on_shopify">Not on Shopify</option>
+                <option value="brand_mismatch">Brand mismatch</option>
                 <option value="no_sku">No SKU</option>
                 <option value="unchecked">Not checked</option>
               </select>
@@ -1083,7 +1106,7 @@ export default function StrStockPageClient() {
                   }
                   onClick={() => {
                     closeActionDropdown()
-                    void pushStock([actionRow.id])
+                    void pushStock(actionRow.brand, [actionRow.id])
                   }}
                 >
                   <UploadCloud className="h-4 w-4 shrink-0" aria-hidden />
@@ -1224,6 +1247,20 @@ export default function StrStockPageClient() {
             document.body
           )
         : null}
+
+      <PosBrandPickModal
+        open={pushBrandPickOpen}
+        title="Push Stock"
+        description="Select the Brand to push. Only STR items with that Brand have Received Quantity added on the matching connected Shopify store."
+        disabled={shopifyToolbarBusy}
+        onClose={() => {
+          if (!shopifyToolbarBusy) setPushBrandPickOpen(false)
+        }}
+        onPick={(brand) => {
+          setPushBrandPickOpen(false)
+          void pushStock(brand)
+        }}
+      />
     </div>
   )
 }

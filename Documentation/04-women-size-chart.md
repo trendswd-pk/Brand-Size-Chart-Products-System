@@ -10,6 +10,8 @@ Users with **Women Size Chart** view permission. Editing requires edit rights.
 
 ![Women Size Chart list](./images/05-women-size-chart.png)
 
+![Update at Shopify store picker](./images/20-women-size-chart-shopify-store.png)
+
 ## What this page does
 
 Lists women garment size charts by article code. You can search, filter by status, add or edit charts, review measurements, export PNG charts, and push a chart image to selected Shopify products.
@@ -27,7 +29,7 @@ Lists women garment size charts by article code. You can search, filter by statu
 2. Select **Add** to create a chart (choose garments, sizes, and measurements).
 3. Open a row to review details or edit.
 4. Export PNG when the chart is ready for sharing.
-5. Use **Update at Shopify** to pick Shopify products and save the chart PNG to metafield `custom.products_size_chart`.
+5. Use **Update at Shopify**, select a connected store, then pick Shopify products on that store and save the chart PNG to metafield `custom.products_size_chart`.
 
 ## Status workflow
 

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getCookieName, verifySession } from '@/lib/auth'
 import { fetchShopifyProductOptions } from '@/lib/shopifyProducts'
+import { shopifyStoreErrorStatus, withConnectedShopifyStore } from '@/lib/shopifyStoreAction'
 import { getSupabaseAdmin } from '@/lib/supabase-server'
 
 export const maxDuration = 60
@@ -41,13 +42,17 @@ export async function GET(request: NextRequest) {
   if (!(await canAccessSizeCharts(session.userId, session.role))) return forbidden()
 
   const q = request.nextUrl.searchParams.get('q')?.trim() ?? ''
+  const storeId = request.nextUrl.searchParams.get('storeId')?.trim() ?? ''
+  if (!storeId) {
+    return NextResponse.json({ error: 'Select a connected Shopify store.' }, { status: 400, headers: NO_STORE_HEADERS })
+  }
 
   try {
-    const products = await fetchShopifyProductOptions(q)
+    const { result: products } = await withConnectedShopifyStore(storeId, () => fetchShopifyProductOptions(q))
     return NextResponse.json({ products }, { headers: NO_STORE_HEADERS })
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Failed to load Shopify products.'
-    const status = /access denied|ACCESS_DENIED/i.test(message) ? 403 : 500
+    const status = /access denied|ACCESS_DENIED/i.test(message) ? 403 : shopifyStoreErrorStatus(message)
     return NextResponse.json(
       {
         error: /access denied|ACCESS_DENIED/i.test(message)

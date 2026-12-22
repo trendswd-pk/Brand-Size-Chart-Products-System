@@ -10,7 +10,7 @@ Users with **Dashboard** view permission (all demo roles).
 
 ![Dashboard](./images/02-dashboard.png)
 
-![Navigation drawer](./images/13-sidebar-open.png)
+![Navigation drawer](./images/14-sidebar-open.png)
 
 ## What this page does
 

@@ -2,7 +2,7 @@ import { getSupabaseAdmin } from '@/lib/supabase-server'
 import type { PosStockItem } from '@/lib/posStock'
 
 const POS_STOCK_SELECT =
-  'id, name, sku, barcode, category, product_type, size, color, stuff, quantity, base_price, discount_percent, sale_price, shopify_status, shopify_quantity, shopify_available_quantity, shopify_committed_quantity, shopify_checked_at, created_at, updated_at'
+  'id, name, sku, barcode, brand, category, product_type, size, color, stuff, quantity, base_price, discount_percent, sale_price, shopify_status, shopify_quantity, shopify_available_quantity, shopify_committed_quantity, shopify_checked_at, created_at, updated_at'
 
 /**
  * PostgREST / Supabase default max rows per request is 1000.
@@ -26,6 +26,7 @@ function rowToPosStockItem(row: Record<string, unknown>): PosStockItem {
     name: parseOptionalText(row.name),
     sku: parseOptionalText(row.sku),
     barcode: parseOptionalText(row.barcode),
+    brand: parseOptionalText(row.brand),
     category: parseOptionalText(row.category),
     product_type: parseOptionalText(row.product_type),
     size: parseOptionalText(row.size),
@@ -77,7 +78,7 @@ export const MAX_POS_STOCK_LIST_PAGE_SIZE = 50
 export const MAX_POS_STOCK_BATCH_PAGE_SIZE = 1000
 export const POS_STOCK_SEARCH_DEBOUNCE_MS = 500
 
-export type PosStockShopifyStatusFilter = 'all' | 'on_shopify' | 'not_on_shopify' | 'no_sku' | 'unchecked'
+export type PosStockShopifyStatusFilter = 'all' | 'on_shopify' | 'not_on_shopify' | 'brand_mismatch' | 'no_sku' | 'unchecked'
 
 export type PosStockListFiltersInput = {
   shopifyStatus?: PosStockShopifyStatusFilter
@@ -118,6 +119,7 @@ const POS_STOCK_SEARCH_COLUMNS = [
   'name',
   'sku',
   'barcode',
+  'brand',
   'category',
   'product_type',
   'size',
@@ -129,6 +131,7 @@ const POS_STOCK_DB_COLUMN_BY_KEY: Record<string, string> = {
   name: 'name',
   sku: 'sku',
   barcode: 'barcode',
+  brand: 'brand',
   category: 'category',
   product_type: 'product_type',
   size: 'size',
@@ -536,6 +539,7 @@ export type PosStockWritePayload = {
   name: string
   sku: string
   barcode: string
+  brand: string
   category: string
   product_type: string
   size: string
@@ -571,6 +575,7 @@ async function bulkUpdatePosStockRows(
         name: row.name,
         sku: row.sku,
         barcode: row.barcode,
+        brand: row.brand,
         category: row.category,
         product_type: row.product_type,
         size: row.size,

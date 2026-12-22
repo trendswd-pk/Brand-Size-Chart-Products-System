@@ -1,6 +1,9 @@
 import { parseCollectionHandles, type ProductDetail } from '@/lib/productDetails'
 import type { ProductVariantRow } from '@/lib/productVariants'
 import { getShopifyAccessToken } from '@/lib/shopify'
+import { getResolvedShopifyStoreDomainSync } from '@/lib/shopifyStores'
+import { getShopifyStoreContextDomain } from '@/lib/shopifyStoreContext'
+import { resolveShopifyStoreDomain } from '@/lib/shopifyStoresServer'
 import {
   formatShopifyExportPrice,
   productHasShopifySizeOption,
@@ -143,6 +146,8 @@ export type ShopifyProductCreateResult = {
   publicationsWarning?: string
   productStatus?: string
   sizeChartStatus?: string | null
+  storeName?: string
+  storeDomain?: string
 }
 
 type CollectionByHandleResponse = {
@@ -172,16 +177,10 @@ type PublishablePublishResponse = {
   }
 }
 
-let cachedPrimaryLocationId: string | null = null
-
-function getShopifyStoreDomain(): string {
-  const store = process.env.SHOPIFY_STORE_DOMAIN?.trim()
-  if (!store) throw new Error('SHOPIFY_STORE_DOMAIN is not configured.')
-  return store.replace(/^https?:\/\//, '').replace(/\/$/, '')
-}
+const cachedPrimaryLocationIdByStore = new Map<string, string>()
 
 async function runShopifyGraphql<T>(query: string, variables?: Record<string, unknown>): Promise<T> {
-  const store = getShopifyStoreDomain()
+  const store = await resolveShopifyStoreDomain()
   const token = await getShopifyAccessToken()
   const res = await fetch(`https://${store}/admin/api/${SHOPIFY_API_VERSION}/graphql.json`, {
     method: 'POST',
@@ -213,7 +212,7 @@ async function runShopifyGraphql<T>(query: string, variables?: Record<string, un
 }
 
 function shopifyProductAdminUrl(productId: string): string {
-  const store = getShopifyStoreDomain()
+  const store = getShopifyStoreContextDomain() || getResolvedShopifyStoreDomainSync()
   const numeric = productId.split('/').pop()
   return `https://${store}/admin/products/${numeric}`
 }
@@ -377,11 +376,13 @@ function resolveConfiguredShopifyLocationId(): string | null {
 }
 
 async function fetchPrimaryShopifyLocationId(): Promise<string> {
-  if (cachedPrimaryLocationId) return cachedPrimaryLocationId
+  const store = await resolveShopifyStoreDomain()
+  const cached = cachedPrimaryLocationIdByStore.get(store)
+  if (cached) return cached
 
   const configured = resolveConfiguredShopifyLocationId()
-  if (configured) {
-    cachedPrimaryLocationId = configured
+  if (configured && !getShopifyStoreContextDomain()) {
+    cachedPrimaryLocationIdByStore.set(store, configured)
     return configured
   }
 
@@ -389,7 +390,7 @@ async function fetchPrimaryShopifyLocationId(): Promise<string> {
     const data: PrimaryLocationResponse = await runShopifyGraphql<PrimaryLocationResponse>(PRIMARY_LOCATION_QUERY)
     const locationId = data.locations?.edges?.[0]?.node?.id
     if (!locationId) throw new Error('No Shopify location found for inventory.')
-    cachedPrimaryLocationId = locationId
+    cachedPrimaryLocationIdByStore.set(store, locationId)
     return locationId
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)

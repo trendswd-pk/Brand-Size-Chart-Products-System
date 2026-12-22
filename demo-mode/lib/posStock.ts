@@ -6,6 +6,7 @@ export type PosStockItem = {
   name: string
   sku: string
   barcode: string
+  brand: string
   category: string
   product_type: string
   size: string
@@ -28,6 +29,7 @@ export type PosStockInput = {
   name: string
   sku?: string
   barcode?: string
+  brand?: string
   category?: string
   product_type?: string
   size?: string
@@ -178,7 +180,23 @@ function removePosStockCacheItems(ids: string[]): void {
 
 function loadPosStock(userId: string): PosStockItem[] {
   ensureSeeded(userId)
-  return readJson<PosStockItem[]>(userId, 'posStock', [])
+  const items = readJson<PosStockItem[]>(userId, 'posStock', [])
+  let changed = false
+  const next = items.map((item) => {
+    const seedId = String(item.id ?? '')
+    const currentBrand = typeof item.brand === 'string' ? item.brand.trim() : ''
+    if (seedId.startsWith('seed-pos-') && (!currentBrand || currentBrand === 'Trends WD')) {
+      changed = true
+      const outlet = seedId === 'seed-pos-4' || seedId === 'seed-pos-6' || seedId === 'seed-pos-8'
+      return { ...item, brand: outlet ? 'Trends WD Outlet' : 'Trends WD Main' }
+    }
+    if (typeof item.brand === 'string' && item.brand.trim()) return item
+    if (typeof item.brand === 'string') return item
+    changed = true
+    return { ...item, brand: '' }
+  })
+  if (changed) writeJson(userId, 'posStock', next)
+  return next
 }
 
 function savePosStock(userId: string, items: PosStockItem[]): void {
@@ -216,6 +234,7 @@ function rowToPosStockItem(row: Record<string, unknown>): PosStockItem {
     name: parseOptionalText(row.name),
     sku: parseOptionalText(row.sku),
     barcode: parseOptionalText(row.barcode),
+    brand: parseOptionalText(row.brand),
     category: parseOptionalText(row.category),
     product_type: parseOptionalText(row.product_type),
     size: parseOptionalText(row.size),
@@ -255,6 +274,7 @@ function buildPayload(input: PosStockInput) {
     name,
     sku: parseOptionalText(input.sku),
     barcode: parseOptionalText(input.barcode),
+    brand: parseOptionalText(input.brand),
     category: parseOptionalText(input.category),
     product_type: parseOptionalText(input.product_type),
     size: parseOptionalText(input.size),
@@ -280,7 +300,7 @@ export const DEFAULT_POS_STOCK_LIST_PAGE_SIZE = 50
 export const POS_STOCK_SEARCH_DEBOUNCE_MS = 500
 
 export type PosStockListClientFilters = {
-  shopifyStatus?: 'all' | 'on_shopify' | 'not_on_shopify' | 'no_sku' | 'unchecked'
+  shopifyStatus?: 'all' | 'on_shopify' | 'not_on_shopify' | 'brand_mismatch' | 'no_sku' | 'unchecked'
   hideZeroQuantity?: boolean
   hideZeroShopifyOnHand?: boolean
   hideZeroShopifyAvailable?: boolean
@@ -330,7 +350,7 @@ function demoFilterPosStockItems(
       if (row.quantity - row.shopify_committed_quantity === 0) return false
     }
     if (q) {
-      const hay = [row.name, row.sku, row.barcode, row.category, row.product_type, row.size, row.color, row.stuff]
+      const hay = [row.name, row.sku, row.barcode, row.brand, row.category, row.product_type, row.size, row.color, row.stuff]
         .join(' ')
         .toLowerCase()
       if (!hay.includes(q)) return false

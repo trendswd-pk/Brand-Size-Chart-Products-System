@@ -1,3 +1,9 @@
+import {
+  getResolvedShopifyStoreDomainSync,
+} from '@/lib/shopifyStores'
+import { getShopifyStoreContextDomain } from '@/lib/shopifyStoreContext'
+import { resolveShopifyStoreDomain } from '@/lib/shopifyStoresServer'
+
 const SHOPIFY_API_VERSION = '2024-10'
 
 export type ShopifyProductStatus = 'ACTIVE' | 'DRAFT' | 'ARCHIVED'
@@ -7,6 +13,7 @@ export type ShopifyVariantInfo = {
   onHandQuantity: number
   availableQuantity: number
   committedQuantity: number
+  vendor: string
   /** GraphQL GIDs — used to build Admin variant URLs. */
   productId: string | null
   variantId: string | null
@@ -27,7 +34,7 @@ export function shopifyVariantAdminUrl(
     ?.trim()
   if (!productNumeric || !variantNumeric) return null
   try {
-    const store = getShopifyStoreDomain()
+    const store = getShopifyStoreContextDomain() || getResolvedShopifyStoreDomainSync()
     return `https://${store}/admin/products/${productNumeric}/variants/${variantNumeric}`
   } catch {
     return null
@@ -35,12 +42,6 @@ export function shopifyVariantAdminUrl(
 }
 
 export type ShopifySkuIndex = Map<string, ShopifyVariantInfo>
-
-function getShopifyStoreDomain(): string {
-  const store = process.env.SHOPIFY_STORE_DOMAIN?.trim()
-  if (!store) throw new Error('SHOPIFY_STORE_DOMAIN is not configured.')
-  return store.replace(/^https?:\/\//, '').replace(/\/$/, '')
-}
 
 export type ShopifyAccessTokenInfo = {
   token: string
@@ -56,14 +57,13 @@ function parseShopifyScopeList(raw: unknown): string[] {
 }
 
 export async function getShopifyAccessTokenInfo(): Promise<ShopifyAccessTokenInfo> {
-  const adminToken = process.env.SHOPIFY_ADMIN_ACCESS_TOKEN?.trim()
-  if (adminToken) return { token: adminToken, scopes: null }
-
-  const store = getShopifyStoreDomain()
+  const store = await resolveShopifyStoreDomain()
   const clientId = process.env.SHOPIFY_CLIENT_ID?.trim()
   const clientSecret = process.env.SHOPIFY_CLIENT_SECRET?.trim()
 
   if (!clientId || !clientSecret) {
+    const adminToken = process.env.SHOPIFY_ADMIN_ACCESS_TOKEN?.trim()
+    if (adminToken) return { token: adminToken, scopes: null }
     throw new Error(
       'Shopify credentials missing. Set SHOPIFY_CLIENT_ID and SHOPIFY_CLIENT_SECRET (or SHOPIFY_ADMIN_ACCESS_TOKEN) in .env.local / hosting env.'
     )
@@ -191,6 +191,7 @@ const VARIANTS_QUERY = `
           product {
             id
             status
+            vendor
           }
           inventoryItem {
             inventoryLevels(first: 50) {
@@ -227,7 +228,7 @@ type VariantNode = {
   id?: string | null
   sku?: string | null
   inventoryQuantity?: number | null
-  product?: { id?: string | null; status?: string | null }
+  product?: { id?: string | null; status?: string | null; vendor?: string | null }
   inventoryItem?: {
     inventoryLevels?: {
       edges?: Array<{
@@ -273,7 +274,8 @@ function mergeVariantInfo(
   availableQuantity: number,
   committedQuantity: number,
   productId: string | null,
-  variantId: string | null
+  variantId: string | null,
+  vendor: string
 ): ShopifyVariantInfo {
   if (!existing) {
     return {
@@ -281,6 +283,7 @@ function mergeVariantInfo(
       onHandQuantity,
       availableQuantity,
       committedQuantity,
+      vendor,
       productId,
       variantId,
     }
@@ -290,6 +293,7 @@ function mergeVariantInfo(
     onHandQuantity: existing.onHandQuantity + onHandQuantity,
     availableQuantity: existing.availableQuantity + availableQuantity,
     committedQuantity: existing.committedQuantity + committedQuantity,
+    vendor: existing.vendor || vendor,
     productId: existing.productId || productId,
     variantId: existing.variantId || variantId,
   }
@@ -317,7 +321,7 @@ type VariantsResponse = {
 export async function fetchAllShopifySkus(
   onProgress?: (fetched: number) => void
 ): Promise<ShopifySkuIndex> {
-  const store = getShopifyStoreDomain()
+  const store = await resolveShopifyStoreDomain()
   const token = await getShopifyAccessToken()
   const index: ShopifySkuIndex = new Map()
   let cursor: string | null = null
@@ -356,6 +360,7 @@ export async function fetchAllShopifySkus(
       const { onHandQuantity, availableQuantity, committedQuantity } = extractInventoryQuantities(edge.node)
       const productId = edge.node?.product?.id ? String(edge.node.product.id) : null
       const variantId = edge.node?.id ? String(edge.node.id) : null
+      const vendor = String(edge.node?.product?.vendor ?? '').trim()
       index.set(
         sku,
         mergeVariantInfo(
@@ -365,7 +370,8 @@ export async function fetchAllShopifySkus(
           availableQuantity,
           committedQuantity,
           productId,
-          variantId
+          variantId,
+          vendor
         )
       )
     }

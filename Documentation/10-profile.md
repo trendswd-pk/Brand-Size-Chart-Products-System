@@ -8,7 +8,7 @@ Signed-in users (under Settings permission). Business name and logo editing is A
 
 ## Screenshot
 
-![Profile](./images/12-profile.png)
+![Profile](./images/13-profile.png)
 
 ## What this page does
 

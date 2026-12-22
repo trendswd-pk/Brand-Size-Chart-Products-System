@@ -6,6 +6,12 @@
 
 Users with **STR Stock** view permission (Admins always). Edit permission is required for Add, Import, and Verify Shopify. Delete permission is required for row delete.
 
+## Screenshots
+
+![STR Stock list](./images/23-str-stock.png)
+
+![STR Stock Verify Shopify store picker](./images/24-str-stock-shopify-store.png)
+
 ## What this page does
 
 STR Stock tracks store-received inventory by SKU. The toolbar matches POS Stock:
@@ -15,7 +21,7 @@ STR Stock tracks store-received inventory by SKU. The toolbar matches POS Stock:
 | **Add** | Create a row (SKU required, barcode, received quantity) |
 | **Search** | Filter by SKU or barcode |
 | **Filter** | Shopify status (On Shopify, Not on Shopify, No SKU, Not checked) |
-| **Actions** | **Verify Shopify**, **Push Stock** (enabled only after Verify; plus Received Quantity onto Shopify Available), **Import CSV**, and **Delete filtered** (clears matching search/filters or the full list) |
+| **Actions** | **Verify Shopify** and **Push Stock** (each asks for a connected store; Push is enabled only after Verify and adds Received Quantity onto that store’s Shopify Available), **Import CSV**, and **Delete filtered** (clears matching search/filters or the full list) |
 
 ### Table columns
 

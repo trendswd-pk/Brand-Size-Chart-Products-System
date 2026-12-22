@@ -2,8 +2,8 @@
 
 | Field | Value |
 |-------|--------|
-| Version | 1.0.6 |
-| Released | 2026-10-31 |
+| Version | 1.2.0 |
+| Released | 2026-12-22 |
 | Category | Web application |
 
 ## Live demo
@@ -37,6 +37,7 @@ An internal operations platform for garment **size charts**, **product catalog**
 - [STR Stock](./07-str-stock.md)
 - [Settings — Variants](./07-settings-variants.md)
 - [Settings — Measurements](./08-settings-measurements.md)
+- [Settings — Shopify Stores](./12-settings-shopify-stores.md)
 - [Settings — Users and Access](./09-settings-users-access.md)
 - [Profile](./10-profile.md)
 - [Mobile layout](./11-mobile.md)
@@ -54,10 +55,11 @@ Login
         └── Settings
               ├── Variants
               ├── Measurements
+              ├── Shopify Stores
               ├── Users and Access (Admin)
               └── Profile
 ```
 
 ## Screenshots
 
-See [Screenshot index](./images/SCREENSHOT-INDEX.md) (17 images under `./images/`).
+See [Screenshot index](./images/SCREENSHOT-INDEX.md) (24 images under `./images/`).

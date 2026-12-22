@@ -6,12 +6,15 @@ import {
   persistPosStockShopifyPatches,
   type PosStockItem,
 } from './posStock'
+import { listDemoShopifyStores, type ShopifyStoreRow } from '@/lib/shopifyStores'
+import { resolveStoreForPosBrand } from '@/lib/shopifyBrandMatch'
 
 export const POS_STOCK_SHOPIFY_STATUSES = [
   'on_shopify',
   'draft_on_shopify',
   'archived_on_shopify',
   'not_on_shopify',
+  'brand_mismatch',
   'no_sku',
 ] as const
 
@@ -33,8 +36,13 @@ export type VerifyPosStockShopifyResult = {
   noSku: number
   draftOnShopify: number
   archivedOnShopify: number
+  brandMismatch: number
+  skippedUnmatchedBrand: number
   shopifySkuCount: number
   updates: PosStockShopifyStatusUpdate[]
+  storeName?: string
+  storeDomain?: string
+  stores?: Array<{ storeName: string; storeDomain: string; checked: number; brands: string[] }>
   demo?: true
 }
 
@@ -64,6 +72,11 @@ export function formatPosStockShopifyStatus(status: string | null | undefined): 
         label: 'Not on Shopify',
         badgeClass: 'bg-red-200 text-red-950 dark:bg-red-900 dark:text-red-50',
       }
+    case 'brand_mismatch':
+      return {
+        label: 'Brand mismatch',
+        badgeClass: 'bg-orange-200 text-orange-950 dark:bg-orange-900 dark:text-orange-50',
+      }
     case 'no_sku':
       return {
         label: 'No SKU',
@@ -83,13 +96,56 @@ function filterItems(items: PosStockItem[], ids?: string[]): PosStockItem[] {
   return items.filter((item) => set.has(item.id))
 }
 
-/** Demo Mode: mock verify — keeps existing statuses or sets not_on_shopify / no_sku. */
-export async function verifyPosStockWithShopify(input?: {
+function requireDemoStores(): ShopifyStoreRow[] {
+  const stores = listDemoShopifyStores()
+  if (stores.length === 0) {
+    throw new Error('Connect a Shopify store in Settings → Shopify Stores first.')
+  }
+  return stores
+}
+
+function groupDemoItemsByBrandStore(items: PosStockItem[], stores: ShopifyStoreRow[]) {
+  const matched: PosStockItem[] = []
+  const unmatched: PosStockItem[] = []
+  const storeNames = new Set<string>()
+  const storeSummaries: Array<{ storeName: string; storeDomain: string; checked: number; brands: string[] }> = []
+  const byStore = new Map<string, { store: ShopifyStoreRow; items: PosStockItem[] }>()
+
+  for (const item of items) {
+    const store = resolveStoreForPosBrand(item.brand, stores)
+    if (!store) {
+      unmatched.push(item)
+      continue
+    }
+    const current = byStore.get(store.id) ?? { store, items: [] }
+    current.items.push(item)
+    byStore.set(store.id, current)
+  }
+
+  for (const group of byStore.values()) {
+    matched.push(...group.items)
+    storeNames.add(group.store.shop_name || group.store.domain)
+    storeSummaries.push({
+      storeName: group.store.shop_name || group.store.domain,
+      storeDomain: group.store.domain,
+      checked: group.items.length,
+      brands: [...new Set(group.items.map((item) => String(item.brand ?? '').trim()).filter(Boolean))],
+    })
+  }
+
+  return { matched, unmatched, storeNames: [...storeNames], storeSummaries }
+}
+
+/** Demo Mode: mock verify — routes each row by Brand, then keeps existing statuses or sets not_on_shopify / no_sku. */
+export async function verifyPosStockWithShopify(input: {
   ids?: string[]
-}): Promise<VerifyPosStockShopifyResult> {
-  const items = filterItems(await fetchPosStockItems({ force: true }), input?.ids)
+  storeId?: string
+} = {}): Promise<VerifyPosStockShopifyResult> {
+  const stores = requireDemoStores()
+  const items = filterItems(await fetchPosStockItems({ force: true }), input.ids)
+  const { matched, unmatched, storeNames, storeSummaries } = groupDemoItemsByBrandStore(items, stores)
   const checkedAt = new Date().toISOString()
-  const updates: PosStockShopifyStatusUpdate[] = items.map((item) => {
+  const updates: PosStockShopifyStatusUpdate[] = matched.map((item) => {
     const hasSku = Boolean(item.sku?.trim())
     const status = !hasSku
       ? 'no_sku'
@@ -125,8 +181,12 @@ export async function verifyPosStockWithShopify(input?: {
     noSku: updates.filter((u) => u.shopify_status === 'no_sku').length,
     draftOnShopify: updates.filter((u) => u.shopify_status === 'draft_on_shopify').length,
     archivedOnShopify: updates.filter((u) => u.shopify_status === 'archived_on_shopify').length,
+    brandMismatch: updates.filter((u) => u.shopify_status === 'brand_mismatch').length,
+    skippedUnmatchedBrand: unmatched.length,
     shopifySkuCount: updates.filter((u) => u.shopify_status === 'on_shopify').length,
     updates,
+    storeName: storeNames.join(', '),
+    stores: storeSummaries,
     demo: true,
   }
 }
@@ -137,21 +197,27 @@ export type PushNetQtyToShopifyResult = {
   skippedNoCommitted: number
   skippedNotOnShopify: number
   skippedNotActiveOnShopify: number
+  skippedUnmatchedBrand?: number
   updates: Array<{ id: string; shopify_available_quantity: number; shopify_checked_at: string }>
+  storeName?: string
+  storeDomain?: string
   demo?: true
 }
 
-/** Demo Mode: mock push net qty — updates local available quantity. */
-export async function pushNetQtyToShopify(input?: {
+/** Demo Mode: mock push net qty — updates local available quantity for Brand-matched rows. */
+export async function pushNetQtyToShopify(input: {
   ids?: string[]
-}): Promise<PushNetQtyToShopifyResult> {
-  const items = filterItems(await fetchPosStockItems({ force: true }), input?.ids)
+  storeId?: string
+} = {}): Promise<PushNetQtyToShopifyResult> {
+  const stores = requireDemoStores()
+  const items = filterItems(await fetchPosStockItems({ force: true }), input.ids)
+  const { matched, unmatched, storeNames } = groupDemoItemsByBrandStore(items, stores)
   const checkedAt = new Date().toISOString()
   const updates: PushNetQtyToShopifyResult['updates'] = []
   let skippedNoSku = 0
   let skippedNotOnShopify = 0
 
-  for (const item of items) {
+  for (const item of matched) {
     if (!item.sku?.trim()) {
       skippedNoSku += 1
       continue
@@ -160,7 +226,6 @@ export async function pushNetQtyToShopify(input?: {
       skippedNotOnShopify += 1
       continue
     }
-    // Active / Draft / Archived (or unchecked): overwrite Available with Net Qty.
     const available = Math.max(0, item.quantity - (item.shopify_committed_quantity ?? 0))
     updates.push({ id: item.id, shopify_available_quantity: available, shopify_checked_at: checkedAt })
   }
@@ -175,7 +240,9 @@ export async function pushNetQtyToShopify(input?: {
     skippedNoCommitted: 0,
     skippedNotOnShopify,
     skippedNotActiveOnShopify: 0,
+    skippedUnmatchedBrand: unmatched.length,
     updates,
+    storeName: storeNames.join(', '),
     demo: true,
   }
 }
@@ -188,24 +255,30 @@ export type PushVariantDetailsToShopifyResult = {
   skippedNoData: number
   skippedNotOnShopify: number
   skippedNotActiveOnShopify: number
+  skippedUnmatchedBrand?: number
   fields?: PushVariantDetailsFields
   ids: string[]
+  storeName?: string
+  storeDomain?: string
   demo?: true
 }
 
 /** Demo Mode: mock push variant details — no network. */
-export async function pushVariantDetailsToShopify(input?: {
+export async function pushVariantDetailsToShopify(input: {
   ids?: string[]
   fields?: PushVariantDetailsFields
-}): Promise<PushVariantDetailsToShopifyResult> {
-  const fields = input?.fields ?? 'all'
-  const items = filterItems(await fetchPosStockItems({ force: true }), input?.ids)
+  storeId?: string
+} = {}): Promise<PushVariantDetailsToShopifyResult> {
+  const stores = requireDemoStores()
+  const fields = input.fields ?? 'all'
+  const items = filterItems(await fetchPosStockItems({ force: true }), input.ids)
+  const { matched, unmatched, storeNames } = groupDemoItemsByBrandStore(items, stores)
   const ids: string[] = []
   let skippedNoSku = 0
   let skippedNoData = 0
   let skippedNotOnShopify = 0
 
-  for (const item of items) {
+  for (const item of matched) {
     if (!item.sku?.trim()) {
       skippedNoSku += 1
       continue
@@ -235,20 +308,24 @@ export async function pushVariantDetailsToShopify(input?: {
     skippedNoData,
     skippedNotOnShopify,
     skippedNotActiveOnShopify: 0,
+    skippedUnmatchedBrand: unmatched.length,
     fields,
     ids,
+    storeName: storeNames.join(', '),
     demo: true,
   }
 }
 
-export async function pushBarcodeToShopify(input?: {
+export async function pushBarcodeToShopify(input: {
   ids?: string[]
-}): Promise<PushVariantDetailsToShopifyResult> {
+  storeId?: string
+} = {}): Promise<PushVariantDetailsToShopifyResult> {
   return pushVariantDetailsToShopify({ ...input, fields: 'barcode' })
 }
 
-export async function pushPricesToShopify(input?: {
+export async function pushPricesToShopify(input: {
   ids?: string[]
-}): Promise<PushVariantDetailsToShopifyResult> {
+  storeId?: string
+} = {}): Promise<PushVariantDetailsToShopifyResult> {
   return pushVariantDetailsToShopify({ ...input, fields: 'prices' })
 }

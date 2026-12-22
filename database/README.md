@@ -19,6 +19,8 @@ That creates:
 | Size charts | `size_charts` |
 | Products | `product_details` |
 | POS stock | `pos_stock` |
+| STR stock | `str_stock` |
+| Shopify stores | `shopify_stores` |
 
 Default admin account (change after first login):
 

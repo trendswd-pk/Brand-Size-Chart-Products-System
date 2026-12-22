@@ -6,6 +6,12 @@
 
 Users with **STR Stock** view permission (Admins always). Edit permission is required for Add, Import, and Verify Shopify. Delete permission is required for row delete.
 
+## Screenshots
+
+![STR Stock list](./images/23-str-stock.png)
+
+![STR Stock list with Shopify actions](./images/24-str-stock-shopify-store.png)
+
 ## What this page does
 
 STR Stock tracks store-received inventory by SKU. The toolbar matches POS Stock:
@@ -14,18 +20,19 @@ STR Stock tracks store-received inventory by SKU. The toolbar matches POS Stock:
 |--------|--------|
 | **Add** | Create a row (SKU required, barcode, received quantity) |
 | **Search** | Filter by SKU or barcode |
-| **Filter** | Shopify status (On Shopify, Not on Shopify, No SKU, Not checked) |
-| **Actions** | **Verify Shopify**, **Push Stock** (enabled only after Verify; plus Received Quantity onto Shopify Available), **Import CSV**, and **Delete filtered** (clears matching search/filters or the full list) |
+| **Filter** | Shopify status (On Shopify, Not on Shopify, Brand mismatch, No SKU, Not checked) |
+| **Actions** | **Verify Shopify** checks every SKU on the connected store that matches the POS Brand for that SKU. **Push Stock** lists matching Brands first; click a Brand to add Received Quantity onto that store’s Shopify Available. Push is enabled only after Verify. Also **Import CSV** and **Delete filtered** (clears matching search/filters or the full list). |
 
 ### Table columns
 
 | Column | Notes |
 |--------|--------|
 | SKU | Stock keeping unit — after Verify, opens the matching Shopify Admin variant when available |
+| Brand | POS Stock Brand for the same SKU. Used to pick the matching connected Shopify store |
 | Barcode | Barcode for the SKU |
 | Received Quantity | Quantity received |
 | Shopify Qty | Shopify Available quantity, filled when you run **Verify Shopify** |
-| Shopify | Status from Verify Shopify |
+| Shopify | Status from Verify Shopify, including **Brand mismatch** when the SKU is found but the Shopify vendor does not match Brand |
 | Action | Edit, Verify, Push Stock, Delete |
 
 ### CSV import

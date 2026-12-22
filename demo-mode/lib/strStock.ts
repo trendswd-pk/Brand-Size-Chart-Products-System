@@ -1,4 +1,5 @@
 import { ensureSeeded, newId, readJson, requireUserId, writeJson } from './demoStore'
+import { requireDemoShopifyStore } from '@/lib/connectedShopifyStoresClient'
 
 export type StrStockItem = {
   id: string
@@ -336,8 +337,9 @@ export async function importStrStockCsv(
   return { inserted, updated, skipped: 0, errors: [] }
 }
 
-export async function verifyStrStockWithShopify(input?: {
+export async function verifyStrStockWithShopify(input: {
   ids?: string[]
+  storeId: string
 }): Promise<{
   checked: number
   onShopify: number
@@ -346,15 +348,18 @@ export async function verifyStrStockWithShopify(input?: {
   draftOnShopify: number
   archivedOnShopify: number
   shopifySkuCount: number
+  storeName?: string
+  storeDomain?: string
   updates: Array<{
     id: string
     shopify_status: string
     shopify_checked_at: string
   }>
 }> {
+  const store = requireDemoShopifyStore(input.storeId)
   const userId = requireUserId()
   const items = loadStrStock(userId)
-  const idSet = input?.ids && input.ids.length > 0 ? new Set(input.ids) : null
+  const idSet = input.ids && input.ids.length > 0 ? new Set(input.ids) : null
   const checkedAt = new Date().toISOString()
   const updates: Array<{ id: string; shopify_status: string; shopify_checked_at: string }> = []
 
@@ -375,7 +380,7 @@ export async function verifyStrStockWithShopify(input?: {
       status === 'no_sku' || status === 'not_on_shopify'
         ? null
         : item.shopify_admin_url ||
-          `https://demo-store.myshopify.com/admin/products/1000${i}/variants/2000${i}`
+          `https://${store.domain}/admin/products/1000${i}/variants/2000${i}`
     items[i] = {
       ...item,
       shopify_status: status,
@@ -397,6 +402,8 @@ export async function verifyStrStockWithShopify(input?: {
     draftOnShopify: updates.filter((u) => u.shopify_status === 'draft_on_shopify').length,
     archivedOnShopify: updates.filter((u) => u.shopify_status === 'archived_on_shopify').length,
     shopifySkuCount: updates.filter((u) => u.shopify_status === 'on_shopify').length,
+    storeName: store.shop_name || store.domain,
+    storeDomain: store.domain,
     updates,
   }
 }
@@ -408,17 +415,21 @@ export type PushStrStockResult = {
   skippedZeroQty: number
   skippedNotOnShopify: number
   skippedNotVerified: number
+  storeName?: string
+  storeDomain?: string
 }
 
 const ON_SHOPIFY_STATUSES = new Set(['on_shopify', 'draft_on_shopify', 'archived_on_shopify'])
 
 /** Demo Mode: mock additive push — only counts verified SKUs with qty > 0. */
-export async function pushStrStockToShopify(input?: {
+export async function pushStrStockToShopify(input: {
   ids?: string[]
+  storeId: string
 }): Promise<PushStrStockResult> {
+  const store = requireDemoShopifyStore(input.storeId)
   const userId = requireUserId()
   const items = loadStrStock(userId)
-  const idSet = input?.ids && input.ids.length > 0 ? new Set(input.ids) : null
+  const idSet = input.ids && input.ids.length > 0 ? new Set(input.ids) : null
   const checkedAt = new Date().toISOString()
 
   let skippedNoSku = 0
@@ -462,5 +473,7 @@ export async function pushStrStockToShopify(input?: {
     skippedZeroQty,
     skippedNotOnShopify: 0,
     skippedNotVerified,
+    storeName: store.shop_name || store.domain,
+    storeDomain: store.domain,
   }
 }

@@ -16,6 +16,7 @@ function posStockItemToRow(item: PosStockItem): string[] {
     item.name,
     item.sku,
     item.barcode,
+    item.brand,
     item.category,
     item.product_type,
     item.size,

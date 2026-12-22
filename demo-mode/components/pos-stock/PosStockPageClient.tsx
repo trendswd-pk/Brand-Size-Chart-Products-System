@@ -80,7 +80,7 @@ const mobileCardClass =
 const mobileFieldLabelClass =
   'text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400'
 
-type ShopifyStatusFilter = 'all' | 'on_shopify' | 'not_on_shopify' | 'no_sku' | 'unchecked'
+type ShopifyStatusFilter = 'all' | 'on_shopify' | 'not_on_shopify' | 'brand_mismatch' | 'no_sku' | 'unchecked'
 
 type PosStockListFilters = {
   shopifyStatus: ShopifyStatusFilter
@@ -149,6 +149,7 @@ function PosStockFilterFields({ filters, setFilters, idSuffix = '', onFilterChan
           <option value="all">All</option>
           <option value="on_shopify">On Shopify</option>
           <option value="not_on_shopify">Not on Shopify</option>
+          <option value="brand_mismatch">Brand mismatch</option>
           <option value="no_sku">No SKU</option>
           <option value="unchecked">Not checked</option>
         </select>
@@ -835,6 +836,9 @@ export default function PosStockPageClient() {
     }
   }
 
+  const unmatchedBrandMessage = (row: PosStockItem) =>
+    `Brand "${row.brand || '—'}" does not uniquely match a connected Shopify store.`
+
   const syncShopifyRow = async (row: PosStockItem) => {
     setSyncingShopifyRowId(row.id)
     setShopifyVerifyMessage(null)
@@ -843,6 +847,10 @@ export default function PosStockPageClient() {
       const result = await verifyPosStockWithShopify({ ids: [row.id] })
       applyShopifyStatusUpdates(result.updates ?? [])
       const update = result.updates?.find((entry) => entry.id === row.id)
+      if (!update) {
+        setFormError(`Could not sync ${row.name}: ${unmatchedBrandMessage(row)}`)
+        return
+      }
       const statusLabel = formatPosStockShopifyStatus(update?.shopify_status).label
       const onHand =
         update?.shopify_quantity === null || update?.shopify_quantity === undefined
@@ -882,6 +890,7 @@ export default function PosStockPageClient() {
         const reasons = [
           result.skippedNoSku > 0 ? 'no SKU' : '',
           result.skippedNotOnShopify > 0 ? 'not on Shopify' : '',
+          (result.skippedUnmatchedBrand ?? 0) > 0 ? unmatchedBrandMessage(row) : '',
         ].filter(Boolean)
         setFormError(`Could not push Net Qty for ${row.name}${reasons.length > 0 ? `: ${reasons.join(', ')}` : '.'}`)
       }
@@ -910,6 +919,7 @@ export default function PosStockPageClient() {
           result.skippedNoSku > 0 ? 'no SKU' : '',
           result.skippedNoData > 0 ? (fields === 'barcode' ? 'no barcode' : 'no price data') : '',
           result.skippedNotOnShopify > 0 ? 'not on Shopify' : '',
+          (result.skippedUnmatchedBrand ?? 0) > 0 ? unmatchedBrandMessage(row) : '',
         ].filter(Boolean)
         setFormError(
           `Could not push ${fields === 'barcode' ? 'barcode' : 'prices'} for ${row.name}${
@@ -944,7 +954,7 @@ export default function PosStockPageClient() {
     try {
       const target = await resolveBulkTargetIds()
       if (target.empty) return
-      const result = await verifyPosStockWithShopify(target.ids ? { ids: target.ids } : undefined)
+      const result = await verifyPosStockWithShopify({ ...(target.ids ? { ids: target.ids } : {}) })
       applyShopifyStatusUpdates(result.updates ?? [])
       reload({ silent: true })
       const statusParts = [
@@ -952,10 +962,15 @@ export default function PosStockPageClient() {
         result.draftOnShopify > 0 ? `Draft: ${result.draftOnShopify.toLocaleString()}` : '',
         result.archivedOnShopify > 0 ? `Archived: ${result.archivedOnShopify.toLocaleString()}` : '',
         `Not on Shopify: ${result.notOnShopify.toLocaleString()}`,
+        result.brandMismatch > 0 ? `Brand mismatch: ${result.brandMismatch.toLocaleString()}` : '',
         `No SKU: ${result.noSku.toLocaleString()}`,
+        result.skippedUnmatchedBrand > 0
+          ? `Skipped unmatched Brand: ${result.skippedUnmatchedBrand.toLocaleString()}`
+          : '',
       ].filter(Boolean)
+      const storeNote = result.storeName ? ` on ${result.storeName}` : ''
       setShopifyVerifyMessage(
-        `Verified ${result.checked.toLocaleString()} item(s) against ${result.shopifySkuCount.toLocaleString()} Shopify SKUs (Active + Draft + Archived) — ${statusParts.join(', ')}.`
+        `Verified ${result.checked.toLocaleString()} item(s)${storeNote} against ${result.shopifySkuCount.toLocaleString()} Shopify SKUs (Active + Draft + Archived) — ${statusParts.join(', ')}.`
       )
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Shopify verification failed.')
@@ -971,12 +986,15 @@ export default function PosStockPageClient() {
     try {
       const target = await resolveBulkTargetIds()
       if (target.empty) return
-      const result = await pushNetQtyToShopify(target.ids ? { ids: target.ids } : undefined)
+      const result = await pushNetQtyToShopify({ ...(target.ids ? { ids: target.ids } : {}) })
       applyShopifyAvailableUpdates(result.updates ?? [])
       reload({ silent: true })
       const skippedParts = [
         result.skippedNoSku > 0 ? `${result.skippedNoSku.toLocaleString()} no SKU` : '',
         result.skippedNotOnShopify > 0 ? `${result.skippedNotOnShopify.toLocaleString()} not on Shopify` : '',
+        (result.skippedUnmatchedBrand ?? 0) > 0
+          ? `${result.skippedUnmatchedBrand?.toLocaleString()} unmatched Brand`
+          : '',
       ].filter(Boolean)
       setShopifyVerifyMessage(
         `Set Shopify Available = Net Qty for ${result.updated.toLocaleString()} SKU(s) (Active, Draft, and Archived).${
@@ -1000,14 +1018,17 @@ export default function PosStockPageClient() {
       if (target.empty) return
       const result =
         fields === 'barcode'
-          ? await pushBarcodeToShopify(target.ids ? { ids: target.ids } : undefined)
-          : await pushPricesToShopify(target.ids ? { ids: target.ids } : undefined)
+          ? await pushBarcodeToShopify({ ...(target.ids ? { ids: target.ids } : {}) })
+          : await pushPricesToShopify({ ...(target.ids ? { ids: target.ids } : {}) })
       const skippedParts = [
         result.skippedNoSku > 0 ? `${result.skippedNoSku.toLocaleString()} no SKU` : '',
         result.skippedNoData > 0
           ? `${result.skippedNoData.toLocaleString()} ${fields === 'barcode' ? 'no barcode' : 'no price data'}`
           : '',
         result.skippedNotOnShopify > 0 ? `${result.skippedNotOnShopify.toLocaleString()} not on Shopify` : '',
+        (result.skippedUnmatchedBrand ?? 0) > 0
+          ? `${result.skippedUnmatchedBrand?.toLocaleString()} unmatched Brand`
+          : '',
       ].filter(Boolean)
       setShopifyVerifyMessage(
         fields === 'barcode'
@@ -1034,7 +1055,7 @@ export default function PosStockPageClient() {
 
   useEffect(() => {
     if (!shopifyVerifyMessage) return
-    const timer = window.setTimeout(() => setShopifyVerifyMessage(null), 5000)
+    const timer = window.setTimeout(() => setShopifyVerifyMessage(null), 8000)
     return () => window.clearTimeout(timer)
   }, [shopifyVerifyMessage])
 
@@ -1088,6 +1109,7 @@ export default function PosStockPageClient() {
     switch (key) {
       case 'sku':
       case 'barcode':
+      case 'brand':
       case 'shopify':
       case 'shopify_qnt':
       case 'shopify_available':
@@ -1170,6 +1192,12 @@ export default function PosStockPageClient() {
         return (
           <td key={key} className={`${columnWidthClass(key)} whitespace-nowrap px-4 py-3 text-sm text-gray-700 dark:text-gray-300`}>
             {row.barcode || '—'}
+          </td>
+        )
+      case 'brand':
+        return (
+          <td key={key} className={`${columnWidthClass(key)} whitespace-nowrap px-4 py-3 text-sm text-gray-700 dark:text-gray-300`}>
+            {row.brand || '—'}
           </td>
         )
       case 'category':
@@ -1275,6 +1303,8 @@ export default function PosStockPageClient() {
         return row.sku || '—'
       case 'barcode':
         return row.barcode || '—'
+      case 'brand':
+        return row.brand || '—'
       case 'category':
         return row.category || '—'
       case 'product_type':
@@ -1418,7 +1448,7 @@ export default function PosStockPageClient() {
         <div className="flex w-full items-center gap-2 lg:w-auto lg:justify-end">
           <ShipmentsSearchField
             onNeedleChange={handleSearchNeedleChange}
-            placeholder="Search name, SKU, barcode…"
+            placeholder="Search name, SKU, barcode, brand…"
             aria-label="Search POS stock"
             className={`${sizeChartToolbarSearchClass} min-w-0 flex-1 !w-auto !max-w-none lg:!max-w-[280px] lg:flex-none`}
           />

@@ -1,5 +1,6 @@
 import { getSupabaseAdmin } from '@/lib/supabase-server'
 import { normalizeStrStockSku, type StrStockItem, type StrStockInput } from '@/lib/strStock'
+import { attachPosBrandsToStrRows } from '@/lib/strStockBrand'
 
 const STR_STOCK_SELECT =
   'id, sku, barcode, received_quantity, shopify_quantity, shopify_admin_url, shopify_status, shopify_checked_at, created_at, updated_at'
@@ -16,6 +17,7 @@ export type StrStockShopifyStatusFilter =
   | 'unchecked'
   | 'draft_on_shopify'
   | 'archived_on_shopify'
+  | 'brand_mismatch'
 
 function parseOptionalText(value: unknown): string {
   return String(value ?? '').trim()
@@ -32,6 +34,7 @@ export function rowToStrStockItem(row: Record<string, unknown>): StrStockItem {
     id: String(row.id ?? ''),
     sku: parseOptionalText(row.sku),
     barcode: parseOptionalText(row.barcode),
+    brand: parseOptionalText(row.brand),
     received_quantity: parseNonNegInt(row.received_quantity, 0),
     shopify_quantity:
       row.shopify_quantity === null || row.shopify_quantity === undefined || row.shopify_quantity === ''
@@ -142,9 +145,11 @@ export async function queryStrStockListServer(params: {
   const { data, error, count } = await q.range(from, to)
   if (error) throw new Error(error.message)
 
+  const rows = await attachPosBrandsToStrRows((data ?? []).map((row) => rowToStrStockItem(row)))
+
   return {
-    rows: (data ?? []).map((row) => rowToStrStockItem(row)),
-    totalCount: typeof count === 'number' ? count : (data ?? []).length,
+    rows,
+    totalCount: typeof count === 'number' ? count : rows.length,
     page,
     pageSize,
   }
@@ -185,7 +190,8 @@ export async function createStrStockServer(input: StrStockInput): Promise<StrSto
   const admin = getSupabaseAdmin()
   const { data, error } = await admin.from('str_stock').insert(payload).select(STR_STOCK_SELECT).single()
   if (error) throw new Error(error.message)
-  return rowToStrStockItem(data as Record<string, unknown>)
+  const [item] = await attachPosBrandsToStrRows([rowToStrStockItem(data as Record<string, unknown>)])
+  return item
 }
 
 export async function updateStrStockServer(id: string, input: StrStockInput): Promise<StrStockItem> {
@@ -198,7 +204,8 @@ export async function updateStrStockServer(id: string, input: StrStockInput): Pr
     .select(STR_STOCK_SELECT)
     .single()
   if (error) throw new Error(error.message)
-  return rowToStrStockItem(data as Record<string, unknown>)
+  const [item] = await attachPosBrandsToStrRows([rowToStrStockItem(data as Record<string, unknown>)])
+  return item
 }
 
 export async function deleteStrStockServer(id: string): Promise<void> {

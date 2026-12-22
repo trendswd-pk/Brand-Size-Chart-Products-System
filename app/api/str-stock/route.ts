@@ -27,6 +27,7 @@ const SHOPIFY_STATUS_VALUES = new Set<StrStockShopifyStatusFilter>([
   'unchecked',
   'draft_on_shopify',
   'archived_on_shopify',
+  'brand_mismatch',
 ])
 
 function unauthorized() {

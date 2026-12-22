@@ -24,6 +24,7 @@ const SHOPIFY_STATUS_VALUES = new Set<PosStockShopifyStatusFilter>([
   'all',
   'on_shopify',
   'not_on_shopify',
+  'brand_mismatch',
   'no_sku',
   'unchecked',
 ])

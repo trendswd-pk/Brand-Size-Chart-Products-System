@@ -28,6 +28,8 @@ import {
 } from '@/lib/productDetails'
 import { downloadProductShopifyCsv, downloadProductsShopifyCsv } from '@/lib/productShopifyExport'
 import { createProductOnShopify, type CreateProductOnShopifyResult } from '@/lib/productShopify'
+import ShopifyStorePickList from '@/components/products-details/ShopifyStorePickList'
+import type { ShopifyStoreRow } from '@/lib/shopifyStores'
 import { invalidatePosStockCache } from '@/lib/posStock'
 import { fetchSizeChartById } from '@/lib/sizeCharts'
 import { buildSizeChartPngPayload } from '@/lib/sizeChartExport'
@@ -278,7 +280,8 @@ function productMatchesSearch(product: ProductDetail, query: string): boolean {
 }
 
 type ShopifyCreateModalState =
-  | { phase: 'creating'; product: ProductDetail }
+  | { phase: 'pick-store'; product: ProductDetail }
+  | { phase: 'creating'; product: ProductDetail; store: ShopifyStoreRow }
   | { phase: 'success'; product: ProductDetail; result: CreateProductOnShopifyResult }
   | { phase: 'error'; product: ProductDetail; message: string }
 
@@ -289,6 +292,7 @@ type BulkShopifyCreateFailure = {
 
 type BulkShopifyCreateModalState =
   | { phase: 'confirm'; products: ProductDetail[] }
+  | { phase: 'pick-store'; products: ProductDetail[] }
   | {
       phase: 'running'
       products: ProductDetail[]
@@ -329,6 +333,9 @@ export default function ProductsDetailsPageClient() {
   const [actionDropdownPos, setActionDropdownPos] = useState<{ top: number; left: number } | null>(null)
   const [creatingOnShopifyRowId, setCreatingOnShopifyRowId] = useState<string | null>(null)
   const [shopifyCreateModal, setShopifyCreateModal] = useState<ShopifyCreateModalState | null>(null)
+  const [connectedStores, setConnectedStores] = useState<ShopifyStoreRow[]>([])
+  const [connectedStoresLoading, setConnectedStoresLoading] = useState(false)
+  const [connectedStoresError, setConnectedStoresError] = useState('')
   const [bulkShopifyCreateModal, setBulkShopifyCreateModal] = useState<BulkShopifyCreateModalState | null>(
     null
   )
@@ -486,7 +493,7 @@ export default function ProductsDetailsPageClient() {
   )
 
   const pushProductToShopify = useCallback(
-    async (row: ProductDetail): Promise<CreateProductOnShopifyResult> => {
+    async (row: ProductDetail, storeId: string): Promise<CreateProductOnShopifyResult> => {
       let sizeChartImageBase64: string | undefined
       let sizeChartImageFilename: string | undefined
 
@@ -509,6 +516,7 @@ export default function ProductsDetailsPageClient() {
 
       return createProductOnShopify({
         id: row.id,
+        storeId,
         sizeChartImageBase64,
         sizeChartImageFilename,
       })
@@ -516,13 +524,36 @@ export default function ProductsDetailsPageClient() {
     [garmentTypeRows, measurementCatalog, sizesForCategory]
   )
 
-  const createOnShopify = async (row: ProductDetail) => {
+  const loadConnectedStores = useCallback(async () => {
+    setConnectedStoresLoading(true)
+    setConnectedStoresError('')
+    try {
+      const res = await fetch('/api/shopify/stores', { cache: 'no-store', credentials: 'include' })
+      const payload = (await res.json().catch(() => ({}))) as { stores?: ShopifyStoreRow[]; error?: string }
+      if (!res.ok) throw new Error(payload.error || 'Could not load connected stores.')
+      setConnectedStores(payload.stores ?? [])
+    } catch (err) {
+      setConnectedStores([])
+      setConnectedStoresError(err instanceof Error ? err.message : 'Could not load connected stores.')
+    } finally {
+      setConnectedStoresLoading(false)
+    }
+  }, [])
+
+  const openCreateOnShopify = (row: ProductDetail) => {
+    if (bulkShopifyCreateModal?.phase === 'running') return
+    setFormError(null)
+    setShopifyCreateModal({ phase: 'pick-store', product: row })
+    void loadConnectedStores()
+  }
+
+  const createOnShopify = async (row: ProductDetail, store: ShopifyStoreRow) => {
     if (bulkShopifyCreateModal?.phase === 'running') return
     setCreatingOnShopifyRowId(row.id)
-    setShopifyCreateModal({ phase: 'creating', product: row })
+    setShopifyCreateModal({ phase: 'creating', product: row, store })
     setFormError(null)
     try {
-      const result = await pushProductToShopify(row)
+      const result = await pushProductToShopify(row, store.id)
       await reload()
       setShopifyCreateModal({
         phase: 'success',
@@ -549,7 +580,8 @@ export default function ProductsDetailsPageClient() {
     if (!allowEdit || creatingOnShopifyRowId || shopifyCreateModal || bulkShopifyBusy) return
     if (selectedIds.size === 0 || selectedProductsForShopify.length === 0) return
     setFormError(null)
-    setBulkShopifyCreateModal({ phase: 'confirm', products: selectedProductsForShopify })
+    setBulkShopifyCreateModal({ phase: 'pick-store', products: selectedProductsForShopify })
+    void loadConnectedStores()
   }
 
   const closeBulkShopifyCreateModal = () => {
@@ -557,7 +589,7 @@ export default function ProductsDetailsPageClient() {
     setBulkShopifyCreateModal(null)
   }
 
-  const runBulkCreateOnShopify = async (queue: ProductDetail[]) => {
+  const runBulkCreateOnShopify = async (queue: ProductDetail[], store: ShopifyStoreRow) => {
     if (queue.length === 0) return
     const succeeded: ProductDetail[] = []
     const failed: BulkShopifyCreateFailure[] = []
@@ -580,7 +612,7 @@ export default function ProductsDetailsPageClient() {
         failed: [...failed],
       })
       try {
-        await pushProductToShopify(row)
+        await pushProductToShopify(row, store.id)
         succeeded.push({ ...row, status: PRODUCT_STATUS.updated })
       } catch (err) {
         failed.push({
@@ -1502,7 +1534,7 @@ export default function ProductsDetailsPageClient() {
                         disabled={creatingOnShopifyRowId === row.id}
                         onClick={() => {
                           closeActionDropdown()
-                          void createOnShopify(row)
+                          openCreateOnShopify(row)
                         }}
                         className="flex w-full items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50 dark:text-gray-300 dark:hover:bg-gray-700"
                       >
@@ -1555,12 +1587,39 @@ export default function ProductsDetailsPageClient() {
           onClick={closeShopifyCreateModal}
         >
           <div className={`${formModalPanelClass} max-w-md`} onClick={(e) => e.stopPropagation()}>
+            {shopifyCreateModal.phase === 'pick-store' ? (
+              <>
+                <FormModalHeader
+                  title="Create on Shopify"
+                  titleId="shopify-create-modal-title"
+                  subtitle={shopifyCreateModal.product.title}
+                  onClose={closeShopifyCreateModal}
+                />
+                <FormModalBody>
+                  <p className="mb-3 text-sm text-gray-600 dark:text-gray-300">
+                    Select the connected store where this product should be created.
+                  </p>
+                  <ShopifyStorePickList
+                    stores={connectedStores}
+                    loading={connectedStoresLoading}
+                    error={connectedStoresError}
+                    onPick={(store) => void createOnShopify(shopifyCreateModal.product, store)}
+                  />
+                </FormModalBody>
+                <FormModalFooter className="justify-end">
+                  <button type="button" onClick={closeShopifyCreateModal} className={formModalSecondaryButtonClass}>
+                    Cancel
+                  </button>
+                </FormModalFooter>
+              </>
+            ) : null}
+
             {shopifyCreateModal.phase === 'creating' ? (
               <>
                 <FormModalHeader
                   title="Creating on Shopify"
                   titleId="shopify-create-modal-title"
-                  subtitle={shopifyCreateModal.product.title}
+                  subtitle={`${shopifyCreateModal.product.title} · ${shopifyCreateModal.store.shop_name || shopifyCreateModal.store.domain}`}
                   onClose={closeShopifyCreateModal}
                   closeDisabled
                 />
@@ -1639,6 +1698,14 @@ export default function ProductsDetailsPageClient() {
                       </p>
                     ) : null}
                     <dl className="space-y-2 text-sm">
+                      {shopifyCreateModal.result.storeName ? (
+                        <div>
+                          <dt className="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                            Store
+                          </dt>
+                          <dd className="mt-0.5 text-gray-900 dark:text-gray-100">{shopifyCreateModal.result.storeName}</dd>
+                        </div>
+                      ) : null}
                       <div>
                         <dt className="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
                           Shopify title
@@ -1689,7 +1756,7 @@ export default function ProductsDetailsPageClient() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => void createOnShopify(shopifyCreateModal.product)}
+                    onClick={() => openCreateOnShopify(shopifyCreateModal.product)}
                     className={formModalPrimaryButtonClass}
                   >
                     Try again
@@ -1710,7 +1777,7 @@ export default function ProductsDetailsPageClient() {
           onClick={closeBulkShopifyCreateModal}
         >
           <div className={`${formModalPanelClass} max-w-lg`} onClick={(e) => e.stopPropagation()}>
-            {bulkShopifyCreateModal.phase === 'confirm' ? (
+            {bulkShopifyCreateModal.phase === 'confirm' || bulkShopifyCreateModal.phase === 'pick-store' ? (
               <>
                 <FormModalHeader
                   title="Create on Shopify"
@@ -1723,15 +1790,20 @@ export default function ProductsDetailsPageClient() {
                 <FormModalBody>
                   <div className="space-y-3 text-sm text-gray-700 dark:text-gray-200">
                     <p>
-                      Create the <strong>selected</strong> products on Shopify? Each product is created as{' '}
-                      <strong>Draft</strong> with sales channels enabled. Product and linked size chart status become{' '}
-                      <strong>Updated</strong> after a successful create. Already <strong>Updated</strong> products in
-                      the selection are skipped.
+                      Select the connected store. Each selected product is created there as <strong>Draft</strong> with
+                      sales channels enabled. Product and linked size chart status become <strong>Updated</strong> after
+                      a successful create. Already <strong>Updated</strong> products in the selection are skipped.
                     </p>
                     <p className="rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-gray-600 dark:border-gray-600 dark:bg-gray-700/40 dark:text-gray-300">
                       Queue: {bulkShopifyCreateModal.products.length} selected product
                       {bulkShopifyCreateModal.products.length === 1 ? '' : 's'}.
                     </p>
+                    <ShopifyStorePickList
+                      stores={connectedStores}
+                      loading={connectedStoresLoading}
+                      error={connectedStoresError}
+                      onPick={(store) => void runBulkCreateOnShopify(bulkShopifyCreateModal.products, store)}
+                    />
                   </div>
                 </FormModalBody>
                 <FormModalFooter className="justify-end">
@@ -1741,13 +1813,6 @@ export default function ProductsDetailsPageClient() {
                     className={formModalSecondaryButtonClass}
                   >
                     Cancel
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void runBulkCreateOnShopify(bulkShopifyCreateModal.products)}
-                    className={formModalPrimaryButtonClass}
-                  >
-                    Create selected
                   </button>
                 </FormModalFooter>
               </>

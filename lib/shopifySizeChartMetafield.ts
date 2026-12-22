@@ -3,6 +3,7 @@ import {
   clearShopifyOAuthTokenCache,
   getShopifyAccessToken,
 } from '@/lib/shopify'
+import { resolveShopifyStoreDomain } from '@/lib/shopifyStoresServer'
 
 const SHOPIFY_API_VERSION = '2024-10'
 
@@ -135,14 +136,8 @@ export type ShopifySizeChartMetafieldResult = {
   imageUrl: string | null
 }
 
-function getShopifyStoreDomain(): string {
-  const store = process.env.SHOPIFY_STORE_DOMAIN?.trim()
-  if (!store) throw new Error('SHOPIFY_STORE_DOMAIN is not configured.')
-  return store.replace(/^https?:\/\//, '').replace(/\/$/, '')
-}
-
 async function runShopifyGraphql<T>(query: string, variables?: Record<string, unknown>): Promise<T> {
-  const store = getShopifyStoreDomain()
+  const store = await resolveShopifyStoreDomain()
   const token = await getShopifyAccessToken()
   const res = await fetch(`https://${store}/admin/api/${SHOPIFY_API_VERSION}/graphql.json`, {
     method: 'POST',

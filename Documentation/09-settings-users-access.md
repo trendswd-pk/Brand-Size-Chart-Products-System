@@ -8,7 +8,7 @@
 
 ## Screenshot
 
-![Users and Access](./images/11-settings-users-access.png)
+![Users and Access](./images/12-settings-users-access.png)
 
 ## What this page does
 

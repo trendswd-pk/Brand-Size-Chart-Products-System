@@ -8,6 +8,10 @@ import {
   setShopifyAvailableQuantities,
   type ShopifyInventoryQuantityUpdate,
 } from '@/lib/shopifyInventoryPush'
+import { filterRowsByPosBrand, groupRowsByBrandStore } from '@/lib/posStockBrandStores'
+import { shopifyStoreErrorStatus } from '@/lib/shopifyStoreAction'
+import { runWithShopifyStoreDomain } from '@/lib/shopifyStoreContext'
+import { listShopifyStoresServer } from '@/lib/shopifyStoresServer'
 import { getSupabaseAdmin } from '@/lib/supabase-server'
 
 export const maxDuration = 300
@@ -48,12 +52,13 @@ async function canEditPosStock(userId: string, role: string): Promise<boolean> {
 type PosStockPushRow = {
   id: string
   sku: string | null
+  brand: string | null
   quantity: number
   shopify_committed_quantity: number | null
   shopify_status: string | null
 }
 
-async function fetchPosStockRowsForPush(ids?: string[]): Promise<PosStockPushRow[]> {
+async function fetchPosStockRowsForPush(ids?: string[], brand?: string): Promise<PosStockPushRow[]> {
   const admin = getSupabaseAdmin()
 
   if (ids && ids.length > 0) {
@@ -63,7 +68,7 @@ async function fetchPosStockRowsForPush(ids?: string[]): Promise<PosStockPushRow
       const chunk = ids.slice(i, i + chunkSize)
       const { data, error } = await admin
         .from('pos_stock')
-        .select('id, sku, quantity, shopify_committed_quantity, shopify_status')
+        .select('id, sku, brand, quantity, shopify_committed_quantity, shopify_status')
         .in('id', chunk)
       if (error) throw new Error(error.message)
       all.push(...((data ?? []) as PosStockPushRow[]))
@@ -75,11 +80,13 @@ async function fetchPosStockRowsForPush(ids?: string[]): Promise<PosStockPushRow
   let from = 0
 
   while (true) {
-    const { data, error } = await admin
+    let query = admin
       .from('pos_stock')
-      .select('id, sku, quantity, shopify_committed_quantity, shopify_status')
+      .select('id, sku, brand, quantity, shopify_committed_quantity, shopify_status')
       .order('id', { ascending: true })
       .range(from, from + FETCH_PAGE_SIZE - 1)
+    if (brand) query = query.ilike('brand', brand.replace(/[%_\\]/g, '\\$&'))
+    const { data, error } = await query
 
     if (error) throw new Error(error.message)
 
@@ -98,70 +105,85 @@ export async function POST(request: NextRequest) {
   if (!(await canEditPosStock(session.userId, session.role))) return forbidden()
 
   let ids: string[] | undefined
+  let brand = ''
   try {
-    const body = (await request.json().catch(() => ({}))) as { ids?: string[] }
+    const body = (await request.json().catch(() => ({}))) as { ids?: string[]; brand?: string }
     if (Array.isArray(body.ids) && body.ids.length > 0) {
       ids = body.ids.filter((id) => typeof id === 'string' && id.trim())
     }
+    brand = typeof body.brand === 'string' ? body.brand.trim() : ''
   } catch {
     ids = undefined
+    brand = ''
   }
 
   try {
-    const [rows, inventoryIndex] = await Promise.all([fetchPosStockRowsForPush(ids), fetchShopifySkuInventoryIndex()])
+    if (!brand && !(ids && ids.length === 1)) {
+      throw new Error('Select a Brand before pushing to Shopify.')
+    }
+    const stores = await listShopifyStoresServer()
+    if (stores.length === 0) {
+      throw new Error('Connect a Shopify store in Settings → Shopify Stores first.')
+    }
+    const rows = filterRowsByPosBrand(await fetchPosStockRowsForPush(ids, brand), brand)
+    const { groups, unmatched } = groupRowsByBrandStore(rows, stores)
     const checkedAt = new Date().toISOString()
     const admin = getSupabaseAdmin()
 
     let updated = 0
     let skippedNoSku = 0
-    let skippedNoCommitted = 0
+    const skippedNoCommitted = 0
     let skippedNotOnShopify = 0
-    let skippedNotActiveOnShopify = 0
-
-    const inventoryUpdates: ShopifyInventoryQuantityUpdate[] = []
+    const skippedNotActiveOnShopify = 0
     const localUpdates: Array<{ id: string; shopify_available_quantity: number; shopify_checked_at: string }> = []
+    const storeNames: string[] = []
 
-    for (const row of rows) {
-      const skuKey = normalizeShopifySku(row.sku)
-      if (!skuKey) {
-        skippedNoSku++
-        continue
-      }
+    for (const group of groups) {
+      storeNames.push(group.store.shop_name || group.store.domain)
+      await runWithShopifyStoreDomain(group.store.domain, async () => {
+        const inventoryIndex = await fetchShopifySkuInventoryIndex()
+        const inventoryUpdates: ShopifyInventoryQuantityUpdate[] = []
 
-      // Look up SKU live on Shopify (Active / Draft / Archived). Local status is not a gate.
-      const inventoryTarget = inventoryIndex.get(skuKey)
-      if (!inventoryTarget) {
-        skippedNotOnShopify++
-        continue
-      }
+        for (const row of group.rows) {
+          const skuKey = normalizeShopifySku(row.sku)
+          if (!skuKey) {
+            skippedNoSku++
+            continue
+          }
 
-      // Net Qty = POS quantity − committed (treat unverified committed as 0).
-      // Overwrite Shopify Available with this value; committed stays managed by Shopify.
-      const committed =
-        row.shopify_committed_quantity === null || row.shopify_committed_quantity === undefined
-          ? 0
-          : Number(row.shopify_committed_quantity)
-      const netQty =
-        calculatePosStockNetQty(row.quantity, Number.isFinite(committed) ? committed : 0) ??
-        Math.trunc(Number(row.quantity) || 0)
+          const inventoryTarget = inventoryIndex.get(skuKey)
+          if (!inventoryTarget) {
+            skippedNotOnShopify++
+            continue
+          }
 
-      const availableQuantity = Math.max(0, Math.trunc(netQty))
-      inventoryUpdates.push(...buildAvailableQuantityUpdates(inventoryTarget, availableQuantity))
-      localUpdates.push({
-        id: row.id,
-        shopify_available_quantity: availableQuantity,
-        shopify_checked_at: checkedAt,
+          const committed =
+            row.shopify_committed_quantity === null || row.shopify_committed_quantity === undefined
+              ? 0
+              : Number(row.shopify_committed_quantity)
+          const netQty =
+            calculatePosStockNetQty(row.quantity, Number.isFinite(committed) ? committed : 0) ??
+            Math.trunc(Number(row.quantity) || 0)
+
+          const availableQuantity = Math.max(0, Math.trunc(netQty))
+          inventoryUpdates.push(...buildAvailableQuantityUpdates(inventoryTarget, availableQuantity))
+          localUpdates.push({
+            id: row.id,
+            shopify_available_quantity: availableQuantity,
+            shopify_checked_at: checkedAt,
+          })
+          updated++
+        }
+
+        const uniqueInventoryUpdates = [
+          ...new Map(
+            inventoryUpdates.map((entry) => [`${entry.inventoryItemId}::${entry.locationId}`, entry] as const)
+          ).values(),
+        ]
+
+        await setShopifyAvailableQuantities(uniqueInventoryUpdates)
       })
-      updated++
     }
-
-    const uniqueInventoryUpdates = [
-      ...new Map(
-        inventoryUpdates.map((entry) => [`${entry.inventoryItemId}::${entry.locationId}`, entry] as const)
-      ).values(),
-    ]
-
-    await setShopifyAvailableQuantities(uniqueInventoryUpdates)
 
     const chunkSize = 100
     for (let i = 0; i < localUpdates.length; i += chunkSize) {
@@ -186,14 +208,14 @@ export async function POST(request: NextRequest) {
         skippedNoCommitted,
         skippedNotOnShopify,
         skippedNotActiveOnShopify,
+        skippedUnmatchedBrand: unmatched.length,
         updates: localUpdates,
+        storeName: storeNames.join(', '),
       },
       { headers: NO_STORE_HEADERS }
     )
   } catch (err) {
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : 'Failed to push Net Qty to Shopify.' },
-      { status: 500, headers: NO_STORE_HEADERS }
-    )
+    const message = err instanceof Error ? err.message : 'Failed to push Net Qty to Shopify.'
+    return NextResponse.json({ error: message }, { status: shopifyStoreErrorStatus(message), headers: NO_STORE_HEADERS })
   }
 }

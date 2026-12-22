@@ -4,6 +4,7 @@ export type UpdateSizeChartOnShopifyInput = {
   productIds: string[]
   sizeChartImageBase64: string
   sizeChartImageFilename?: string
+  storeId: string
 }
 
 export type UpdateSizeChartOnShopifyResult = {
@@ -13,6 +14,8 @@ export type UpdateSizeChartOnShopifyResult = {
   failed: Array<{ productId: string; error: string }>
   sizeChartStatus: string | null
   imageUrl: string | null
+  storeName?: string
+  storeDomain?: string
 }
 
 export async function updateSizeChartOnShopifyProducts(

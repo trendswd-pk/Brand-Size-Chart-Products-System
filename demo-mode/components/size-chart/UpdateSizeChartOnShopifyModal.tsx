@@ -24,6 +24,9 @@ import type { MeasurementFieldsCatalog } from '@/lib/measurementFields'
 import type { SizeChart, SizeChartCategory } from '@/lib/sizeCharts'
 import type { GarmentTypeRow } from '@/lib/sizeVariants'
 import FieldInfoIcon from '@/components/FieldInfoIcon'
+import ShopifyStorePickList from '@/components/shopify/ShopifyStorePickList'
+import { fetchConnectedShopifyStores } from '@/lib/connectedShopifyStoresClient'
+import type { ShopifyStoreRow } from '@/lib/shopifyStores'
 
 type UpdateSizeChartOnShopifyModalProps = {
   open: boolean
@@ -38,7 +41,7 @@ type UpdateSizeChartOnShopifyModalProps = {
   onSuccess: () => void
 }
 
-type Phase = 'pick' | 'updating' | 'success' | 'error'
+type Phase = 'store' | 'pick' | 'updating' | 'success' | 'error'
 
 export default function UpdateSizeChartOnShopifyModal({
   open,
@@ -61,16 +64,21 @@ export default function UpdateSizeChartOnShopifyModal({
   const [actionError, setActionError] = useState<string | null>(null)
   const [result, setResult] = useState<UpdateSizeChartOnShopifyResult | null>(null)
   const [loadedOnce, setLoadedOnce] = useState(false)
+  const [stores, setStores] = useState<ShopifyStoreRow[]>([])
+  const [storesLoading, setStoresLoading] = useState(false)
+  const [storesError, setStoresError] = useState('')
+  const [selectedStore, setSelectedStore] = useState<ShopifyStoreRow | null>(null)
 
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds])
 
-  const loadProducts = async (search: string, force = false) => {
+  const loadProducts = async (search: string, force = false, storeId = selectedStore?.id) => {
+    if (!storeId) return
     if (loading) return
     if (loadedOnce && !force && !search.trim()) return
     setLoading(true)
     setLoadError(null)
     try {
-      const rows = await fetchShopifyProductsForSizeChartUpdate(search)
+      const rows = await fetchShopifyProductsForSizeChartUpdate(search, storeId)
       setProducts(rows)
       setLoadedOnce(true)
     } catch (err) {
@@ -81,15 +89,30 @@ export default function UpdateSizeChartOnShopifyModal({
     }
   }
 
+  const loadStores = async () => {
+    setStoresLoading(true)
+    setStoresError('')
+    try {
+      setStores(await fetchConnectedShopifyStores())
+    } catch (err) {
+      setStores([])
+      setStoresError(err instanceof Error ? err.message : 'Could not load connected stores.')
+    } finally {
+      setStoresLoading(false)
+    }
+  }
+
   useEffect(() => {
     if (!open || !chart) return
-    setPhase('pick')
+    setPhase('store')
     setSelectedIds([])
     setQuery('')
     setActionError(null)
     setResult(null)
     setLoadedOnce(false)
-    void loadProducts('', true)
+    setProducts([])
+    setSelectedStore(null)
+    void loadStores()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reset when modal opens for a chart
   }, [open, chart?.id])
 
@@ -128,7 +151,7 @@ export default function UpdateSizeChartOnShopifyModal({
   }
 
   const confirmUpdate = async () => {
-    if (!selectedIds.length || phase === 'updating') return
+    if (!selectedIds.length || phase === 'updating' || !selectedStore) return
     setPhase('updating')
     setActionError(null)
     try {
@@ -146,6 +169,7 @@ export default function UpdateSizeChartOnShopifyModal({
         productIds: selectedIds,
         sizeChartImageBase64: png.base64,
         sizeChartImageFilename: png.filename,
+        storeId: selectedStore.id,
       })
       setResult(updateResult)
       setPhase('success')
@@ -164,7 +188,11 @@ export default function UpdateSizeChartOnShopifyModal({
         <FormModalHeader
           title="Update at Shopify"
           titleId="update-size-chart-shopify-title"
-          subtitle={chart.article_code}
+          subtitle={
+            selectedStore
+              ? `${chart.article_code} · ${selectedStore.shop_name || selectedStore.domain}`
+              : chart.article_code
+          }
           onClose={close}
           closeDisabled={busy}
         />
@@ -180,6 +208,14 @@ export default function UpdateSizeChartOnShopifyModal({
               {result.failedCount > 0 ? (
                 <p className="text-amber-700 dark:text-amber-300">
                   {result.failedCount} product{result.failedCount === 1 ? '' : 's'} could not be updated.
+                </p>
+              ) : null}
+              {result.storeName || selectedStore ? (
+                <p>
+                  Store:{' '}
+                  <strong className="text-gray-900 dark:text-white">
+                    {result.storeName || selectedStore?.shop_name || selectedStore?.domain}
+                  </strong>
                 </p>
               ) : null}
               <p className="text-xs text-gray-500 dark:text-gray-400">
@@ -199,18 +235,57 @@ export default function UpdateSizeChartOnShopifyModal({
             </div>
           ) : null}
 
+          {phase === 'store' ? (
+            <div className="space-y-3">
+              <p className="text-sm text-gray-600 dark:text-gray-300">
+                Select the connected store whose products should receive this size chart.
+              </p>
+              <ShopifyStorePickList
+                stores={stores}
+                loading={storesLoading}
+                error={storesError}
+                onPick={(store) => {
+                  setSelectedStore(store)
+                  setSelectedIds([])
+                  setQuery('')
+                  setProducts([])
+                  setLoadedOnce(false)
+                  setLoadError(null)
+                  setPhase('pick')
+                  void loadProducts('', true, store.id)
+                }}
+              />
+            </div>
+          ) : null}
+
           {phase === 'pick' || phase === 'error' ? (
             <div className="space-y-3">
-              <div className="flex items-center gap-1.5">
-                <p className="text-sm font-medium text-gray-700 dark:text-gray-300">Shopify products</p>
-                <FieldInfoIcon
-                  ariaLabel="Update on Shopify help"
-                  title={`Select one or more Shopify products. The chart PNG for article ${chart.article_code} will be uploaded and set on each product.`}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <p className="text-sm font-medium text-gray-700 dark:text-gray-300">Shopify products</p>
+                  <FieldInfoIcon
+                    ariaLabel="Update on Shopify help"
+                    title={`Select one or more Shopify products on the chosen store. The chart PNG for article ${chart.article_code} will be uploaded and set on each product.`}
+                  >
+                    Select one or more Shopify products on the chosen store. The chart PNG for article{' '}
+                    <strong className="text-gray-900 dark:text-white">{chart.article_code}</strong> will be uploaded and
+                    set on each product.
+                  </FieldInfoIcon>
+                </div>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    setPhase('store')
+                    setSelectedIds([])
+                    setProducts([])
+                    setLoadedOnce(false)
+                    setQuery('')
+                  }}
+                  className="text-xs font-medium text-primary-700 hover:underline disabled:opacity-50 dark:text-primary-300"
                 >
-                  Select one or more Shopify products. The chart PNG for article{' '}
-                  <strong className="text-gray-900 dark:text-white">{chart.article_code}</strong> will be uploaded and
-                  set on each product.
-                </FieldInfoIcon>
+                  Change store
+                </button>
               </div>
 
               {selectedIds.length > 0 ? (
@@ -353,6 +428,10 @@ export default function UpdateSizeChartOnShopifyModal({
                 Try again
               </button>
             </>
+          ) : phase === 'store' ? (
+            <button type="button" onClick={close} className={formModalSecondaryButtonClass}>
+              Cancel
+            </button>
           ) : (
             <>
               <button
@@ -365,7 +444,7 @@ export default function UpdateSizeChartOnShopifyModal({
               </button>
               <button
                 type="button"
-                disabled={busy || selectedIds.length === 0}
+                disabled={busy || selectedIds.length === 0 || !selectedStore}
                 onClick={() => void confirmUpdate()}
                 className={formModalPrimaryButtonClass}
               >

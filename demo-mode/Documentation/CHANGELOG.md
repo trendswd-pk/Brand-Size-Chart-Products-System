@@ -2,6 +2,40 @@
 
 All notable changes to Trends WD Size Chart System are documented here.
 
+## [1.2.0] — 2026-12-22
+
+### Added
+- Connected store picker on every Shopify create, update, and pull action. Click a store name to run the action on that store.
+- POS Stock: **Brand** column on the list (shown by default after Name). Brand can be set on add/edit, imported from CSV, exported, searched, filtered, and sorted.
+
+### Changed
+- Products Details: **Shopify Collections** and **Load collection** (Shopify tab) ask for a connected store before loading collections or searching Shopify products.
+- Women / Kids Size Chart: **Update at Shopify** asks for a connected store, then lists products from that store.
+- POS Stock: **Verify Shopify**, **Shopify Sync**, **Push Net Qty**, **Push Barcode**, and **Push Prices** ask for a connected store.
+- STR Stock: **Verify Shopify** and **Push Stock** ask for a connected store.
+- Settings → Shopify Stores: the **Default** store is a convenience label. Shopify actions use the store chosen in the picker.
+- Documentation screenshots now include the connected store picker on Products Details, Size Chart, POS Stock, and STR Stock.
+- POS Stock screenshots now show the **Brand** column and Brand field on the add form.
+- POS Stock: **Verify Shopify**, **Shopify Sync**, **Push Net Qty**, **Push Barcode**, and **Push Prices** now use each item’s **Brand** to pick the matching connected store. Verify also checks Brand against the Shopify vendor and can mark **Brand mismatch**.
+- Settings → Shopify Stores: the connected stores list shows **POS Brand** values that route to each store.
+- POS Stock Shopify actions no longer ask for a store picker. Unmatched Brand rows are skipped.
+
+### Fixed
+- Settings → Shopify Stores loads the connected stores list without waiting for a full POS catalog scan. POS Brand matches fill in after the list is shown.
+
+## [1.1.0] — 2026-12-22
+
+### Added
+- **Settings → Shopify Stores** (`/settings/shopify-stores`) to connect one or more Shopify stores by pasting a `myshopify.com` domain.
+- Connect checks that the same Shopify app already configured on the server (`SHOPIFY_CLIENT_ID` / `SHOPIFY_CLIENT_SECRET`) is installed on that store, then saves the shop name and domain.
+- Connected stores list with **Set default**, **Re-check**, and **Disconnect**. The default store is marked in store pickers.
+- Users & Access permission key **Shopify Stores** (`settings-shopify-stores`).
+
+### Changed
+- Shopify API calls no longer require a store domain in `.env`. App credentials stay in env; store domains are connected from Settings. `SHOPIFY_STORE_DOMAIN` remains an optional fallback if no store is connected yet.
+- Shopify Stores: **Connect** sits on the page title row and opens a form modal to paste the domain and **Save**.
+- Products Details **Create on Shopify** (single and bulk) opens a popup of connected stores. Click a store name to create the product on that store.
+
 ## [1.0.6] — 2026-10-31
 
 ### Added

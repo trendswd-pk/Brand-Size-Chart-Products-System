@@ -8,6 +8,10 @@ import {
   type ShopifyVariantDetailsInput,
   type ShopifyVariantPushFields,
 } from '@/lib/shopifyVariantDetailsPush'
+import { filterRowsByPosBrand, groupRowsByBrandStore } from '@/lib/posStockBrandStores'
+import { shopifyStoreErrorStatus } from '@/lib/shopifyStoreAction'
+import { runWithShopifyStoreDomain } from '@/lib/shopifyStoreContext'
+import { listShopifyStoresServer } from '@/lib/shopifyStoresServer'
 import { getSupabaseAdmin } from '@/lib/supabase-server'
 
 export const maxDuration = 300
@@ -48,6 +52,7 @@ async function canEditPosStock(userId: string, role: string): Promise<boolean> {
 type PosStockVariantDetailsRow = {
   id: string
   sku: string | null
+  brand: string | null
   barcode: string
   base_price: number | null
   sale_price: number | null
@@ -59,7 +64,7 @@ function parsePushFields(value: unknown): ShopifyVariantPushFields {
   return 'all'
 }
 
-async function fetchPosStockRowsForVariantPush(ids?: string[]): Promise<PosStockVariantDetailsRow[]> {
+async function fetchPosStockRowsForVariantPush(ids?: string[], brand?: string): Promise<PosStockVariantDetailsRow[]> {
   const admin = getSupabaseAdmin()
 
   if (ids && ids.length > 0) {
@@ -69,7 +74,7 @@ async function fetchPosStockRowsForVariantPush(ids?: string[]): Promise<PosStock
       const chunk = ids.slice(i, i + chunkSize)
       const { data, error } = await admin
         .from('pos_stock')
-        .select('id, sku, barcode, base_price, sale_price, shopify_status')
+        .select('id, sku, brand, barcode, base_price, sale_price, shopify_status')
         .in('id', chunk)
       if (error) throw new Error(error.message)
       all.push(...((data ?? []) as PosStockVariantDetailsRow[]))
@@ -81,11 +86,13 @@ async function fetchPosStockRowsForVariantPush(ids?: string[]): Promise<PosStock
   let from = 0
 
   while (true) {
-    const { data, error } = await admin
+    let query = admin
       .from('pos_stock')
-      .select('id, sku, barcode, base_price, sale_price, shopify_status')
+      .select('id, sku, brand, barcode, base_price, sale_price, shopify_status')
       .order('id', { ascending: true })
       .range(from, from + FETCH_PAGE_SIZE - 1)
+    if (brand) query = query.ilike('brand', brand.replace(/[%_\\]/g, '\\$&'))
+    const { data, error } = await query
 
     if (error) throw new Error(error.message)
 
@@ -105,66 +112,83 @@ export async function POST(request: NextRequest) {
 
   let ids: string[] | undefined
   let fields: ShopifyVariantPushFields = 'all'
+  let brand = ''
   try {
-    const body = (await request.json().catch(() => ({}))) as { ids?: string[]; fields?: unknown }
+    const body = (await request.json().catch(() => ({}))) as { ids?: string[]; fields?: unknown; brand?: string }
     if (Array.isArray(body.ids) && body.ids.length > 0) {
       ids = body.ids.filter((id) => typeof id === 'string' && id.trim())
     }
     fields = parsePushFields(body.fields)
+    brand = typeof body.brand === 'string' ? body.brand.trim() : ''
   } catch {
     ids = undefined
     fields = 'all'
+    brand = ''
   }
 
   try {
-    const [rows, variantIndex] = await Promise.all([fetchPosStockRowsForVariantPush(ids), fetchShopifySkuVariantIndex()])
+    if (!brand && !(ids && ids.length === 1)) {
+      throw new Error('Select a Brand before pushing to Shopify.')
+    }
+    const stores = await listShopifyStoresServer()
+    if (stores.length === 0) {
+      throw new Error('Connect a Shopify store in Settings → Shopify Stores first.')
+    }
+    const rows = filterRowsByPosBrand(await fetchPosStockRowsForVariantPush(ids, brand), brand)
+    const { groups, unmatched } = groupRowsByBrandStore(rows, stores)
 
     let updated = 0
     let skippedNoSku = 0
     let skippedNoData = 0
     let skippedNotOnShopify = 0
     const skippedNotActiveOnShopify = 0
-
-    const updatesByProduct = new Map<string, ShopifyVariantDetailsInput[]>()
     const updatedIds: string[] = []
+    const storeNames: string[] = []
 
-    for (const row of rows) {
-      const skuKey = normalizeShopifySku(row.sku)
-      if (!skuKey) {
-        skippedNoSku++
-        continue
-      }
+    for (const group of groups) {
+      storeNames.push(group.store.shop_name || group.store.domain)
+      await runWithShopifyStoreDomain(group.store.domain, async () => {
+        const variantIndex = await fetchShopifySkuVariantIndex()
+        const updatesByProduct = new Map<string, ShopifyVariantDetailsInput[]>()
 
-      // Look up SKU live on Shopify (Active / Draft / Archived). Local status is not a gate.
-      const target = variantIndex.get(skuKey)
-      if (!target) {
-        skippedNotOnShopify++
-        continue
-      }
+        for (const row of group.rows) {
+          const skuKey = normalizeShopifySku(row.sku)
+          if (!skuKey) {
+            skippedNoSku++
+            continue
+          }
 
-      const variantInput = buildShopifyVariantDetailsInput(
-        target,
-        {
-          barcode: row.barcode,
-          base_price: row.base_price,
-          sale_price: row.sale_price,
-        },
-        fields
-      )
+          const target = variantIndex.get(skuKey)
+          if (!target) {
+            skippedNotOnShopify++
+            continue
+          }
 
-      if (!variantInput) {
-        skippedNoData++
-        continue
-      }
+          const variantInput = buildShopifyVariantDetailsInput(
+            target,
+            {
+              barcode: row.barcode,
+              base_price: row.base_price,
+              sale_price: row.sale_price,
+            },
+            fields
+          )
 
-      const existing = updatesByProduct.get(target.productId) ?? []
-      existing.push(variantInput)
-      updatesByProduct.set(target.productId, existing)
-      updatedIds.push(row.id)
-      updated++
+          if (!variantInput) {
+            skippedNoData++
+            continue
+          }
+
+          const existing = updatesByProduct.get(target.productId) ?? []
+          existing.push(variantInput)
+          updatesByProduct.set(target.productId, existing)
+          updatedIds.push(row.id)
+          updated++
+        }
+
+        await updateShopifyVariantDetailsByProduct(updatesByProduct)
+      })
     }
-
-    await updateShopifyVariantDetailsByProduct(updatesByProduct)
 
     return NextResponse.json(
       {
@@ -173,15 +197,15 @@ export async function POST(request: NextRequest) {
         skippedNoData,
         skippedNotOnShopify,
         skippedNotActiveOnShopify,
+        skippedUnmatchedBrand: unmatched.length,
         fields,
         ids: updatedIds,
+        storeName: storeNames.join(', '),
       },
       { headers: NO_STORE_HEADERS }
     )
   } catch (err) {
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : 'Failed to push variant details to Shopify.' },
-      { status: 500, headers: NO_STORE_HEADERS }
-    )
+    const message = err instanceof Error ? err.message : 'Failed to push variant details to Shopify.'
+    return NextResponse.json({ error: message }, { status: shopifyStoreErrorStatus(message), headers: NO_STORE_HEADERS })
   }
 }

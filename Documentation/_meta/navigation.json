@@ -1,8 +1,8 @@
 {
   "site": "Trends WD Size Chart System Documentation",
   "base_url": "https://trendswd.com/projects/Brand-Size-Chart-Products-System/doc",
-  "version": "1.0.6",
-  "version_date": "2026-10-31",
+  "version": "1.2.0",
+  "version_date": "2026-12-22",
   "navigation": [
     { "title": "Home", "path": "/docs", "file": "index.md" },
     {
@@ -25,6 +25,7 @@
         { "title": "STR Stock", "path": "/docs/07-str-stock", "file": "07-str-stock.md" },
         { "title": "Settings — Variants", "path": "/docs/07-settings-variants", "file": "07-settings-variants.md" },
         { "title": "Settings — Measurements", "path": "/docs/08-settings-measurements", "file": "08-settings-measurements.md" },
+        { "title": "Settings — Shopify Stores", "path": "/docs/12-settings-shopify-stores", "file": "12-settings-shopify-stores.md" },
         { "title": "Users and Access", "path": "/docs/09-settings-users-access", "file": "09-settings-users-access.md" },
         { "title": "Profile", "path": "/docs/10-profile", "file": "10-profile.md" },
         { "title": "Mobile layout", "path": "/docs/11-mobile", "file": "11-mobile.md" }

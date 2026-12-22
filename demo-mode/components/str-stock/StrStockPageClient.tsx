@@ -44,6 +44,7 @@ import {
   type StrStockInput,
   type StrStockItem,
 } from '@/lib/strStock'
+import ShopifyStorePickModal from '@/components/shopify/ShopifyStorePickModal'
 import {
   DEFAULT_SIZE_CHART_PAGE_SIZE,
   SIZE_CHART_STICKY_ACTION_WIDTH_PX,
@@ -119,6 +120,11 @@ export default function StrStockPageClient() {
   const [pushingStock, setPushingStock] = useState(false)
   /** Enables Push Stock after Verify Shopify succeeds (also inferred from synced rows). */
   const [shopifyVerified, setShopifyVerified] = useState(false)
+  const [shopifyStorePick, setShopifyStorePick] = useState<{
+    title: string
+    description: string
+    run: (storeId: string) => void
+  } | null>(null)
   const [importProgress, setImportProgress] = useState<{ done: number; total: number } | null>(null)
 
   const [actionRowId, setActionRowId] = useState<string | null>(null)
@@ -387,12 +393,12 @@ export default function StrStockPageClient() {
     }
   }
 
-  const verifyShopify = async (ids?: string[]) => {
+  const verifyShopify = async (storeId: string, ids?: string[]) => {
     setVerifyingShopify(true)
     setMessage(null)
     setFormError(null)
     try {
-      const result = await verifyStrStockWithShopify(ids ? { ids } : undefined)
+      const result = await verifyStrStockWithShopify({ ...(ids ? { ids } : {}), storeId })
       setShopifyVerified(true)
       setMessage(
         `Verified ${result.checked}: On Shopify ${result.onShopify}, Draft ${result.draftOnShopify}, Archived ${result.archivedOnShopify}, Not on Shopify ${result.notOnShopify}, No SKU ${result.noSku}.`
@@ -405,7 +411,7 @@ export default function StrStockPageClient() {
     }
   }
 
-  const pushStock = async (ids?: string[]) => {
+  const pushStock = async (storeId: string, ids?: string[]) => {
     if (!shopifyVerified) {
       setFormError('Run Verify Shopify first, then Push Stock.')
       return
@@ -414,7 +420,7 @@ export default function StrStockPageClient() {
     setMessage(null)
     setFormError(null)
     try {
-      const result = await pushStrStockToShopify(ids ? { ids } : undefined)
+      const result = await pushStrStockToShopify({ ...(ids ? { ids } : {}), storeId })
       const skips = [
         result.skippedNotVerified ? `${result.skippedNotVerified} not verified` : null,
         result.skippedNotOnShopify ? `${result.skippedNotOnShopify} not on Shopify` : null,
@@ -630,7 +636,7 @@ export default function StrStockPageClient() {
                     role="menuitem"
                     disabled={loading || submitting || shopifyToolbarBusy || totalCount === 0}
                     className={actionsMenuItemClass}
-                    onClick={() => runToolbarAction(() => void verifyShopify())}
+                    onClick={() => runToolbarAction(() => setShopifyStorePick({ title: 'Verify Shopify', description: 'Select the connected store to check STR SKUs against.', run: (storeId) => void verifyShopify(storeId) }))}
                   >
                     {verifyingShopify ? (
                       <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden />
@@ -646,7 +652,7 @@ export default function StrStockPageClient() {
                     role="menuitem"
                     disabled={pushStockDisabled}
                     className={actionsMenuItemClass}
-                    onClick={() => runToolbarAction(() => void pushStock())}
+                    onClick={() => runToolbarAction(() => setShopifyStorePick({ title: 'Push Stock', description: 'Select the connected store where Received Quantity should be added to Shopify Available.', run: (storeId) => void pushStock(storeId) }))}
                     title={
                       shopifyVerified
                         ? 'Adds Received Quantity onto current Shopify Available (Active / Draft / Archived)'
@@ -1063,7 +1069,7 @@ export default function StrStockPageClient() {
                   disabled={shopifyToolbarBusy}
                   onClick={() => {
                     closeActionDropdown()
-                    void verifyShopify([actionRow.id])
+                    setShopifyStorePick({ title: 'Verify Shopify', description: `Select the connected store to verify ${actionRow.sku || 'this SKU'}.`, run: (storeId) => void verifyShopify(storeId, [actionRow.id]) })
                   }}
                 >
                   <RefreshCw className="h-4 w-4 shrink-0" aria-hidden />
@@ -1083,7 +1089,7 @@ export default function StrStockPageClient() {
                   }
                   onClick={() => {
                     closeActionDropdown()
-                    void pushStock([actionRow.id])
+                    setShopifyStorePick({ title: 'Push Stock', description: `Select the connected store to add Received Quantity for ${actionRow.sku || 'this SKU'}.`, run: (storeId) => void pushStock(storeId, [actionRow.id]) })
                   }}
                 >
                   <UploadCloud className="h-4 w-4 shrink-0" aria-hidden />
@@ -1224,6 +1230,18 @@ export default function StrStockPageClient() {
             document.body
           )
         : null}
+
+      <ShopifyStorePickModal
+        open={!!shopifyStorePick}
+        title={shopifyStorePick?.title || 'Select Shopify store'}
+        description={shopifyStorePick?.description || 'Select the connected store for this Shopify action.'}
+        onClose={() => setShopifyStorePick(null)}
+        onPick={(store) => {
+          const action = shopifyStorePick
+          setShopifyStorePick(null)
+          action?.run(store.id)
+        }}
+      />
     </div>
   )
 }

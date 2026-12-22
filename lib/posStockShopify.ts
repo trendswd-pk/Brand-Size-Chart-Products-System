@@ -3,6 +3,7 @@ export const POS_STOCK_SHOPIFY_STATUSES = [
   'draft_on_shopify',
   'archived_on_shopify',
   'not_on_shopify',
+  'brand_mismatch',
   'no_sku',
 ] as const
 
@@ -24,8 +25,13 @@ export type VerifyPosStockShopifyResult = {
   noSku: number
   draftOnShopify: number
   archivedOnShopify: number
+  brandMismatch: number
+  skippedUnmatchedBrand: number
   shopifySkuCount: number
   updates: PosStockShopifyStatusUpdate[]
+  storeName?: string
+  storeDomain?: string
+  stores?: Array<{ storeName: string; storeDomain: string; checked: number; brands: string[] }>
 }
 
 export function formatPosStockShopifyStatus(status: string | null | undefined): {
@@ -54,6 +60,11 @@ export function formatPosStockShopifyStatus(status: string | null | undefined): 
         label: 'Not on Shopify',
         badgeClass: 'bg-red-200 text-red-950 dark:bg-red-900 dark:text-red-50',
       }
+    case 'brand_mismatch':
+      return {
+        label: 'Brand mismatch',
+        badgeClass: 'bg-orange-200 text-orange-950 dark:bg-orange-900 dark:text-orange-50',
+      }
     case 'no_sku':
       return {
         label: 'No SKU',
@@ -67,14 +78,15 @@ export function formatPosStockShopifyStatus(status: string | null | undefined): 
   }
 }
 
-export async function verifyPosStockWithShopify(input?: {
+export async function verifyPosStockWithShopify(input: {
   ids?: string[]
-}): Promise<VerifyPosStockShopifyResult> {
+  storeId?: string
+} = {}): Promise<VerifyPosStockShopifyResult> {
   const res = await fetch('/api/shopify/verify-pos-stock', {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(input ?? {}),
+    body: JSON.stringify(input),
   })
 
   const payload = (await res.json().catch(() => ({}))) as VerifyPosStockShopifyResult & { error?: string }
@@ -83,6 +95,8 @@ export async function verifyPosStockWithShopify(input?: {
   }
   return {
     ...payload,
+    brandMismatch: Number(payload.brandMismatch ?? 0),
+    skippedUnmatchedBrand: Number(payload.skippedUnmatchedBrand ?? 0),
     updates: Array.isArray(payload.updates) ? payload.updates : [],
   }
 }
@@ -93,17 +107,22 @@ export type PushNetQtyToShopifyResult = {
   skippedNoCommitted: number
   skippedNotOnShopify: number
   skippedNotActiveOnShopify: number
+  skippedUnmatchedBrand?: number
   updates: Array<{ id: string; shopify_available_quantity: number; shopify_checked_at: string }>
+  storeName?: string
+  storeDomain?: string
 }
 
-export async function pushNetQtyToShopify(input?: {
+export async function pushNetQtyToShopify(input: {
   ids?: string[]
-}): Promise<PushNetQtyToShopifyResult> {
+  storeId?: string
+  brand?: string
+} = {}): Promise<PushNetQtyToShopifyResult> {
   const res = await fetch('/api/shopify/push-net-qty', {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(input ?? {}),
+    body: JSON.stringify(input),
   })
 
   const payload = (await res.json().catch(() => ({}))) as PushNetQtyToShopifyResult & { error?: string }
@@ -125,19 +144,24 @@ export type PushVariantDetailsToShopifyResult = {
   skippedNoData: number
   skippedNotOnShopify: number
   skippedNotActiveOnShopify: number
+  skippedUnmatchedBrand?: number
   fields?: PushVariantDetailsFields
   ids: string[]
+  storeName?: string
+  storeDomain?: string
 }
 
-export async function pushVariantDetailsToShopify(input?: {
+export async function pushVariantDetailsToShopify(input: {
   ids?: string[]
   fields?: PushVariantDetailsFields
-}): Promise<PushVariantDetailsToShopifyResult> {
+  storeId?: string
+  brand?: string
+} = {}): Promise<PushVariantDetailsToShopifyResult> {
   const res = await fetch('/api/shopify/push-variant-details', {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(input ?? {}),
+    body: JSON.stringify(input),
   })
 
   const payload = (await res.json().catch(() => ({}))) as PushVariantDetailsToShopifyResult & { error?: string }
@@ -151,14 +175,18 @@ export async function pushVariantDetailsToShopify(input?: {
   }
 }
 
-export async function pushBarcodeToShopify(input?: {
+export async function pushBarcodeToShopify(input: {
   ids?: string[]
-}): Promise<PushVariantDetailsToShopifyResult> {
+  storeId?: string
+  brand?: string
+} = {}): Promise<PushVariantDetailsToShopifyResult> {
   return pushVariantDetailsToShopify({ ...input, fields: 'barcode' })
 }
 
-export async function pushPricesToShopify(input?: {
+export async function pushPricesToShopify(input: {
   ids?: string[]
-}): Promise<PushVariantDetailsToShopifyResult> {
+  storeId?: string
+  brand?: string
+} = {}): Promise<PushVariantDetailsToShopifyResult> {
   return pushVariantDetailsToShopify({ ...input, fields: 'prices' })
 }

@@ -14,6 +14,8 @@ const SHOPIFY_STATUS_BADGE_CLASS: Record<string, string> = {
     'bg-gray-200 text-gray-900 ring-1 ring-inset ring-gray-500/30 dark:bg-gray-700 dark:text-gray-50 dark:ring-gray-400/40',
   not_on_shopify:
     'bg-red-100 text-red-950 ring-1 ring-inset ring-red-600/30 dark:bg-red-950 dark:text-red-100 dark:ring-red-400/40',
+  brand_mismatch:
+    'bg-orange-100 text-orange-950 ring-1 ring-inset ring-orange-600/30 dark:bg-orange-950 dark:text-orange-100 dark:ring-orange-400/40',
   no_sku:
     'bg-gray-200 text-gray-800 ring-1 ring-inset ring-gray-500/30 dark:bg-gray-700 dark:text-gray-100 dark:ring-gray-400/30',
   unchecked:

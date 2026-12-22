@@ -1,9 +1,11 @@
 import { PRODUCT_STATUS, fetchProductDetails, updateProductDetailStatus } from '@/lib/productDetails'
 import type { ShopifyProductCreateResult } from '@/lib/shopifyProductPush'
 import { SIZE_CHART_STATUS, fetchSizeChartById, updateSizeChartStatus } from '@/lib/sizeCharts'
+import { listDemoShopifyStores } from '@/lib/shopifyStores'
 
 export type CreateProductOnShopifyInput = {
   id: string
+  storeId: string
   sizeChartImageBase64?: string
   sizeChartImageFilename?: string
 }
@@ -20,6 +22,8 @@ export async function createProductOnShopify(
   const products = await fetchProductDetails([])
   const product = products.find((row) => row.id === input.id)
   if (!product) throw new Error('Product not found.')
+  const store = listDemoShopifyStores().find((row) => row.id === input.storeId)
+  if (!store) throw new Error('Select a connected Shopify store.')
 
   await updateProductDetailStatus(input.id, PRODUCT_STATUS.updated, [])
 
@@ -40,7 +44,9 @@ export async function createProductOnShopify(
     productId: `gid://shopify/Product/demo-${input.id}`,
     handle,
     title: product.title || 'Demo Shopify Product',
-    adminUrl: '#',
+    adminUrl: `https://${store.domain}/admin`,
+    storeName: store.shop_name || store.domain,
+    storeDomain: store.domain,
     sizeChartMetafield: hasSizeChart ? 'set' : 'skipped',
     sizeChartImageUrl: hasSizeChart ? 'https://cdn.shopify.com/demo-size-chart.png' : null,
     publicationsEnabled: ['Online Store', 'Point of Sale', 'Shop'],

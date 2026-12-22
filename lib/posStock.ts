@@ -6,6 +6,7 @@ export type PosStockItem = {
   name: string
   sku: string
   barcode: string
+  brand: string
   category: string
   product_type: string
   size: string
@@ -28,6 +29,7 @@ export type PosStockInput = {
   name: string
   sku?: string
   barcode?: string
+  brand?: string
   category?: string
   product_type?: string
   size?: string
@@ -40,7 +42,7 @@ export type PosStockInput = {
 }
 
 const POS_STOCK_SELECT =
-  'id, name, sku, barcode, category, product_type, size, color, stuff, quantity, base_price, discount_percent, sale_price, shopify_status, shopify_quantity, shopify_available_quantity, shopify_committed_quantity, shopify_checked_at, created_at, updated_at'
+  'id, name, sku, barcode, brand, category, product_type, size, color, stuff, quantity, base_price, discount_percent, sale_price, shopify_status, shopify_quantity, shopify_available_quantity, shopify_committed_quantity, shopify_checked_at, created_at, updated_at'
 
 type PosStockCacheEntry = {
   items: PosStockItem[]
@@ -200,7 +202,7 @@ type PosStockApiPage = {
 }
 
 export type PosStockListClientFilters = {
-  shopifyStatus?: 'all' | 'on_shopify' | 'not_on_shopify' | 'no_sku' | 'unchecked'
+  shopifyStatus?: 'all' | 'on_shopify' | 'not_on_shopify' | 'brand_mismatch' | 'no_sku' | 'unchecked'
   hideZeroQuantity?: boolean
   hideZeroShopifyOnHand?: boolean
   hideZeroShopifyAvailable?: boolean
@@ -392,6 +394,7 @@ function rowToPosStockItem(row: Record<string, unknown>): PosStockItem {
     name: parseOptionalText(row.name),
     sku: parseOptionalText(row.sku),
     barcode: parseOptionalText(row.barcode),
+    brand: parseOptionalText(row.brand),
     category: parseOptionalText(row.category),
     product_type: parseOptionalText(row.product_type),
     size: parseOptionalText(row.size),
@@ -431,6 +434,7 @@ function buildPayload(input: PosStockInput) {
     name,
     sku: parseOptionalText(input.sku),
     barcode: parseOptionalText(input.barcode),
+    brand: parseOptionalText(input.brand),
     category: parseOptionalText(input.category),
     product_type: parseOptionalText(input.product_type),
     size: parseOptionalText(input.size),

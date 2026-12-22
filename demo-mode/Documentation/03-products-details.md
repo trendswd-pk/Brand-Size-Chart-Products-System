@@ -12,6 +12,8 @@ Users with **Products Details** view permission. Add/edit/delete require edit or
 
 ![Products filters](./images/04-products-filters.png)
 
+![Add Product connected store list](./images/19-products-add-store.png)
+
 ## What this page does
 
 Manages the product catalog: item codes, titles, pricing, description fields, variants, linked Women/Kids size charts, status workflow, and Shopify-oriented export/create actions.
@@ -28,8 +30,8 @@ Manages the product catalog: item codes, titles, pricing, description fields, va
 1. Search by item code, title, stuff, category, type, or status.
 2. Open **Filter** to narrow by status, category, stuff, type, or discount.
 3. Select **Add** to create a product (Details, Description, and Variants tabs).
-4. On Details, choose **Category** (Women or Kids), optionally link a matching **Size Chart**, and pick **Shopify Collections** from the searchable multi-select (handles like `formal`, `new-arrival`, `frock`).
-5. Use row actions to open a product (details popup includes **View chart** for a linked size chart), **Duplicate** (copies Description + Collections only into a new form), change status (**Pending → Processing → Updated**), export, or **Create on Shopify** (creates as **Draft**, enables all sales channels / catalogs, joins the selected collections; when a size chart is linked, its image is pushed to metafield `custom.products_size_chart`). Use the **Item Code** list icon to multi-select products; toolbar **Status** and **Shopify** appear after selection — Status updates them together, Shopify creates the selected eligible products (skips already **Updated**). Size Chart is required by default; uncheck the box beside the label to save without one.
+4. On Details, choose **Category** (Women or Kids), optionally link a matching **Size Chart**, select a connected Shopify store, then pick **Shopify Collections** from that store (handles like `formal`, `new-arrival`, `frock`). **Load collection → Shopify** searches products on the selected store.
+5. Use row actions to open a product (details popup includes **View chart** for a linked size chart), **Duplicate** (copies Description + Collections only into a new form), change status (**Pending → Processing → Updated**), export, or **Create on Shopify** (opens the connected store list; click a store to create as **Draft** on that store, enable all sales channels / catalogs, and join the selected collections; when a size chart is linked, its image is pushed to metafield `custom.products_size_chart`). Use the **Item Code** list icon to multi-select products; toolbar **Status** and **Shopify** appear after selection — Status updates them together, Shopify asks for a connected store and creates the selected eligible products there (skips already **Updated**). Size Chart is required by default; uncheck the box beside the label to save without one.
 
 ## Status workflow
 

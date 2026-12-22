@@ -143,6 +143,8 @@ export type ShopifyProductCreateResult = {
   publicationsWarning?: string
   productStatus?: string
   sizeChartStatus?: string | null
+  storeName?: string
+  storeDomain?: string
 }
 
 type CollectionByHandleResponse = {

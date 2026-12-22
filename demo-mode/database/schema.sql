@@ -269,6 +269,7 @@ CREATE TABLE IF NOT EXISTS public.pos_stock (
   name text NOT NULL,
   sku text,
   barcode text,
+  brand text,
   category text,
   product_type text,
   size text,
@@ -290,6 +291,7 @@ CREATE TABLE IF NOT EXISTS public.pos_stock (
 CREATE INDEX IF NOT EXISTS idx_pos_stock_name ON public.pos_stock (name);
 CREATE INDEX IF NOT EXISTS idx_pos_stock_sku ON public.pos_stock (sku);
 CREATE INDEX IF NOT EXISTS idx_pos_stock_barcode ON public.pos_stock (barcode);
+CREATE INDEX IF NOT EXISTS idx_pos_stock_brand ON public.pos_stock (brand);
 CREATE INDEX IF NOT EXISTS idx_pos_stock_category ON public.pos_stock (category);
 CREATE INDEX IF NOT EXISTS idx_pos_stock_updated ON public.pos_stock (updated_at DESC);
 CREATE INDEX IF NOT EXISTS idx_pos_stock_shopify_status ON public.pos_stock (shopify_status);
@@ -374,6 +376,9 @@ END $$;
 
 CREATE INDEX IF NOT EXISTS idx_product_details_size_chart_id ON public.product_details (size_chart_id);
 
+ALTER TABLE public.pos_stock ADD COLUMN IF NOT EXISTS brand text;
+CREATE INDEX IF NOT EXISTS idx_pos_stock_brand ON public.pos_stock (brand);
+
 ALTER TABLE public.pos_stock ADD COLUMN IF NOT EXISTS shopify_status text;
 ALTER TABLE public.pos_stock ADD COLUMN IF NOT EXISTS shopify_quantity integer;
 ALTER TABLE public.pos_stock ADD COLUMN IF NOT EXISTS shopify_available_quantity integer;
@@ -385,6 +390,7 @@ CREATE TABLE IF NOT EXISTS public.pos_stock (
   name text NOT NULL,
   sku text,
   barcode text,
+  brand text,
   category text,
   product_type text,
   size text,

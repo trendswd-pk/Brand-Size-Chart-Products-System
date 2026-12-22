@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getCookieName, verifySession } from '@/lib/auth'
 import { SIZE_CHART_CATEGORY, SIZE_CHART_STATUS, type SizeChartCategory } from '@/lib/sizeCharts'
 import { attachSizeChartImageMetafieldToProducts } from '@/lib/shopifySizeChartMetafield'
+import { shopifyStoreErrorStatus, withConnectedShopifyStore } from '@/lib/shopifyStoreAction'
 import { getSupabaseAdmin } from '@/lib/supabase-server'
 
 export const maxDuration = 300
@@ -60,6 +61,7 @@ export async function POST(request: NextRequest) {
   let productIds: string[] = []
   let sizeChartImageBase64 = ''
   let sizeChartImageFilename = ''
+  let storeId = ''
 
   try {
     const body = (await request.json().catch(() => ({}))) as {
@@ -68,6 +70,7 @@ export async function POST(request: NextRequest) {
       productIds?: unknown
       sizeChartImageBase64?: string
       sizeChartImageFilename?: string
+      storeId?: string
     }
     sizeChartId = typeof body.sizeChartId === 'string' ? body.sizeChartId.trim() : ''
     category = parseCategory(body.category)
@@ -78,6 +81,7 @@ export async function POST(request: NextRequest) {
     productIds = Array.isArray(body.productIds)
       ? body.productIds.map((id) => String(id ?? '').trim()).filter(Boolean)
       : []
+    storeId = typeof body.storeId === 'string' ? body.storeId.trim() : ''
   } catch {
     sizeChartId = ''
   }
@@ -103,6 +107,9 @@ export async function POST(request: NextRequest) {
       { status: 400, headers: NO_STORE_HEADERS }
     )
   }
+  if (!storeId) {
+    return NextResponse.json({ error: 'Select a connected Shopify store.' }, { status: 400, headers: NO_STORE_HEADERS })
+  }
 
   try {
     const { data: chartRow, error: chartError } = await getSupabaseAdmin()
@@ -118,14 +125,16 @@ export async function POST(request: NextRequest) {
     }
 
     const articleCode = String((chartRow as { article_code?: string }).article_code ?? '').trim()
-    const result = await attachSizeChartImageMetafieldToProducts({
-      productIds,
-      image: {
-        base64: sizeChartImageBase64,
-        filename: sizeChartImageFilename || undefined,
-        alt: articleCode ? `${articleCode} size chart` : 'Product size chart',
-      },
-    })
+    const { store, result } = await withConnectedShopifyStore(storeId, () =>
+      attachSizeChartImageMetafieldToProducts({
+        productIds,
+        image: {
+          base64: sizeChartImageBase64,
+          filename: sizeChartImageFilename || undefined,
+          alt: articleCode ? `${articleCode} size chart` : 'Product size chart',
+        },
+      })
+    )
 
     const { error: statusError } = await getSupabaseAdmin()
       .from('size_charts')
@@ -147,13 +156,13 @@ export async function POST(request: NextRequest) {
         failed: result.failed,
         sizeChartStatus: SIZE_CHART_STATUS.updated,
         imageUrl: result.imageUrl,
+        storeName: store.shop_name || store.domain,
+        storeDomain: store.domain,
       },
       { headers: NO_STORE_HEADERS }
     )
   } catch (err) {
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : 'Failed to update size chart on Shopify.' },
-      { status: 500, headers: NO_STORE_HEADERS }
-    )
+    const message = err instanceof Error ? err.message : 'Failed to update size chart on Shopify.'
+    return NextResponse.json({ error: message }, { status: shopifyStoreErrorStatus(message), headers: NO_STORE_HEADERS })
   }
 }

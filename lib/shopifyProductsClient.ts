@@ -3,13 +3,13 @@ import type { ShopifyProductOption, ShopifyProductWithCollections } from '@/lib/
 export type { ShopifyProductOption, ShopifyProductWithCollections }
 
 export async function fetchShopifyProductsForSizeChartUpdate(
-  search = ''
+  search = '',
+  storeId: string
 ): Promise<ShopifyProductOption[]> {
-  const params = new URLSearchParams()
+  const params = new URLSearchParams({ storeId })
   const q = search.trim()
   if (q) params.set('q', q)
-  const qs = params.toString()
-  const res = await fetch(`/api/shopify/products${qs ? `?${qs}` : ''}`, {
+  const res = await fetch(`/api/shopify/products?${params.toString()}`, {
     method: 'GET',
     credentials: 'include',
     cache: 'no-store',
@@ -26,11 +26,13 @@ export async function fetchShopifyProductsForSizeChartUpdate(
 
 /** Search Shopify products that already have collections (for Load collection). */
 export async function searchShopifyProductsWithCollections(
-  search: string
+  search: string,
+  storeId: string
 ): Promise<ShopifyProductWithCollections[]> {
   const q = search.trim()
   if (!q) return []
-  const res = await fetch(`/api/shopify/products-collections?q=${encodeURIComponent(q)}`, {
+  const params = new URLSearchParams({ q, storeId })
+  const res = await fetch(`/api/shopify/products-collections?${params.toString()}`, {
     method: 'GET',
     credentials: 'include',
     cache: 'no-store',

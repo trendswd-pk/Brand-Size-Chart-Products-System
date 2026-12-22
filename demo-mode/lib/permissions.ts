@@ -9,6 +9,7 @@ export const PAGE_KEYS = [
   { key: 'settings', label: 'Settings' },
   { key: 'settings-variants', label: 'Variants' },
   { key: 'settings-measurements', label: 'Measurements' },
+  { key: 'settings-shopify-stores', label: 'Shopify Stores' },
   { key: 'settings-users-access', label: 'Users and Access' },
 ] as const
 
@@ -33,6 +34,7 @@ export function getPageKeyFromPath(pathname: string): PageKey | null {
   if (pathname === '/settings/users-access') return 'settings-users-access'
   if (pathname === '/settings/variants') return 'settings-variants'
   if (pathname === '/settings/measurements') return 'settings-measurements'
+  if (pathname === '/settings/shopify-stores') return 'settings-shopify-stores'
   if (pathname === '/settings') return 'settings'
   if (pathname === '/profile') return 'settings'
   return null
@@ -48,6 +50,7 @@ const PAGE_KEY_TO_PATH: Record<PageKey, string> = {
   settings: '/settings',
   'settings-variants': '/settings/variants',
   'settings-measurements': '/settings/measurements',
+  'settings-shopify-stores': '/settings/shopify-stores',
   'settings-users-access': '/settings/users-access',
 }
 

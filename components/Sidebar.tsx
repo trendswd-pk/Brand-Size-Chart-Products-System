@@ -98,6 +98,7 @@ export default function Sidebar({ open = false, onClose }: SidebarProps) {
     const settingsSubItems: SubItem[] = [
       { name: 'Variants', path: '/settings/variants', pageKey: 'settings-variants' },
       { name: 'Measurements', path: '/settings/measurements', pageKey: 'settings-measurements' },
+      { name: 'Shopify Stores', path: '/settings/shopify-stores', pageKey: 'settings-shopify-stores' },
       ...(user?.role === 'admin'
         ? [{ name: 'Users and Access', path: '/settings/users-access', pageKey: 'settings-users-access' }]
         : []),

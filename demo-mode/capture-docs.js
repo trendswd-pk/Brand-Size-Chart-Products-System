@@ -58,9 +58,8 @@ async function gotoPath(page, route) {
 }
 
 async function tryClick(page, selector) {
-  const el = page.locator(selector).first()
+  const el = page.locator(selector).locator('visible=true').first()
   if ((await el.count()) === 0) return false
-  if (!(await el.isVisible().catch(() => false))) return false
   await el.click()
   await waitReady(page)
   return true
@@ -88,10 +87,6 @@ async function captureDesktop(page) {
 
   await gotoPath(page, '/products-details')
   await shot(page, 'products-details', '/products-details', 'Products Details list with seeded rows')
-  if (await tryClick(page, 'button[aria-label="Add product"]')) {
-    await shot(page, 'products-add-form', '/products-details', 'Add Product form')
-    await closeOverlay(page)
-  }
   if (await tryClick(page, 'button[aria-label="Filter products"]')) {
     await shot(page, 'products-filters', '/products-details', 'Products filter panel')
     await page.keyboard.press('Escape').catch(() => {})
@@ -100,10 +95,6 @@ async function captureDesktop(page) {
 
   await gotoPath(page, '/women-size-chart')
   await shot(page, 'women-size-chart', '/women-size-chart', 'Women Size Chart list')
-  if (await tryClick(page, 'button[aria-label="Add size chart"]')) {
-    await shot(page, 'women-size-chart-add', '/women-size-chart', 'Add women size chart form')
-    await closeOverlay(page)
-  }
 
   await gotoPath(page, '/kids-size-chart')
   await shot(page, 'kids-size-chart', '/kids-size-chart', 'Kids Size Chart list')
@@ -123,6 +114,9 @@ async function captureDesktop(page) {
 
   await gotoPath(page, '/settings/measurements')
   await shot(page, 'settings-measurements', '/settings/measurements', 'Settings → Measurements')
+
+  await gotoPath(page, '/settings/shopify-stores')
+  await shot(page, 'settings-shopify-stores', '/settings/shopify-stores', 'Settings → Shopify Stores (connected stores)')
 
   await gotoPath(page, '/settings/users-access')
   await shot(page, 'settings-users-access', '/settings/users-access', 'Settings → Users and Access (Admin)')
@@ -167,6 +161,67 @@ async function captureMobile(page) {
   await shot(page, 'mobile-profile', '/profile', 'Mobile Profile', '375×812')
 }
 
+async function captureStorePickers(page) {
+  await page.setViewportSize(DESKTOP)
+  await waitReady(page)
+
+  await gotoPath(page, '/products-details')
+  await page.locator('button[aria-label="Add product"]').locator('visible=true').first().waitFor({ timeout: 15000 }).catch(() => {})
+  if (await tryClick(page, 'button[aria-label="Add product"]')) {
+    const storePrompt = page.getByText('Select the connected store whose collections should be loaded.')
+    await storePrompt.waitFor({ timeout: 8000 }).catch(() => {})
+    await page.getByRole('button', { name: /Trends WD Main/ }).waitFor({ timeout: 8000 }).catch(() => {})
+    await page.locator('[role="dialog"] .overflow-y-auto').first().evaluate((el) => {
+      el.scrollTop = el.scrollHeight
+    }).catch(() => {})
+    await shot(page, 'products-add-store', '/products-details', 'Add Product form with connected Shopify store list')
+    await closeOverlay(page)
+  }
+
+  await gotoPath(page, '/women-size-chart')
+  const womenActions = page.locator('button[aria-label^="Actions for "]').locator('visible=true').first()
+  await womenActions.waitFor({ timeout: 15000 }).catch(() => {})
+  if ((await womenActions.count()) > 0 && (await womenActions.isVisible().catch(() => false))) {
+    await womenActions.click()
+    await waitReady(page)
+    if (await tryClick(page, 'button:has-text("Update at Shopify")')) {
+      await page.getByText('Select the connected store whose products should receive this size chart.').waitFor({ timeout: 8000 }).catch(() => {})
+      await shot(page, 'women-size-chart-shopify-store', '/women-size-chart', 'Update at Shopify connected store picker')
+      await closeOverlay(page)
+    }
+  }
+
+  await gotoPath(page, '/kids-size-chart')
+  const kidsActions = page.locator('button[aria-label^="Actions for "]').locator('visible=true').first()
+  await kidsActions.waitFor({ timeout: 15000 }).catch(() => {})
+  if ((await kidsActions.count()) > 0 && (await kidsActions.isVisible().catch(() => false))) {
+    await kidsActions.click()
+    await waitReady(page)
+    if (await tryClick(page, 'button:has-text("Update at Shopify")')) {
+      await page.getByText('Select the connected store whose products should receive this size chart.').waitFor({ timeout: 8000 }).catch(() => {})
+      await shot(page, 'kids-size-chart-shopify-store', '/kids-size-chart', 'Kids Size Chart Update at Shopify connected store picker')
+      await closeOverlay(page)
+    }
+  }
+
+  await gotoPath(page, '/pos-stock')
+  if (await tryClick(page, 'button[aria-label="POS stock actions"]')) {
+    await page.getByRole('menuitem', { name: 'Verify Shopify' }).waitFor({ timeout: 8000 }).catch(() => {})
+    await shot(page, 'pos-stock-shopify-store', '/pos-stock', 'POS Stock Actions with Verify Shopify (Brand routing)')
+    await closeOverlay(page)
+  }
+
+  await gotoPath(page, '/str-stock')
+  await shot(page, 'str-stock', '/str-stock', 'STR Stock list with seeded inventory')
+  if (await tryClick(page, 'button[aria-label="STR stock actions"]')) {
+    if (await tryClick(page, '[role="menuitem"]:has-text("Verify Shopify")')) {
+      await page.getByText('Select the connected store to check STR SKUs against.').waitFor({ timeout: 8000 }).catch(() => {})
+      await shot(page, 'str-stock-shopify-store', '/str-stock', 'STR Stock Verify Shopify connected store picker')
+      await closeOverlay(page)
+    }
+  }
+}
+
 async function main() {
   fs.mkdirSync(OUT_DIR, { recursive: true })
   for (const f of fs.readdirSync(OUT_DIR)) {
@@ -190,6 +245,7 @@ async function main() {
   try {
     await captureDesktop(page)
     await captureMobile(page)
+    await captureStorePickers(page)
   } finally {
     await browser.close()
   }

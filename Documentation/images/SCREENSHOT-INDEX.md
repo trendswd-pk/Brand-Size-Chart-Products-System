@@ -1,9 +1,9 @@
 # Screenshot index
 
-- Captured: 2026-09-08T10:00:12.939Z
-- Base URL: http://localhost:3000
+- Captured: 2026-12-22T13:32:33.000Z
+- Base URL: http://localhost:3001
 - User: admin@admin.com
-- Count: 17 PNG files
+- Count: 24 PNG files
 
 | # | File | Route | What | Notes |
 |---|------|-------|------|-------|
@@ -17,10 +17,17 @@
 | 8 | 08-pos-stock-add.png | `/pos-stock` | Add POS stock form |  |
 | 9 | 09-settings-variants.png | `/settings/variants` | Settings → Variants (sizes and garment types) |  |
 | 10 | 10-settings-measurements.png | `/settings/measurements` | Settings → Measurements |  |
-| 11 | 11-settings-users-access.png | `/settings/users-access` | Settings → Users and Access (Admin) |  |
-| 12 | 12-profile.png | `/profile` | Profile — branding and password |  |
-| 13 | 13-sidebar-open.png | `/` | Desktop sidebar / navigation drawer open | opened from dashboard path after revisit |
-| 14 | 14-mobile-dashboard.png | `/` | Mobile dashboard | 375×812 |
-| 15 | 15-mobile-nav.png | `/` | Mobile navigation drawer open | 375×812 |
-| 16 | 16-mobile-products.png | `/products-details` | Mobile Products Details | 375×812 |
-| 17 | 17-mobile-profile.png | `/profile` | Mobile Profile | 375×812 |
+| 11 | 11-settings-shopify-stores.png | `/settings/shopify-stores` | Settings → Shopify Stores (connected stores) |  |
+| 12 | 12-settings-users-access.png | `/settings/users-access` | Settings → Users and Access (Admin) |  |
+| 13 | 13-profile.png | `/profile` | Profile — branding and password |  |
+| 14 | 14-sidebar-open.png | `/` | Desktop sidebar / navigation drawer open | opened from dashboard path after revisit |
+| 15 | 15-mobile-dashboard.png | `/` | Mobile dashboard | 375×812 |
+| 16 | 16-mobile-nav.png | `/` | Mobile navigation drawer open | 375×812 |
+| 17 | 17-mobile-products.png | `/products-details` | Mobile Products Details | 375×812 |
+| 18 | 18-mobile-profile.png | `/profile` | Mobile Profile | 375×812 |
+| 19 | 19-products-add-store.png | `/products-details` | Add Product form with connected Shopify store list |  |
+| 20 | 20-women-size-chart-shopify-store.png | `/women-size-chart` | Update at Shopify connected store picker |  |
+| 21 | 21-kids-size-chart-shopify-store.png | `/kids-size-chart` | Kids Size Chart Update at Shopify connected store picker |  |
+| 22 | 22-pos-stock-shopify-store.png | `/pos-stock` | POS Stock Actions with Verify Shopify (Brand routing) |  |
+| 23 | 23-str-stock.png | `/str-stock` | STR Stock list with seeded inventory |  |
+| 24 | 24-str-stock-shopify-store.png | `/str-stock` | STR Stock Actions with Verify Shopify (Brand routing) |  |

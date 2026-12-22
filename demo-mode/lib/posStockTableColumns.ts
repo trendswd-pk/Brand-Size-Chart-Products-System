@@ -3,6 +3,7 @@ import { formatPosStockShopifyStatus } from '@/lib/posStockShopify'
 
 export const POS_STOCK_TABLE_COLUMNS = [
   { key: 'name', label: 'Name', defaultVisible: true, required: true },
+  { key: 'brand', label: 'Brand', defaultVisible: true },
   { key: 'sku', label: 'SKU', defaultVisible: true },
   { key: 'barcode', label: 'Barcode', defaultVisible: false },
   { key: 'category', label: 'Category', defaultVisible: false },
@@ -78,6 +79,8 @@ export function getPosStockColumnValue(item: PosStockItem, key: PosStockColumnKe
       return item.sku
     case 'barcode':
       return item.barcode
+    case 'brand':
+      return item.brand
     case 'category':
       return item.category
     case 'product_type':

@@ -7,6 +7,11 @@ import {
   setShopifyAvailableQuantities,
   type ShopifyInventoryQuantityUpdate,
 } from '@/lib/shopifyInventoryPush'
+import { attachPosBrandsToStrRows } from '@/lib/strStockBrand'
+import { filterRowsByPosBrand, groupRowsByBrandStore } from '@/lib/posStockBrandStores'
+import { shopifyStoreErrorStatus } from '@/lib/shopifyStoreAction'
+import { runWithShopifyStoreDomain } from '@/lib/shopifyStoreContext'
+import { listShopifyStoresServer } from '@/lib/shopifyStoresServer'
 import { getSupabaseAdmin } from '@/lib/supabase-server'
 
 export const maxDuration = 300
@@ -95,20 +100,29 @@ export async function POST(request: NextRequest) {
   if (!(await canEditStrStock(session.userId, session.role))) return forbidden()
 
   let ids: string[] | undefined
+  let brand = ''
   try {
-    const body = (await request.json().catch(() => ({}))) as { ids?: string[] }
+    const body = (await request.json().catch(() => ({}))) as { ids?: string[]; brand?: string }
     if (Array.isArray(body.ids) && body.ids.length > 0) {
       ids = body.ids.filter((id) => typeof id === 'string' && id.trim())
     }
+    brand = typeof body.brand === 'string' ? body.brand.trim() : ''
   } catch {
     ids = undefined
+    brand = ''
   }
 
   try {
-    const [rows, inventoryIndex] = await Promise.all([
-      fetchStrStockRowsForPush(ids),
-      fetchShopifySkuInventoryIndex(),
-    ])
+    if (!brand && !(ids && ids.length === 1)) {
+      throw new Error('Select a Brand before pushing to Shopify.')
+    }
+    const stores = await listShopifyStoresServer()
+    if (stores.length === 0) {
+      throw new Error('Connect a Shopify store in Settings → Shopify Stores first.')
+    }
+
+    const rows = filterRowsByPosBrand(await attachPosBrandsToStrRows(await fetchStrStockRowsForPush(ids)), brand)
+    const { groups, unmatched } = groupRowsByBrandStore(rows, stores)
     const checkedAt = new Date().toISOString()
     const admin = getSupabaseAdmin()
 
@@ -117,77 +131,84 @@ export async function POST(request: NextRequest) {
     let skippedZeroQty = 0
     let skippedNotOnShopify = 0
     let skippedNotVerified = 0
-
-    // Aggregate by SKU so duplicate STR rows add once with summed received qty.
-    type Agg = { addQty: number; ids: string[]; verified: boolean }
-    const bySku = new Map<string, Agg>()
-
-    for (const row of rows) {
-      const skuKey = normalizeShopifySku(row.sku)
-      if (!skuKey) {
-        skippedNoSku++
-        continue
-      }
-      const qty = Math.max(0, Math.trunc(Number(row.received_quantity) || 0))
-      if (qty === 0) {
-        skippedZeroQty++
-        continue
-      }
-      const verified = ON_SHOPIFY_STATUSES.has(String(row.shopify_status ?? ''))
-      const existing = bySku.get(skuKey)
-      if (existing) {
-        existing.addQty += qty
-        existing.ids.push(row.id)
-        existing.verified = existing.verified || verified
-      } else {
-        bySku.set(skuKey, { addQty: qty, ids: [row.id], verified })
-      }
-    }
-
-    const inventoryUpdates: ShopifyInventoryQuantityUpdate[] = []
-    const localUpdates: Array<{ ids: string[]; shopify_quantity: number }> = []
     let skusPushed = 0
+    const storeNames: string[] = []
 
-    for (const [skuKey, agg] of bySku) {
-      if (!agg.verified) {
-        skippedNotVerified += agg.ids.length
-        continue
-      }
-      const inventoryTarget = inventoryIndex.get(skuKey)
-      if (!inventoryTarget) {
-        skippedNotOnShopify += agg.ids.length
-        continue
-      }
+    for (const group of groups) {
+      storeNames.push(group.store.shop_name || group.store.domain)
+      await runWithShopifyStoreDomain(group.store.domain, async () => {
+        const inventoryIndex = await fetchShopifySkuInventoryIndex()
 
-      const quantityUpdates = buildAdditiveAvailableQuantityUpdates(inventoryTarget, agg.addQty)
-      inventoryUpdates.push(...quantityUpdates)
-      const newAvailable = quantityUpdates.reduce((sum, entry) => sum + entry.quantity, 0)
-      localUpdates.push({ ids: agg.ids, shopify_quantity: newAvailable })
-      updated += agg.ids.length
-      skusPushed += 1
-    }
+        type Agg = { addQty: number; ids: string[]; verified: boolean }
+        const bySku = new Map<string, Agg>()
 
-    const uniqueInventoryUpdates = [
-      ...new Map(
-        inventoryUpdates.map((entry) => [`${entry.inventoryItemId}::${entry.locationId}`, entry] as const)
-      ).values(),
-    ]
+        for (const row of group.rows) {
+          const skuKey = normalizeShopifySku(row.sku)
+          if (!skuKey) {
+            skippedNoSku++
+            continue
+          }
+          const qty = Math.max(0, Math.trunc(Number(row.received_quantity) || 0))
+          if (qty === 0) {
+            skippedZeroQty++
+            continue
+          }
+          const verified = ON_SHOPIFY_STATUSES.has(String(row.shopify_status ?? ''))
+          const existing = bySku.get(skuKey)
+          if (existing) {
+            existing.addQty += qty
+            existing.ids.push(row.id)
+            existing.verified = existing.verified || verified
+          } else {
+            bySku.set(skuKey, { addQty: qty, ids: [row.id], verified })
+          }
+        }
 
-    await setShopifyAvailableQuantities(uniqueInventoryUpdates)
+        const inventoryUpdates: ShopifyInventoryQuantityUpdate[] = []
+        const localUpdates: Array<{ ids: string[]; shopify_quantity: number }> = []
 
-    for (const entry of localUpdates) {
-      const chunkSize = 100
-      for (let i = 0; i < entry.ids.length; i += chunkSize) {
-        const chunk = entry.ids.slice(i, i + chunkSize)
-        const { error } = await admin
-          .from('str_stock')
-          .update({
-            shopify_quantity: entry.shopify_quantity,
-            shopify_checked_at: checkedAt,
-          })
-          .in('id', chunk)
-        if (error) throw new Error(error.message)
-      }
+        for (const [skuKey, agg] of bySku) {
+          if (!agg.verified) {
+            skippedNotVerified += agg.ids.length
+            continue
+          }
+          const inventoryTarget = inventoryIndex.get(skuKey)
+          if (!inventoryTarget) {
+            skippedNotOnShopify += agg.ids.length
+            continue
+          }
+
+          const quantityUpdates = buildAdditiveAvailableQuantityUpdates(inventoryTarget, agg.addQty)
+          inventoryUpdates.push(...quantityUpdates)
+          const newAvailable = quantityUpdates.reduce((sum, entry) => sum + entry.quantity, 0)
+          localUpdates.push({ ids: agg.ids, shopify_quantity: newAvailable })
+          updated += agg.ids.length
+          skusPushed += 1
+        }
+
+        const uniqueInventoryUpdates = [
+          ...new Map(
+            inventoryUpdates.map((entry) => [`${entry.inventoryItemId}::${entry.locationId}`, entry] as const)
+          ).values(),
+        ]
+
+        await setShopifyAvailableQuantities(uniqueInventoryUpdates)
+
+        for (const entry of localUpdates) {
+          const chunkSize = 100
+          for (let i = 0; i < entry.ids.length; i += chunkSize) {
+            const chunk = entry.ids.slice(i, i + chunkSize)
+            const { error } = await admin
+              .from('str_stock')
+              .update({
+                shopify_quantity: entry.shopify_quantity,
+                shopify_checked_at: checkedAt,
+              })
+              .in('id', chunk)
+            if (error) throw new Error(error.message)
+          }
+        }
+      })
     }
 
     return NextResponse.json(
@@ -198,13 +219,13 @@ export async function POST(request: NextRequest) {
         skippedZeroQty,
         skippedNotOnShopify,
         skippedNotVerified,
+        skippedUnmatchedBrand: unmatched.length,
+        storeName: storeNames.join(', '),
       },
       { headers: NO_STORE_HEADERS }
     )
   } catch (err) {
-    return NextResponse.json(
-      { error: err instanceof Error ? err.message : 'Failed to push STR stock to Shopify.' },
-      { status: 500, headers: NO_STORE_HEADERS }
-    )
+    const message = err instanceof Error ? err.message : 'Failed to push STR stock to Shopify.'
+    return NextResponse.json({ error: message }, { status: shopifyStoreErrorStatus(message), headers: NO_STORE_HEADERS })
   }
 }

@@ -5,6 +5,8 @@ import { PRODUCT_STATUS, formatCollectionHandles, normalizeProductStatus } from 
 import { normalizeDescriptionData } from '@/lib/productDescriptionHtml'
 import { normalizeProductVariantsData } from '@/lib/productVariants'
 import { createShopifyProductFromDetail } from '@/lib/shopifyProductPush'
+import { runWithShopifyStoreDomain } from '@/lib/shopifyStoreContext'
+import { getShopifyStoreByIdServer } from '@/lib/shopifyStoresServer'
 import { SIZE_CHART_STATUS } from '@/lib/sizeCharts'
 import { getSupabaseAdmin } from '@/lib/supabase-server'
 
@@ -83,15 +85,18 @@ export async function POST(request: NextRequest) {
   if (!(await canEditProductsDetails(session.userId, session.role))) return forbidden()
 
   let productId = ''
+  let storeId = ''
   let sizeChartImageBase64 = ''
   let sizeChartImageFilename = ''
   try {
     const body = (await request.json().catch(() => ({}))) as {
       id?: string
+      storeId?: string
       sizeChartImageBase64?: string
       sizeChartImageFilename?: string
     }
     productId = typeof body.id === 'string' ? body.id.trim() : ''
+    storeId = typeof body.storeId === 'string' ? body.storeId.trim() : ''
     sizeChartImageBase64 =
       typeof body.sizeChartImageBase64 === 'string' ? body.sizeChartImageBase64.trim() : ''
     sizeChartImageFilename =
@@ -102,6 +107,9 @@ export async function POST(request: NextRequest) {
 
   if (!productId) {
     return NextResponse.json({ error: 'Product id is required.' }, { status: 400, headers: NO_STORE_HEADERS })
+  }
+  if (!storeId) {
+    return NextResponse.json({ error: 'Select a connected Shopify store.' }, { status: 400, headers: NO_STORE_HEADERS })
   }
 
   try {
@@ -117,15 +125,18 @@ export async function POST(request: NextRequest) {
     }
 
     const product = rowToProductDetail(data as Record<string, unknown>)
-    const result = await createShopifyProductFromDetail(product, {
-      sizeChartImage: sizeChartImageBase64
-        ? {
-            base64: sizeChartImageBase64,
-            filename: sizeChartImageFilename || undefined,
-            alt: `${product.title} size chart`,
-          }
-        : null,
-    })
+    const store = await getShopifyStoreByIdServer(storeId)
+    const result = await runWithShopifyStoreDomain(store.domain, () =>
+      createShopifyProductFromDetail(product, {
+        sizeChartImage: sizeChartImageBase64
+          ? {
+              base64: sizeChartImageBase64,
+              filename: sizeChartImageFilename || undefined,
+              alt: `${product.title} size chart`,
+            }
+          : null,
+      })
+    )
 
     // Product is live on Shopify — mark it Updated so Create on Shopify is hidden.
     const { error: productStatusError } = await getSupabaseAdmin()
@@ -154,6 +165,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         ...result,
+        storeName: store.shop_name || store.domain,
+        storeDomain: store.domain,
         productStatus: PRODUCT_STATUS.updated,
         sizeChartStatus: product.size_chart_id ? SIZE_CHART_STATUS.updated : null,
       },

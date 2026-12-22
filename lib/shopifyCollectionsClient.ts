@@ -2,8 +2,9 @@ import type { ShopifyCollectionOption } from '@/lib/shopifyCollections'
 
 export type { ShopifyCollectionOption }
 
-export async function fetchShopifyCollectionsForProductForm(): Promise<ShopifyCollectionOption[]> {
-  const res = await fetch('/api/shopify/collections', {
+export async function fetchShopifyCollectionsForProductForm(storeId: string): Promise<ShopifyCollectionOption[]> {
+  const params = new URLSearchParams({ storeId })
+  const res = await fetch(`/api/shopify/collections?${params.toString()}`, {
     method: 'GET',
     credentials: 'include',
     cache: 'no-store',

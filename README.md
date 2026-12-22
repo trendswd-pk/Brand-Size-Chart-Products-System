@@ -1,6 +1,6 @@
 # Trends WD Size Chart System
 
-**Version 1.0.0** · Released 2026-09-08
+**Version 1.1.0** · Released 2026-12-22
 
 Internal operations platform for **Trends WD** — garment size charts, product catalog, POS stock, and Shopify-ready exports. Built with **Next.js 14**, **Supabase (PostgreSQL)**, and **Tailwind CSS**.
 
@@ -14,7 +14,7 @@ Internal operations platform for **Trends WD** — garment size charts, product 
 
 | Login | Sidebar |
 |-------|---------|
-| ![Login](Documentation/images/01-login.png) | ![Sidebar](Documentation/images/13-sidebar-open.png) |
+| ![Login](Documentation/images/01-login.png) | ![Sidebar](Documentation/images/14-sidebar-open.png) |
 
 ### Core pages
 
@@ -36,15 +36,19 @@ Internal operations platform for **Trends WD** — garment size charts, product 
 |----------|--------------|
 | ![Variants](Documentation/images/09-settings-variants.png) | ![Measurements](Documentation/images/10-settings-measurements.png) |
 
-| Users & Access | Profile |
-|----------------|---------|
-| ![Users](Documentation/images/11-settings-users-access.png) | ![Profile](Documentation/images/12-profile.png) |
+| Shopify Stores | Users & Access |
+|----------------|----------------|
+| ![Shopify Stores](Documentation/images/11-settings-shopify-stores.png) | ![Users](Documentation/images/12-settings-users-access.png) |
+
+| Profile | |
+|---------|-|
+| ![Profile](Documentation/images/13-profile.png) | |
 
 ### Mobile
 
 | Dashboard | Navigation | Products |
 |-----------|------------|----------|
-| ![Mobile dashboard](Documentation/images/14-mobile-dashboard.png) | ![Mobile nav](Documentation/images/15-mobile-nav.png) | ![Mobile products](Documentation/images/16-mobile-products.png) |
+| ![Mobile dashboard](Documentation/images/15-mobile-dashboard.png) | ![Mobile nav](Documentation/images/16-mobile-nav.png) | ![Mobile products](Documentation/images/17-mobile-products.png) |
 
 Full index: [`Documentation/images/SCREENSHOT-INDEX.md`](Documentation/images/SCREENSHOT-INDEX.md) · Client guides: [`Documentation/`](Documentation/)
 
@@ -77,6 +81,7 @@ Full index: [`Documentation/images/SCREENSHOT-INDEX.md`](Documentation/images/SC
 ### Settings
 - **Variants** — sizes and garment types
 - **Measurements** — shirt / bottom / dupatta fields
+- **Shopify Stores** — connect store domains; same server app credentials
 - **Users & Access** — per-page permissions (admin)
 - **Profile** — business name, logo, password
 
@@ -149,8 +154,9 @@ cp .env.example .env.local
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase `service_role` key (**server only**) |
 | `JWT_SECRET` | 32+ character session signing secret |
 | `CRON_SECRET` | Bearer token for `/api/cron` |
-| `SHOPIFY_STORE_DOMAIN` | e.g. `your-store.myshopify.com` |
-| `SHOPIFY_CLIENT_ID` / `SHOPIFY_CLIENT_SECRET` | Shopify custom app credentials |
+| `SHOPIFY_CLIENT_ID` / `SHOPIFY_CLIENT_SECRET` | Shopify custom app credentials (same app for every store) |
+| Shopify store domains | Connect in **Settings → Shopify Stores** (paste `*.myshopify.com`) |
+| `SHOPIFY_STORE_DOMAIN` | Optional legacy fallback if no store is connected yet |
 | `SHOPIFY_ADMIN_ACCESS_TOKEN` | Optional legacy Admin API token |
 
 ### 4. Run
@@ -206,6 +212,7 @@ npm run screenshots   # writes to Documentation/images/
 | POS Stock | `/pos-stock` |
 | Settings → Variants | `/settings/variants` |
 | Settings → Measurements | `/settings/measurements` |
+| Settings → Shopify Stores | `/settings/shopify-stores` |
 | Users & Access | `/settings/users-access` |
 | Profile | `/profile` |
 | Login | `/login` |

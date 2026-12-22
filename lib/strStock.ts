@@ -2,6 +2,7 @@ export type StrStockItem = {
   id: string
   sku: string
   barcode: string
+  brand: string
   received_quantity: number
   /** Shopify Available quantity synced on Verify Shopify. */
   shopify_quantity: number | null
@@ -279,16 +280,20 @@ export async function importStrStockCsv(
   }
 }
 
-export async function verifyStrStockWithShopify(input?: {
+export async function verifyStrStockWithShopify(input: {
   ids?: string[]
-}): Promise<{
+} = {}): Promise<{
   checked: number
   onShopify: number
   notOnShopify: number
   noSku: number
   draftOnShopify: number
   archivedOnShopify: number
+  brandMismatch: number
+  skippedUnmatchedBrand: number
   shopifySkuCount: number
+  storeName?: string
+  storeDomain?: string
   updates: Array<{
     id: string
     shopify_status: string
@@ -299,7 +304,7 @@ export async function verifyStrStockWithShopify(input?: {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(input ?? {}),
+    body: JSON.stringify(input),
   })
   const payload = (await res.json().catch(() => ({}))) as {
     checked?: number
@@ -308,7 +313,11 @@ export async function verifyStrStockWithShopify(input?: {
     noSku?: number
     draftOnShopify?: number
     archivedOnShopify?: number
+    brandMismatch?: number
+    skippedUnmatchedBrand?: number
     shopifySkuCount?: number
+    storeName?: string
+    storeDomain?: string
     updates?: Array<{ id: string; shopify_status: string; shopify_checked_at: string }>
     error?: string
   }
@@ -320,7 +329,11 @@ export async function verifyStrStockWithShopify(input?: {
     noSku: payload.noSku ?? 0,
     draftOnShopify: payload.draftOnShopify ?? 0,
     archivedOnShopify: payload.archivedOnShopify ?? 0,
+    brandMismatch: payload.brandMismatch ?? 0,
+    skippedUnmatchedBrand: payload.skippedUnmatchedBrand ?? 0,
     shopifySkuCount: payload.shopifySkuCount ?? 0,
+    storeName: payload.storeName,
+    storeDomain: payload.storeDomain,
     updates: payload.updates ?? [],
   }
 }
@@ -332,17 +345,21 @@ export type PushStrStockResult = {
   skippedZeroQty: number
   skippedNotOnShopify: number
   skippedNotVerified: number
+  skippedUnmatchedBrand?: number
+  storeName?: string
+  storeDomain?: string
 }
 
 /** Add Received Quantity onto current Shopify Available (plus-only) for verified SKUs. */
-export async function pushStrStockToShopify(input?: {
+export async function pushStrStockToShopify(input: {
   ids?: string[]
-}): Promise<PushStrStockResult> {
+  brand?: string
+} = {}): Promise<PushStrStockResult> {
   const res = await fetch('/api/shopify/push-str-stock', {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(input ?? {}),
+    body: JSON.stringify(input),
   })
   const payload = (await res.json().catch(() => ({}))) as PushStrStockResult & { error?: string }
   if (!res.ok) throw new Error(payload.error || 'Failed to push STR stock to Shopify.')
@@ -353,5 +370,8 @@ export async function pushStrStockToShopify(input?: {
     skippedZeroQty: payload.skippedZeroQty ?? 0,
     skippedNotOnShopify: payload.skippedNotOnShopify ?? 0,
     skippedNotVerified: payload.skippedNotVerified ?? 0,
+    skippedUnmatchedBrand: payload.skippedUnmatchedBrand ?? 0,
+    storeName: payload.storeName,
+    storeDomain: payload.storeDomain,
   }
 }

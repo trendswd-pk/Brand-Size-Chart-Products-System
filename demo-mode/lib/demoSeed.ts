@@ -8,6 +8,7 @@ import type { StrStockItem } from './strStock'
 import type { SizeVariants, SizeVariantRow, GarmentTypeRow } from './sizeVariants'
 import type { PermissionRow } from './permissions'
 import { permissionsForRole } from './demoUsers'
+import { resetDemoShopifyStores } from './shopifyStores'
 
 export type DemoAppUser = {
   id: string
@@ -466,6 +467,7 @@ function buildPosStock(): PosStockItem[] {
       name: 'Embroidered Lawn Shirt — Ivory / M',
       sku: 'TW-W-2401-IVY-M',
       barcode: '8901002401011',
+      brand: 'Trends WD Main',
       category: 'Women',
       product_type: 'Ready to Wear',
       size: 'M',
@@ -488,6 +490,7 @@ function buildPosStock(): PosStockItem[] {
       name: 'Embroidered Lawn Shirt — Mint / L',
       sku: 'TW-W-2401-MNT-L',
       barcode: '8901002401012',
+      brand: 'Trends WD Main',
       category: 'Women',
       product_type: 'Ready to Wear',
       size: 'L',
@@ -510,6 +513,7 @@ function buildPosStock(): PosStockItem[] {
       name: 'Printed Cambric Trouser — Black / M',
       sku: 'TW-W-2402-BLK-M',
       barcode: '8901002402011',
+      brand: 'Trends WD Main',
       category: 'Women',
       product_type: 'Bottoms',
       size: 'M',
@@ -532,6 +536,7 @@ function buildPosStock(): PosStockItem[] {
       name: 'Kids Cotton Kurta Set — Sky Blue / 26',
       sku: 'TW-K-3105-SKY-26',
       barcode: '8901003105011',
+      brand: 'Trends WD Outlet',
       category: 'Kids',
       product_type: 'Kids Wear',
       size: '26',
@@ -554,6 +559,7 @@ function buildPosStock(): PosStockItem[] {
       name: 'Chiffon Dupatta — Gold',
       sku: 'TW-W-2410-GLD',
       barcode: '8901002410011',
+      brand: 'Trends WD Main',
       category: 'Women',
       product_type: 'Accessories',
       size: '',
@@ -576,6 +582,7 @@ function buildPosStock(): PosStockItem[] {
       name: 'Kids Denim Jacket — Indigo / 30',
       sku: 'TW-K-3112-IND-30',
       barcode: '8901003112011',
+      brand: 'Trends WD Outlet',
       category: 'Kids',
       product_type: 'Outerwear',
       size: '30',
@@ -598,6 +605,7 @@ function buildPosStock(): PosStockItem[] {
       name: 'Embellished Shalwar Suit — Maroon / M',
       sku: 'TW-W-2425-MRN-M',
       barcode: '8901002425011',
+      brand: 'Trends WD Main',
       category: 'Women',
       product_type: 'Unstitched',
       size: 'M',
@@ -620,6 +628,7 @@ function buildPosStock(): PosStockItem[] {
       name: 'Printed Cambric Trouser — Navy / L',
       sku: 'TW-W-2402-NVY-L',
       barcode: '8901002402012',
+      brand: 'Trends WD Outlet',
       category: 'Women',
       product_type: 'Bottoms',
       size: 'L',
@@ -719,6 +728,7 @@ export function seedDemoData(userId: string): void {
   writeJson(userId, 'sizeCharts', buildSizeCharts())
   writeJson(userId, 'posStock', buildPosStock())
   writeJson(userId, 'strStock', buildStrStock())
+  resetDemoShopifyStores()
 
   // Admin sandbox includes Users & Access demo rows (editor + viewer).
   if (userId === 'demo-admin') {
