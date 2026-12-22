@@ -40,6 +40,7 @@ import type { ProductDetail, ProductDetailInput, ProductStatus } from '@/lib/pro
 import {
   DEFAULT_NEW_PRODUCT_COLLECTION_HANDLE,
   ensureCollectionHandles,
+  formatCollectionHandles,
   PRODUCT_STATUS,
 } from '@/lib/productDetails'
 import {
@@ -139,6 +140,42 @@ const EMPTY_VALUES: ProductDetailInput = {
   collection_handles: DEFAULT_NEW_PRODUCT_COLLECTION_HANDLE,
 }
 
+function valuesFromEditing(editing: ProductDetail): ProductDetailInput {
+  return {
+    title: editing.title,
+    item_code: editing.item_code,
+    stuff: editing.stuff,
+    product_type: editing.product_type,
+    category: editing.category,
+    status: editing.status,
+    discount_percent: priceInputValue(editing.discount_percent),
+    sale_price: priceInputValue(editing.sale_price),
+    retail_price: priceInputValue(editing.retail_price),
+    variant_grams: priceInputValue(editing.variant_grams),
+    size_chart_id: editing.size_chart_id ?? '',
+    // Last saved collections only — never re-apply the new-product new-arrival default.
+    collection_handles: formatCollectionHandles(editing.collection_handles ?? ''),
+  }
+}
+
+function valuesFromDuplicate(duplicateFrom: ProductDuplicatePrefill): ProductDetailInput {
+  return {
+    ...EMPTY_VALUES,
+    collection_handles: ensureCollectionHandles(duplicateFrom.collection_handles ?? '', [
+      DEFAULT_NEW_PRODUCT_COLLECTION_HANDLE,
+    ]),
+  }
+}
+
+function initialFormValues(
+  editing: ProductDetail | null,
+  duplicateFrom: ProductDuplicatePrefill | null
+): ProductDetailInput {
+  if (editing) return valuesFromEditing(editing)
+  if (duplicateFrom) return valuesFromDuplicate(duplicateFrom)
+  return EMPTY_VALUES
+}
+
 function priceInputValue(value: number | null | undefined): string {
   if (value === null || value === undefined || !Number.isFinite(value)) return ''
   return String(value)
@@ -190,11 +227,19 @@ export default function ProductEntryForm({
   onSubmit,
 }: ProductEntryFormProps) {
   const { garmentTypeRows, styleSetRows, sizesForCategory } = useSizeVariants()
-  const [values, setValues] = useState<ProductDetailInput>(EMPTY_VALUES)
-  const [descriptionData, setDescriptionData] = useState<ProductDescriptionData>(() =>
-    emptyDescriptionData(garmentTypeRows)
+  const [values, setValues] = useState<ProductDetailInput>(() =>
+    initialFormValues(editing, duplicateFrom)
   )
-  const [variantsData, setVariantsData] = useState<ProductVariantsData>(() => emptyProductVariantsData())
+  const [descriptionData, setDescriptionData] = useState<ProductDescriptionData>(() => {
+    if (editing) return withAutoDescriptionFields(editing.description_data, garmentTypeRows)
+    if (duplicateFrom) {
+      return withAutoDescriptionFields(structuredClone(duplicateFrom.description_data), garmentTypeRows)
+    }
+    return emptyDescriptionData(garmentTypeRows)
+  })
+  const [variantsData, setVariantsData] = useState<ProductVariantsData>(() =>
+    editing ? editing.variants_data : emptyProductVariantsData()
+  )
   const [formError, setFormError] = useState<string | null>(null)
   const [brand, setBrand] = useState('')
   const [posBrandFromItemCode, setPosBrandFromItemCode] = useState('')
@@ -208,15 +253,17 @@ export default function ProductEntryForm({
   const [sizeChartPreviewLoading, setSizeChartPreviewLoading] = useState(false)
   const [applyingWaistDefaults, setApplyingWaistDefaults] = useState(false)
   /** When checked (default), Size Chart is required; uncheck to save without a chart. */
-  const [sizeChartRequired, setSizeChartRequired] = useState(true)
+  const [sizeChartRequired, setSizeChartRequired] = useState(() =>
+    editing ? editing.size_chart_required : true
+  )
   const categorySeedRef = useRef('')
   const editingSeedRef = useRef<string | null>(null)
   const posStockDetailsSeedRef = useRef('')
   const sizeChartItemCodeMatchRef = useRef('')
   /** Auto item-code→chart prefill runs at most once per form open (edit never auto-rewrites description). */
-  const autoDescriptionPrefillDoneRef = useRef(false)
+  const autoDescriptionPrefillDoneRef = useRef(Boolean(editing))
   const itemCodeRef = useRef('')
-  const titleManuallyEditedRef = useRef(false)
+  const titleManuallyEditedRef = useRef(Boolean(editing))
   itemCodeRef.current = String(values.item_code ?? '').trim()
 
   const sizeChartCategory = resolveSizeChartCategory(String(values.category ?? ''))
@@ -291,6 +338,7 @@ export default function ProductEntryForm({
       setActiveTab('details')
       setSizeChartPreview(null)
       setSizeChartPreviewLoading(false)
+      setSizeChartRequired(true)
       return
     }
     setFormError(null)
@@ -303,23 +351,10 @@ export default function ProductEntryForm({
     posStockDetailsSeedRef.current = ''
     sizeChartItemCodeMatchRef.current = ''
     autoDescriptionPrefillDoneRef.current = false
-    setSizeChartRequired(true)
+    setSizeChartRequired(editing ? editing.size_chart_required : true)
 
     if (editing) {
-      setValues({
-        title: editing.title,
-        item_code: editing.item_code,
-        stuff: editing.stuff,
-        product_type: editing.product_type,
-        category: editing.category,
-        status: editing.status,
-        discount_percent: priceInputValue(editing.discount_percent),
-        sale_price: priceInputValue(editing.sale_price),
-        retail_price: priceInputValue(editing.retail_price),
-        variant_grams: priceInputValue(editing.variant_grams),
-        size_chart_id: editing.size_chart_id ?? '',
-        collection_handles: editing.collection_handles ?? '',
-      })
+      setValues(valuesFromEditing(editing))
       titleManuallyEditedRef.current = true
       // Saved description wins — never re-run size-chart auto-prefill on edit open.
       autoDescriptionPrefillDoneRef.current = true
@@ -328,12 +363,7 @@ export default function ProductEntryForm({
     } else if (duplicateFrom) {
       // Duplicate: keep Description + Collections only; everything else starts blank.
       // New Arrival stays selected — duplicated/old sets often omit it.
-      setValues({
-        ...EMPTY_VALUES,
-        collection_handles: ensureCollectionHandles(duplicateFrom.collection_handles ?? '', [
-          DEFAULT_NEW_PRODUCT_COLLECTION_HANDLE,
-        ]),
-      })
+      setValues(valuesFromDuplicate(duplicateFrom))
       titleManuallyEditedRef.current = false
       autoDescriptionPrefillDoneRef.current = true
       setDescriptionData(
@@ -685,6 +715,9 @@ export default function ProductEntryForm({
     try {
       await onSubmit({
         ...values,
+        size_chart_required: sizeChartRequired,
+        // Persist the current selection as-is. Edit/update must not re-attach new-arrival.
+        collection_handles: formatCollectionHandles(values.collection_handles),
         description_data: descriptionWithAutoFields,
         variants_data: variantsData,
       })
@@ -774,11 +807,13 @@ export default function ProductEntryForm({
       const selected = new Set(prev.selected_garment_types)
       if (checked) selected.add(slug)
       else selected.delete(slug)
+      const known = new Set(garmentTypeRows.map((row) => row.slug))
       const next = {
         ...prev,
-        selected_garment_types: garmentTypeRows
-          .map((row) => row.slug)
-          .filter((value) => selected.has(value)),
+        selected_garment_types: [
+          ...garmentTypeRows.map((row) => row.slug).filter((value) => selected.has(value)),
+          ...prev.selected_garment_types.filter((value) => !known.has(value) && selected.has(value)),
+        ],
       }
       return withAutoDescriptionFields(next, garmentTypeRows)
     })

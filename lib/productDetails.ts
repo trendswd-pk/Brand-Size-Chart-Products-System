@@ -58,6 +58,8 @@ export type ProductDetail = {
   retail_price: number | null
   variant_grams: number | null
   size_chart_id: string | null
+  /** Last saved Size Chart required checkbox. Default true. */
+  size_chart_required: boolean
   /** Comma-separated Shopify custom collection handles, e.g. "formal, new-arrival, frock". */
   collection_handles: string
   body_html: string
@@ -79,13 +81,29 @@ export type ProductDetailInput = {
   retail_price?: string | number | null
   variant_grams?: string | number | null
   size_chart_id?: string | null
+  size_chart_required?: boolean
   collection_handles?: string | null
   description_data?: ProductDescriptionData
   variants_data?: ProductVariantsData
 }
 
 const PRODUCT_DETAIL_SELECT =
+  'id, title, item_code, stuff, product_type, category, status, discount_percent, sale_price, retail_price, variant_grams, size_chart_id, size_chart_required, collection_handles, body_html, description_data, variants_data, created_at, updated_at'
+
+const PRODUCT_DETAIL_SELECT_WITHOUT_SIZE_CHART_REQUIRED =
   'id, title, item_code, stuff, product_type, category, status, discount_percent, sale_price, retail_price, variant_grams, size_chart_id, collection_handles, body_html, description_data, variants_data, created_at, updated_at'
+
+function isMissingSizeChartRequiredColumn(message: string): boolean {
+  const text = message.toLowerCase()
+  return text.includes('size_chart_required') && (text.includes('column') || text.includes('schema cache'))
+}
+
+/** Restore the Size Chart required checkbox. Missing column falls back to whether a chart is linked. */
+export function normalizeSizeChartRequired(raw: unknown, sizeChartId?: string | null): boolean {
+  if (raw === false || raw === 'false' || raw === 0 || raw === '0') return false
+  if (raw === true || raw === 'true' || raw === 1 || raw === '1') return true
+  return Boolean(String(sizeChartId ?? '').trim())
+}
 
 function parseOptionalText(value: unknown): string {
   return String(value ?? '').trim()
@@ -175,6 +193,7 @@ function rowToProductDetail(row: Record<string, unknown>, garmentTypeRows: Garme
     retail_price: retail === null || retail === undefined || retail === '' ? null : Number(retail),
     variant_grams: grams === null || grams === undefined || grams === '' ? null : Number(grams),
     size_chart_id: parseOptionalId(row.size_chart_id),
+    size_chart_required: normalizeSizeChartRequired(row.size_chart_required, parseOptionalId(row.size_chart_id)),
     collection_handles: formatCollectionHandles(row.collection_handles),
     body_html: String(row.body_html ?? ''),
     description_data,
@@ -205,6 +224,8 @@ function buildPayload(input: ProductDetailInput, garmentTypeRows: GarmentTypeRow
   const variant_grams = parsePrice(input.variant_grams, 'Variant grams')
   if (variant_grams === null) throw new Error('Variant Grams is required.')
   const size_chart_id = parseOptionalId(input.size_chart_id)
+  const size_chart_required =
+    input.size_chart_required === undefined ? true : Boolean(input.size_chart_required)
   const collection_handles = formatCollectionHandles(input.collection_handles)
   if (!collection_handles) throw new Error('Shopify Collections are required.')
 
@@ -231,11 +252,17 @@ function buildPayload(input: ProductDetailInput, garmentTypeRows: GarmentTypeRow
     retail_price,
     variant_grams,
     size_chart_id,
+    size_chart_required,
     collection_handles,
     body_html,
     description_data,
     variants_data,
   }
+}
+
+function payloadWithoutSizeChartRequired<T extends { size_chart_required?: boolean }>(payload: T): Omit<T, 'size_chart_required'> {
+  const { size_chart_required: _ignored, ...rest } = payload
+  return rest
 }
 
 export function formatProductPrice(value: number | null): string {
@@ -244,13 +271,23 @@ export function formatProductPrice(value: number | null): string {
 }
 
 export async function fetchProductDetails(garmentTypeRows: GarmentTypeRow[]): Promise<ProductDetail[]> {
-  const { data, error } = await supabase
+  const first = await supabase
     .from('product_details')
     .select(PRODUCT_DETAIL_SELECT)
     .order('updated_at', { ascending: false })
     .order('title', { ascending: true })
-  if (error) throw new Error(error.message)
-  return (data ?? []).map((row) => rowToProductDetail(row as Record<string, unknown>, garmentTypeRows))
+  if (!first.error) {
+    return (first.data ?? []).map((row) => rowToProductDetail(row as Record<string, unknown>, garmentTypeRows))
+  }
+  if (!isMissingSizeChartRequiredColumn(first.error.message)) throw new Error(first.error.message)
+
+  const second = await supabase
+    .from('product_details')
+    .select(PRODUCT_DETAIL_SELECT_WITHOUT_SIZE_CHART_REQUIRED)
+    .order('updated_at', { ascending: false })
+    .order('title', { ascending: true })
+  if (second.error) throw new Error(second.error.message)
+  return (second.data ?? []).map((row) => rowToProductDetail(row as Record<string, unknown>, garmentTypeRows))
 }
 
 export async function createProductDetail(
@@ -258,13 +295,17 @@ export async function createProductDetail(
   garmentTypeRows: GarmentTypeRow[]
 ): Promise<ProductDetail> {
   const payload = buildPayload(input, garmentTypeRows)
-  const { data, error } = await supabase
+  const first = await supabase.from('product_details').insert(payload).select(PRODUCT_DETAIL_SELECT).single()
+  if (!first.error) return rowToProductDetail(first.data as Record<string, unknown>, garmentTypeRows)
+  if (!isMissingSizeChartRequiredColumn(first.error.message)) throw new Error(first.error.message)
+
+  const second = await supabase
     .from('product_details')
-    .insert(payload)
-    .select(PRODUCT_DETAIL_SELECT)
+    .insert(payloadWithoutSizeChartRequired(payload))
+    .select(PRODUCT_DETAIL_SELECT_WITHOUT_SIZE_CHART_REQUIRED)
     .single()
-  if (error) throw new Error(error.message)
-  return rowToProductDetail(data as Record<string, unknown>, garmentTypeRows)
+  if (second.error) throw new Error(second.error.message)
+  return rowToProductDetail(second.data as Record<string, unknown>, garmentTypeRows)
 }
 
 export async function updateProductDetail(
@@ -273,14 +314,23 @@ export async function updateProductDetail(
   garmentTypeRows: GarmentTypeRow[]
 ): Promise<ProductDetail> {
   const payload = buildPayload(input, garmentTypeRows)
-  const { data, error } = await supabase
+  const first = await supabase
     .from('product_details')
     .update(payload)
     .eq('id', id)
     .select(PRODUCT_DETAIL_SELECT)
     .single()
-  if (error) throw new Error(error.message)
-  return rowToProductDetail(data as Record<string, unknown>, garmentTypeRows)
+  if (!first.error) return rowToProductDetail(first.data as Record<string, unknown>, garmentTypeRows)
+  if (!isMissingSizeChartRequiredColumn(first.error.message)) throw new Error(first.error.message)
+
+  const second = await supabase
+    .from('product_details')
+    .update(payloadWithoutSizeChartRequired(payload))
+    .eq('id', id)
+    .select(PRODUCT_DETAIL_SELECT_WITHOUT_SIZE_CHART_REQUIRED)
+    .single()
+  if (second.error) throw new Error(second.error.message)
+  return rowToProductDetail(second.data as Record<string, unknown>, garmentTypeRows)
 }
 
 export async function updateProductDetailStatus(
@@ -289,14 +339,23 @@ export async function updateProductDetailStatus(
   garmentTypeRows: GarmentTypeRow[]
 ): Promise<ProductDetail> {
   const normalized = normalizeProductStatus(status)
-  const { data, error } = await supabase
+  const first = await supabase
     .from('product_details')
     .update({ status: normalized })
     .eq('id', id)
     .select(PRODUCT_DETAIL_SELECT)
     .single()
-  if (error) throw new Error(error.message)
-  return rowToProductDetail(data as Record<string, unknown>, garmentTypeRows)
+  if (!first.error) return rowToProductDetail(first.data as Record<string, unknown>, garmentTypeRows)
+  if (!isMissingSizeChartRequiredColumn(first.error.message)) throw new Error(first.error.message)
+
+  const second = await supabase
+    .from('product_details')
+    .update({ status: normalized })
+    .eq('id', id)
+    .select(PRODUCT_DETAIL_SELECT_WITHOUT_SIZE_CHART_REQUIRED)
+    .single()
+  if (second.error) throw new Error(second.error.message)
+  return rowToProductDetail(second.data as Record<string, unknown>, garmentTypeRows)
 }
 
 export async function deleteProductDetail(id: string): Promise<void> {

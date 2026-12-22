@@ -308,7 +308,7 @@ type BulkShopifyCreateModalState =
 
 export default function ProductsDetailsPageClient() {
   const { canEdit, canDelete } = useAuth()
-  const { garmentTypeRows, sizesForCategory } = useSizeVariants()
+  const { garmentTypeRows, sizesForCategory, loading: variantsLoading } = useSizeVariants()
   const { catalog: measurementCatalog } = useMeasurementFields()
   const allowEdit = canEdit(PAGE_KEY)
   const allowDelete = canDelete(PAGE_KEY)
@@ -644,8 +644,11 @@ export default function ProductsDetailsPageClient() {
   }, [garmentTypeRows])
 
   useEffect(() => {
+    // Wait for Settings → Variants so saved Description garment types are not
+    // stripped against the default Shirt / Trouser / Shalwar list.
+    if (variantsLoading) return
     void reload()
-  }, [reload])
+  }, [reload, variantsLoading])
 
   const openAdd = () => {
     setFormError(null)
@@ -1360,7 +1363,11 @@ export default function ProductsDetailsPageClient() {
       </div>
 
       <ProductEntryForm
-        key={editing?.id ?? (duplicateFrom ? `dup-${duplicateFrom.sourceId}-${formInstanceKey}` : `new-${formInstanceKey}`)}
+        key={
+          duplicateFrom
+            ? `dup-${duplicateFrom.sourceId}-${formInstanceKey}`
+            : `form-${formInstanceKey}`
+        }
         open={formOpen}
         editing={editing}
         duplicateFrom={duplicateFrom}

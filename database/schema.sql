@@ -267,6 +267,7 @@ CREATE TABLE IF NOT EXISTS public.product_details (
   retail_price numeric(12, 2),
   variant_grams numeric(10, 2),
   size_chart_id uuid REFERENCES public.size_charts (id) ON DELETE SET NULL,
+  size_chart_required boolean NOT NULL DEFAULT true,
   collection_handles text NOT NULL DEFAULT '',
   body_html text NOT NULL DEFAULT '',
   description_data jsonb NOT NULL DEFAULT '{}'::jsonb,
@@ -512,6 +513,7 @@ ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS sale_price numeric(1
 ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS retail_price numeric(12, 2);
 ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS variant_grams numeric(10, 2);
 ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS size_chart_id uuid;
+ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS size_chart_required boolean NOT NULL DEFAULT true;
 ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS collection_handles text NOT NULL DEFAULT '';
 ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS body_html text NOT NULL DEFAULT '';
 ALTER TABLE public.product_details ADD COLUMN IF NOT EXISTS description_data jsonb NOT NULL DEFAULT '{}'::jsonb;

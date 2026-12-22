@@ -49,18 +49,26 @@ export function emptyDescriptionData(garmentTypeRows: GarmentTypeRow[]): Product
   }
 }
 
+function copySavedStringMap(raw: unknown, target: Record<string, string>): void {
+  if (!raw || typeof raw !== 'object') return
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    const slug = String(key ?? '').trim()
+    if (!slug || typeof value !== 'string') continue
+    target[slug] = value
+  }
+}
+
 function parseSelectedGarmentTypes(
   raw: unknown,
   garmentTypeRows: GarmentTypeRow[],
   materials: Record<string, string>,
   lengths: Record<string, string>
 ): string[] {
-  const validSlugs = new Set(garmentTypeRows.map((row) => row.slug))
+  // Last saved selection wins, including an empty list. Infer only for older
+  // records that never stored selected_garment_types.
   if (Array.isArray(raw)) {
-    const selected = raw
-      .map((value) => String(value ?? '').trim())
-      .filter((slug) => validSlugs.has(slug))
-    if (selected.length > 0) return [...new Set(selected)]
+    const selected = raw.map((value) => String(value ?? '').trim()).filter(Boolean)
+    return [...new Set(selected)]
   }
   return garmentTypeRows
     .filter((row) => materials[row.slug]?.trim() || lengths[row.slug]?.trim())
@@ -85,20 +93,11 @@ export function normalizeDescriptionData(
   if (!raw || typeof raw !== 'object') return base
   const obj = raw as Record<string, unknown>
 
-  const materials = obj.garment_materials
-  if (materials && typeof materials === 'object') {
-    for (const row of garmentTypeRows) {
-      const v = (materials as Record<string, unknown>)[row.slug]
-      if (typeof v === 'string') base.garment_materials[row.slug] = v
-    }
-  }
-
-  const lengths = obj.garment_lengths
-  if (lengths && typeof lengths === 'object') {
-    for (const row of garmentTypeRows) {
-      const v = (lengths as Record<string, unknown>)[row.slug]
-      if (typeof v === 'string') base.garment_lengths[row.slug] = v
-    }
+  copySavedStringMap(obj.garment_materials, base.garment_materials)
+  copySavedStringMap(obj.garment_lengths, base.garment_lengths)
+  for (const row of garmentTypeRows) {
+    if (typeof base.garment_materials[row.slug] !== 'string') base.garment_materials[row.slug] = ''
+    if (typeof base.garment_lengths[row.slug] !== 'string') base.garment_lengths[row.slug] = ''
   }
 
   if (typeof obj.disclaimer === 'string') base.disclaimer = obj.disclaimer

@@ -1,9 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getCookieName, verifySession } from '@/lib/auth'
 import type { ProductDetail } from '@/lib/productDetails'
-import { PRODUCT_STATUS, formatCollectionHandles, normalizeProductStatus } from '@/lib/productDetails'
+import {
+  PRODUCT_STATUS,
+  formatCollectionHandles,
+  normalizeProductStatus,
+  normalizeSizeChartRequired,
+} from '@/lib/productDetails'
 import { normalizeDescriptionData } from '@/lib/productDescriptionHtml'
 import { normalizeProductVariantsData } from '@/lib/productVariants'
+import {
+  normalizeMeasurementProfile,
+  type GarmentTypeRow,
+} from '@/lib/sizeVariants'
 import { createShopifyProductFromDetail } from '@/lib/shopifyProductPush'
 import { runWithShopifyStoreDomain } from '@/lib/shopifyStoreContext'
 import { getShopifyStoreByIdServer } from '@/lib/shopifyStoresServer'
@@ -51,7 +60,10 @@ function parseOptionalText(value: unknown): string {
   return String(value ?? '').trim()
 }
 
-function rowToProductDetail(row: Record<string, unknown>): ProductDetail {
+function rowToProductDetail(
+  row: Record<string, unknown>,
+  garmentTypeRows: GarmentTypeRow[]
+): ProductDetail {
   const discount = row.discount_percent
   const sale = row.sale_price
   const retail = row.retail_price
@@ -70,9 +82,10 @@ function rowToProductDetail(row: Record<string, unknown>): ProductDetail {
     retail_price: retail === null || retail === undefined || retail === '' ? null : Number(retail),
     variant_grams: grams === null || grams === undefined || grams === '' ? null : Number(grams),
     size_chart_id: sizeChartId || null,
+    size_chart_required: normalizeSizeChartRequired(row.size_chart_required, sizeChartId || null),
     collection_handles: formatCollectionHandles(row.collection_handles),
     body_html: String(row.body_html ?? ''),
-    description_data: normalizeDescriptionData(row.description_data, []),
+    description_data: normalizeDescriptionData(row.description_data, garmentTypeRows),
     variants_data: normalizeProductVariantsData(row.variants_data),
     created_at: String(row.created_at ?? ''),
     updated_at: String(row.updated_at ?? ''),
@@ -124,7 +137,23 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Product not found.' }, { status: 404, headers: NO_STORE_HEADERS })
     }
 
-    const product = rowToProductDetail(data as Record<string, unknown>)
+    const { data: garmentRows } = await getSupabaseAdmin()
+      .from('garment_types')
+      .select('id, label, slug, measurement_profile, sort_order, created_at')
+      .order('sort_order', { ascending: true })
+    const garmentTypeRows: GarmentTypeRow[] = (garmentRows ?? []).map((item) => {
+      const rec = item as Record<string, unknown>
+      const label = String(rec.label ?? '').trim()
+      return {
+        id: String(rec.id ?? ''),
+        label,
+        slug: String(rec.slug ?? '').trim(),
+        measurement_profile: normalizeMeasurementProfile(rec.measurement_profile),
+        sort_order: Number(rec.sort_order) || 0,
+        created_at: String(rec.created_at ?? ''),
+      }
+    })
+    const product = rowToProductDetail(data as Record<string, unknown>, garmentTypeRows)
     const store = await getShopifyStoreByIdServer(storeId)
     const result = await runWithShopifyStoreDomain(store.domain, () =>
       createShopifyProductFromDetail(product, {

@@ -18,6 +18,9 @@ All notable changes to Trends WD Size Chart System are documented here.
 - Products Details add/edit form: selecting an **Item Code** (POS Stock Name) fills **Brand** from that POS Stock row and selects the matching Brand dropdown option. Brand can still be changed afterward.
 - Products Details add/edit form: **Size Chart** lists charts for the selected **Brand** and auto-selects the chart whose article code matches the **Item Code** in that Brand.
 - Products Details add/edit form: **Load collection** uses the store that matches the selected **Brand**. This page lists only products whose collections exist on that store, and the Shopify tab searches that store.
+- Products Details edit form: the **Size Chart** required checkbox restores the last saved value for that product. New products still start with the box checked.
+- Products Details edit/update: removing the **New Arrival** (`new-arrival`) collection from a saved product now stays removed. Edit no longer re-selects that default or writes it back on Save.
+- Products Details edit/update: the **Description** tab restores the last saved garment types, fabric, lengths, style set, and disclaimer. Unchecked garment types stay unchecked on Save and are not filled back in from leftover fabric text.
 - Add and edit forms across Products Details, Size Chart, POS Stock, STR Stock, Settings, Profile, and Login now use a consistent input and dropdown height. Size Chart measurement cells stay compact for table entry.
 
 ## [1.2.0] — 2026-12-22
