@@ -23,6 +23,8 @@ export function shopifyStoreErrorStatus(message: string): number {
   if (
     message === 'Select a connected Shopify store.' ||
     message === 'Select a Brand before pushing to Shopify.' ||
+    message === 'Select a Brand on this size chart before updating Shopify.' ||
+    message.includes('does not uniquely match a connected Shopify store') ||
     message.includes('is not connected')
   ) {
     return 400

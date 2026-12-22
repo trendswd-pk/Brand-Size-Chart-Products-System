@@ -137,6 +137,7 @@ export default function SizeChartDetailModal({
               {chart.article_code}
             </h2>
             <p className="mt-1 text-sm text-white/80">
+              {chart.brand ? `${chart.brand} · ` : ''}
               {formatGarmentTypesLabel(chart.garment_types, garmentTypeOptions)}
               <span> · Updated {formatDisplayDate(chart.updated_at)}</span>
             </p>

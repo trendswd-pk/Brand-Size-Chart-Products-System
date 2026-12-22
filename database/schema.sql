@@ -233,6 +233,7 @@ CREATE INDEX IF NOT EXISTS idx_dupatta_measurements_sort ON public.dupatta_measu
 CREATE TABLE IF NOT EXISTS public.size_charts (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   article_code text NOT NULL,
+  brand text NOT NULL DEFAULT 'SHAPOSH',
   category text NOT NULL CHECK (category IN ('women', 'kids')),
   garment_type text NOT NULL DEFAULT 'shirt',
   garment_types jsonb NOT NULL DEFAULT '[]'::jsonb,
@@ -246,6 +247,7 @@ CREATE TABLE IF NOT EXISTS public.size_charts (
 
 CREATE INDEX IF NOT EXISTS idx_size_charts_category ON public.size_charts (category);
 CREATE INDEX IF NOT EXISTS idx_size_charts_article_code ON public.size_charts (article_code);
+CREATE INDEX IF NOT EXISTS idx_size_charts_brand ON public.size_charts (brand);
 CREATE INDEX IF NOT EXISTS idx_size_charts_status ON public.size_charts (status);
 CREATE INDEX IF NOT EXISTS idx_size_charts_updated ON public.size_charts (updated_at DESC);
 
@@ -529,6 +531,12 @@ BEGIN
 END $$;
 
 CREATE INDEX IF NOT EXISTS idx_product_details_size_chart_id ON public.product_details (size_chart_id);
+
+ALTER TABLE public.size_charts ADD COLUMN IF NOT EXISTS brand text;
+UPDATE public.size_charts SET brand = 'SHAPOSH' WHERE brand IS NULL OR btrim(brand) = '';
+ALTER TABLE public.size_charts ALTER COLUMN brand SET DEFAULT 'SHAPOSH';
+ALTER TABLE public.size_charts ALTER COLUMN brand SET NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_size_charts_brand ON public.size_charts (brand);
 
 ALTER TABLE public.pos_stock ADD COLUMN IF NOT EXISTS brand text;
 CREATE INDEX IF NOT EXISTS idx_pos_stock_brand ON public.pos_stock (brand);

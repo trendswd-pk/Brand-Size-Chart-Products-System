@@ -2,7 +2,9 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getCookieName, verifySession } from '@/lib/auth'
 import { SIZE_CHART_CATEGORY, SIZE_CHART_STATUS, type SizeChartCategory } from '@/lib/sizeCharts'
 import { attachSizeChartImageMetafieldToProducts } from '@/lib/shopifySizeChartMetafield'
+import { resolveStoreForPosBrand } from '@/lib/shopifyBrandMatch'
 import { shopifyStoreErrorStatus, withConnectedShopifyStore } from '@/lib/shopifyStoreAction'
+import { listShopifyStoresServer } from '@/lib/shopifyStoresServer'
 import { getSupabaseAdmin } from '@/lib/supabase-server'
 
 export const maxDuration = 300
@@ -61,7 +63,6 @@ export async function POST(request: NextRequest) {
   let productIds: string[] = []
   let sizeChartImageBase64 = ''
   let sizeChartImageFilename = ''
-  let storeId = ''
 
   try {
     const body = (await request.json().catch(() => ({}))) as {
@@ -70,7 +71,6 @@ export async function POST(request: NextRequest) {
       productIds?: unknown
       sizeChartImageBase64?: string
       sizeChartImageFilename?: string
-      storeId?: string
     }
     sizeChartId = typeof body.sizeChartId === 'string' ? body.sizeChartId.trim() : ''
     category = parseCategory(body.category)
@@ -81,7 +81,6 @@ export async function POST(request: NextRequest) {
     productIds = Array.isArray(body.productIds)
       ? body.productIds.map((id) => String(id ?? '').trim()).filter(Boolean)
       : []
-    storeId = typeof body.storeId === 'string' ? body.storeId.trim() : ''
   } catch {
     sizeChartId = ''
   }
@@ -107,14 +106,10 @@ export async function POST(request: NextRequest) {
       { status: 400, headers: NO_STORE_HEADERS }
     )
   }
-  if (!storeId) {
-    return NextResponse.json({ error: 'Select a connected Shopify store.' }, { status: 400, headers: NO_STORE_HEADERS })
-  }
-
   try {
     const { data: chartRow, error: chartError } = await getSupabaseAdmin()
       .from('size_charts')
-      .select('id, category, article_code')
+      .select('id, category, article_code, brand')
       .eq('id', sizeChartId)
       .eq('category', category)
       .maybeSingle()
@@ -125,7 +120,23 @@ export async function POST(request: NextRequest) {
     }
 
     const articleCode = String((chartRow as { article_code?: string }).article_code ?? '').trim()
-    const { store, result } = await withConnectedShopifyStore(storeId, () =>
+    const brand = String((chartRow as { brand?: string }).brand ?? '').trim()
+    if (!brand) {
+      return NextResponse.json(
+        { error: 'Select a Brand on this size chart before updating Shopify.' },
+        { status: 400, headers: NO_STORE_HEADERS }
+      )
+    }
+    const stores = await listShopifyStoresServer()
+    const matchedStore = resolveStoreForPosBrand(brand, stores)
+    if (!matchedStore) {
+      return NextResponse.json(
+        { error: `Brand "${brand}" does not uniquely match a connected Shopify store.` },
+        { status: 400, headers: NO_STORE_HEADERS }
+      )
+    }
+
+    const { store, result } = await withConnectedShopifyStore(matchedStore.id, () =>
       attachSizeChartImageMetafieldToProducts({
         productIds,
         image: {

@@ -14,7 +14,7 @@ Users with **Shopify Stores** view permission. Connect, set default, and re-chec
 
 Connects one or more Shopify stores by pasting the store domain. The Shopify app credentials stay on the server. On **Connect**, the app checks that the same installed app can issue a token for that store, then saves the store.
 
-The **Default** store is marked in store pickers used by Products Details and Size Chart. POS Stock and STR Stock **Verify Shopify** use Brand to pick the matching connected store. STR Brand is the POS Stock Brand for the same SKU. Push actions ask which Brand to send, then write only that Brand to the matching store. The list shows **POS Brand** values that currently route to that store.
+The **Default** store is marked in store pickers used by Products Details. Women and Kids Size Chart **Update at Shopify** use the chart Brand to pick the matching connected store. POS Stock and STR Stock **Verify Shopify** use Brand to pick the matching connected store. STR Brand is the POS Stock Brand for the same SKU. Push actions ask which Brand to send, then write only that Brand to the matching store. The list shows **POS Brand** values that currently route to that store.
 
 ## Steps
 
@@ -23,13 +23,14 @@ The **Default** store is marked in store pickers used by Products Details and Si
 3. Select **Connect** on the title row to open the form.
 4. Paste a domain such as `your-store.myshopify.com` (a store handle or Admin store URL also works) and select **Save**. The list shows the shop name after a successful check.
 5. Connect additional stores the same way. Keep shop names distinct so each POS Brand can match one store.
-6. Use **Set default** to mark the store that appears first in store pickers for Products Details, Size Chart, and STR Stock.
+6. Use **Set default** to mark the store that appears first in store pickers for Products Details.
 7. Use **Re-check** to confirm the app is still installed, or **Disconnect** to remove a store.
 
 ## Notes
 
 - Run `database/migrations/2026-12-22-shopify-stores.sql` once on the Supabase project before using this page in production.
 - Run `database/migrations/2026-12-22-pos-stock-distinct-brands.sql` once so **POS Brand** matches load quickly on large catalogs.
+- Run `database/migrations/2026-12-22-size-charts-brand.sql` once so Women and Kids size charts store a required **Brand**. Existing rows are set to **SHAPOSH**.
 - Store domains are no longer required in `.env.local`. Keep `SHOPIFY_CLIENT_ID` and `SHOPIFY_CLIENT_SECRET` on the server.
 
 ## Related

@@ -11,8 +11,8 @@
 | 2 | 02-dashboard.png | `/` | Dashboard overview with product and size chart stats |  |
 | 3 | 03-products-details.png | `/products-details` | Products Details list with seeded rows |  |
 | 4 | 04-products-filters.png | `/products-details` | Products filter panel |  |
-| 5 | 05-women-size-chart.png | `/women-size-chart` | Women Size Chart list |  |
-| 6 | 06-kids-size-chart.png | `/kids-size-chart` | Kids Size Chart list |  |
+| 5 | 05-women-size-chart.png | `/women-size-chart` | Women Size Chart list | Production list now includes Brand; screenshot recapture waits for Demo Mode |
+| 6 | 06-kids-size-chart.png | `/kids-size-chart` | Kids Size Chart list | Production list now includes Brand; screenshot recapture waits for Demo Mode |
 | 7 | 07-pos-stock.png | `/pos-stock` | POS Stock list with seeded inventory |  |
 | 8 | 08-pos-stock-add.png | `/pos-stock` | Add POS stock form |  |
 | 9 | 09-settings-variants.png | `/settings/variants` | Settings → Variants (sizes and garment types) |  |
@@ -26,8 +26,8 @@
 | 17 | 17-mobile-products.png | `/products-details` | Mobile Products Details | 375×812 |
 | 18 | 18-mobile-profile.png | `/profile` | Mobile Profile | 375×812 |
 | 19 | 19-products-add-store.png | `/products-details` | Add Product form with connected Shopify store list |  |
-| 20 | 20-women-size-chart-shopify-store.png | `/women-size-chart` | Update at Shopify connected store picker |  |
-| 21 | 21-kids-size-chart-shopify-store.png | `/kids-size-chart` | Kids Size Chart Update at Shopify connected store picker |  |
+| 20 | 20-women-size-chart-shopify-store.png | `/women-size-chart` | Update at Shopify product picker (Brand selects the store) | Screenshot still shows the earlier store picker until Demo Mode is updated |
+| 21 | 21-kids-size-chart-shopify-store.png | `/kids-size-chart` | Kids Size Chart Update at Shopify product picker (Brand selects the store) | Screenshot still shows the earlier store picker until Demo Mode is updated |
 | 22 | 22-pos-stock-shopify-store.png | `/pos-stock` | POS Stock Actions with Verify Shopify (Brand routing) |  |
 | 23 | 23-str-stock.png | `/str-stock` | STR Stock list with seeded inventory |  |
 | 24 | 24-str-stock-shopify-store.png | `/str-stock` | STR Stock Actions with Verify Shopify (Brand routing) |  |

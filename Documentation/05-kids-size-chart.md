@@ -1,6 +1,6 @@
 # Kids Size Chart
 
-**Version:** 1.0.1 · **Route:** `/kids-size-chart`
+**Version:** 1.3.0 · **Route:** `/kids-size-chart`
 
 ## Who can access
 
@@ -10,7 +10,7 @@ Users with **Kids Size Chart** view permission. Editing requires edit rights.
 
 ![Kids Size Chart list](./images/06-kids-size-chart.png)
 
-![Update at Shopify store picker](./images/21-kids-size-chart-shopify-store.png)
+![Update at Shopify](./images/21-kids-size-chart-shopify-store.png)
 
 ## What this page does
 
@@ -19,15 +19,16 @@ Same workflow as Women Size Chart, scoped to kids sizes and articles. Kids size 
 ## Layout at a glance
 
 - Search, status filter, Add
-- Kids charts with garment types and status badges
+- Kids charts with Brand, garment types, and status badges
 
 ## Steps
 
 1. Filter or search for an article.
-2. Add or edit a kids chart with the correct sizes and measurements.
+2. Add or edit a kids chart. Choose **Brand** first (required), then the correct sizes and measurements.
 3. Mark **Updated** when measurements are complete.
 4. Export PNG as needed.
-5. Use **Update at Shopify**, select a connected store, then push the chart image to selected Shopify products on that store (`custom.products_size_chart`).
+5. Use **Update at Shopify**. The chart Brand selects the matching connected store, then push the chart image to selected Shopify products on that store (`custom.products_size_chart`).
+6. Run `database/migrations/2026-12-22-size-charts-brand.sql` once on Supabase so existing charts receive Brand **SHAPOSH**.
 
 ## Related
 

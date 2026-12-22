@@ -217,6 +217,7 @@ export default function ProductEntryForm({
       const measurements = applyWaistDefaultsToMeasurements(chart.measurements, garmentType, sizes)
       const updated = await updateSizeChart(chart.id, {
         article_code: chart.article_code,
+        brand: chart.brand,
         category: chart.category,
         garment_types: chart.garment_types,
         selected_sizes: chart.selected_sizes,

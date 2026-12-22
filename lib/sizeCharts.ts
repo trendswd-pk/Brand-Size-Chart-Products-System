@@ -85,6 +85,7 @@ export type FullMeasurements = Partial<Record<GarmentType, SizeChartMeasurements
 export type SizeChart = {
   id: string
   article_code: string
+  brand: string
   category: SizeChartCategory
   garment_types: GarmentType[]
   selected_sizes: GarmentSizeSelection
@@ -96,10 +97,15 @@ export type SizeChart = {
 
 export type SizeChartInput = {
   article_code: string
+  brand: string
   category: SizeChartCategory
   garment_types: GarmentType[]
   selected_sizes: GarmentSizeSelection
   measurements: FullMeasurements
+}
+
+export function normalizeSizeChartBrand(raw: unknown): string {
+  return String(raw ?? '').trim()
 }
 
 const LEGACY_GARMENT_SLUG_SET = new Set<string>(LEGACY_GARMENT_SLUGS)
@@ -198,6 +204,7 @@ function rowToSizeChart(row: Record<string, unknown>): SizeChart {
   return {
     id: String(row.id ?? ''),
     article_code: String(row.article_code ?? '').trim(),
+    brand: normalizeSizeChartBrand(row.brand),
     category: row.category === 'kids' ? 'kids' : 'women',
     garment_types,
     selected_sizes,
@@ -289,7 +296,15 @@ export function allSizesInChart(chart: SizeChart): string[] {
 }
 
 const SIZE_CHART_SELECT =
+  'id, article_code, brand, category, garment_type, garment_types, selected_sizes, measurements, status, created_at, updated_at'
+
+const SIZE_CHART_SELECT_WITHOUT_BRAND =
   'id, article_code, category, garment_type, garment_types, selected_sizes, measurements, status, created_at, updated_at'
+
+function isMissingSizeChartBrandColumn(message: string): boolean {
+  const text = message.toLowerCase()
+  return text.includes('brand') && (text.includes('column') || text.includes('schema cache'))
+}
 
 export async function fetchSizeCharts(
   category: SizeChartCategory,
@@ -301,18 +316,40 @@ export async function fetchSizeCharts(
     .eq('category', category)
     .order('article_code', { ascending: true })
   if (signal) q = q.abortSignal(signal)
-  const { data, error } = await q
-  if (error) throw new Error(error.message)
-  return (data ?? []).map((row) => rowToSizeChart(row as Record<string, unknown>))
+  const first = await q
+  if (!first.error) {
+    return (first.data ?? []).map((row) => rowToSizeChart(row as Record<string, unknown>))
+  }
+  if (!isMissingSizeChartBrandColumn(first.error.message)) throw new Error(first.error.message)
+
+  let fallback = supabase
+    .from('size_charts')
+    .select(SIZE_CHART_SELECT_WITHOUT_BRAND)
+    .eq('category', category)
+    .order('article_code', { ascending: true })
+  if (signal) fallback = fallback.abortSignal(signal)
+  const second = await fallback
+  if (second.error) throw new Error(second.error.message)
+  return (second.data ?? []).map((row) => rowToSizeChart(row as Record<string, unknown>))
 }
 
 export async function fetchSizeChartById(id: string): Promise<SizeChart | null> {
   const chartId = String(id ?? '').trim()
   if (!chartId) return null
-  const { data, error } = await supabase.from('size_charts').select(SIZE_CHART_SELECT).eq('id', chartId).maybeSingle()
-  if (error) throw new Error(error.message)
-  if (!data) return null
-  return rowToSizeChart(data as Record<string, unknown>)
+  const first = await supabase.from('size_charts').select(SIZE_CHART_SELECT).eq('id', chartId).maybeSingle()
+  if (!first.error) {
+    if (!first.data) return null
+    return rowToSizeChart(first.data as Record<string, unknown>)
+  }
+  if (!isMissingSizeChartBrandColumn(first.error.message)) throw new Error(first.error.message)
+  const second = await supabase
+    .from('size_charts')
+    .select(SIZE_CHART_SELECT_WITHOUT_BRAND)
+    .eq('id', chartId)
+    .maybeSingle()
+  if (second.error) throw new Error(second.error.message)
+  if (!second.data) return null
+  return rowToSizeChart(second.data as Record<string, unknown>)
 }
 
 function buildDbPayload(input: SizeChartInput, catalog: MeasurementFieldsCatalog) {
@@ -327,6 +364,7 @@ function buildDbPayload(input: SizeChartInput, catalog: MeasurementFieldsCatalog
   )
   return {
     article_code: normalizeArticleCode(input.article_code),
+    brand: normalizeSizeChartBrand(input.brand),
     category: input.category,
     garment_type: garment_types[0] ?? 'shirt',
     garment_types,
@@ -339,6 +377,7 @@ export async function createSizeChart(input: SizeChartInput): Promise<SizeChart>
   const catalog = await fetchMeasurementFields()
   const payload = buildDbPayload(input, catalog)
   if (!payload.article_code) throw new Error('Article code is required.')
+  if (!payload.brand) throw new Error('Brand is required.')
   if (payload.garment_types.length === 0) throw new Error('Select at least one garment type.')
   for (const gt of payload.garment_types) {
     if ((payload.selected_sizes[gt] ?? []).length === 0) {
@@ -363,6 +402,7 @@ export async function updateSizeChart(id: string, input: SizeChartInput): Promis
   const catalog = await fetchMeasurementFields()
   const payload = buildDbPayload(input, catalog)
   if (!payload.article_code) throw new Error('Article code is required.')
+  if (!payload.brand) throw new Error('Brand is required.')
   if (payload.garment_types.length === 0) throw new Error('Select at least one garment type.')
   for (const gt of payload.garment_types) {
     if ((payload.selected_sizes[gt] ?? []).length === 0) {
@@ -374,6 +414,7 @@ export async function updateSizeChart(id: string, input: SizeChartInput): Promis
     .from('size_charts')
     .update({
       article_code: payload.article_code,
+      brand: payload.brand,
       garment_type: payload.garment_type,
       garment_types: payload.garment_types,
       selected_sizes: payload.selected_sizes,
@@ -404,7 +445,21 @@ export async function updateSizeChartStatus(
     .eq('category', category)
     .select(SIZE_CHART_SELECT)
     .single()
-  if (error) throw new Error(error.message)
+  if (error) {
+    if (isMissingSizeChartBrandColumn(error.message)) {
+      const fallback = await supabase
+        .from('size_charts')
+        .update({ status: normalized })
+        .eq('id', id)
+        .eq('category', category)
+        .select(SIZE_CHART_SELECT_WITHOUT_BRAND)
+        .single()
+      if (fallback.error) throw new Error(fallback.error.message)
+      bumpDashboardDataRevision()
+      return rowToSizeChart(fallback.data as Record<string, unknown>)
+    }
+    throw new Error(error.message)
+  }
   bumpDashboardDataRevision()
   return rowToSizeChart(data as Record<string, unknown>)
 }

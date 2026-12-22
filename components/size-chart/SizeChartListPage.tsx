@@ -195,7 +195,7 @@ export default function SizeChartListPage({
   }, [refreshKey, category])
 
   const showActionColumn = true
-  const tableColSpan = 6
+  const tableColSpan = 7
 
   const filteredCharts = useMemo(() => {
     let rows = charts
@@ -204,7 +204,9 @@ export default function SizeChartListPage({
     }
     const q = searchNeedle.trim().toLowerCase()
     if (!q) return rows
-    return rows.filter((c) => c.article_code.toLowerCase().includes(q))
+    return rows.filter(
+      (c) => c.article_code.toLowerCase().includes(q) || String(c.brand ?? '').toLowerCase().includes(q)
+    )
   }, [charts, searchNeedle, statusFilter])
 
   const totalItems = filteredCharts.length
@@ -254,6 +256,7 @@ export default function SizeChartListPage({
     try {
       const payload = {
         article_code: values.article_code,
+        brand: values.brand,
         category,
         garment_types: values.garment_types,
         selected_sizes: values.selected_sizes,
@@ -281,6 +284,7 @@ export default function SizeChartListPage({
       const measurements = applyWaistDefaultsToMeasurements(chart.measurements, garmentType, sizes)
       const updated = await updateSizeChart(chart.id, {
         article_code: chart.article_code,
+        brand: chart.brand,
         category,
         garment_types: chart.garment_types,
         selected_sizes: chart.selected_sizes,
@@ -444,8 +448,8 @@ export default function SizeChartListPage({
         <div className="flex w-full items-center gap-2 lg:w-auto lg:justify-end">
           <ShipmentsSearchField
             onNeedleChange={handleSearchNeedleChange}
-            placeholder="Search article code…"
-            aria-label="Search by article code"
+            placeholder="Search article code or Brand…"
+            aria-label="Search by article code or Brand"
             className={`${sizeChartToolbarSearchClass} min-w-0 flex-1 !w-auto !max-w-none lg:!max-w-[280px] lg:flex-none`}
           />
           <select
@@ -530,6 +534,8 @@ export default function SizeChartListPage({
                   >
                     {chart.article_code}
                   </button>
+                  <p className={`${sizeChartMobileFieldLabelClass} mt-2`}>Brand</p>
+                  <p className="mt-0.5 truncate text-sm text-gray-700 dark:text-gray-300">{chart.brand || '—'}</p>
                 </div>
                 {showActionColumn ? (
                   <div className="flex shrink-0 items-center gap-2">
@@ -595,6 +601,9 @@ export default function SizeChartListPage({
                     }}
                   >
                     Article Code
+                  </th>
+                  <th className="px-4 py-4 text-left text-xs font-semibold uppercase tracking-wider whitespace-nowrap">
+                    Brand
                   </th>
                   <th className="px-4 py-4 text-left text-xs font-semibold uppercase tracking-wider whitespace-nowrap">
                     Garments
@@ -670,6 +679,12 @@ export default function SizeChartListPage({
                         >
                           {chart.article_code}
                         </button>
+                      </td>
+                      <td
+                        className="whitespace-nowrap px-4 py-3 text-sm text-gray-600 dark:text-gray-300"
+                        title={chart.brand || undefined}
+                      >
+                        {chart.brand || '—'}
                       </td>
                       <td
                         className="max-w-[240px] truncate px-4 py-3 text-sm text-gray-600 dark:text-gray-300"

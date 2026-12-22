@@ -2,6 +2,16 @@
 
 All notable changes to Trends WD Size Chart System are documented here.
 
+## [1.3.0] — 2026-12-22
+
+### Added
+- Women Size Chart and Kids Size Chart: **Brand** column on the list and mobile cards.
+- Women Size Chart and Kids Size Chart add/edit form: required **Brand** dropdown on the Article Code / Garment Type row. New charts must select a Brand before save.
+
+### Changed
+- Women Size Chart and Kids Size Chart **Update at Shopify** uses the chart **Brand** to pick the matching connected store. The store picker is no longer shown on these pages.
+- Existing Women and Kids size charts are set to Brand **SHAPOSH** by `database/migrations/2026-12-22-size-charts-brand.sql`.
+
 ## [1.2.0] — 2026-12-22
 
 ### Added

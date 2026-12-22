@@ -50,12 +50,14 @@ import {
 } from '@/components/size-chart/sizeChartStyles'
 import { defaultNewChartGarmentState } from '@/lib/sizeChartFormDefaults'
 import { applyWaistDefaultsToMeasurements } from '@/lib/sizeChartWaistDefaults'
+import { fetchSizeChartBrandCatalog, type SizeChartBrandOption } from '@/lib/sizeChartBrandOptions'
 
 const articleInputClass = sizeChartFieldInputClass
 const inputClass = sizeChartInputClass
 
 export type SizeChartFormValues = {
   article_code: string
+  brand: string
   garment_types: GarmentType[]
   selected_sizes: GarmentSizeSelection
   measurements: FullMeasurements
@@ -122,6 +124,7 @@ function buildInitialValues(
   measurementCatalog: MeasurementFieldsCatalog
 ): {
   article_code: string
+  brand: string
   garment_types: GarmentType[]
   selected_sizes: GarmentSizeSelection
   selected_measurement_fields: GarmentMeasurementSelection
@@ -158,6 +161,7 @@ function buildInitialValues(
     }
     return {
       article_code: editing.article_code,
+      brand: String(editing.brand ?? '').trim(),
       garment_types,
       selected_sizes,
       selected_measurement_fields,
@@ -183,6 +187,7 @@ function buildInitialValues(
 
   return {
     article_code: '',
+    brand: '',
     garment_types: defaults.garment_types,
     selected_sizes: defaults.selected_sizes,
     selected_measurement_fields: defaults.selected_measurement_fields,
@@ -301,6 +306,10 @@ export default function SizeChartEntryForm({
 }: SizeChartEntryFormProps) {
   const { catalog: measurementCatalog } = useMeasurementFields()
   const [articleCode, setArticleCode] = useState('')
+  const [brand, setBrand] = useState('')
+  const [brandOptions, setBrandOptions] = useState<SizeChartBrandOption[]>([])
+  const [brandOptionsLoading, setBrandOptionsLoading] = useState(false)
+  const [brandOptionsError, setBrandOptionsError] = useState('')
   const [garmentTypes, setGarmentTypes] = useState<GarmentType[]>([])
   const [selectedSizes, setSelectedSizes] = useState<GarmentSizeSelection>({})
   const [selectedMeasurementFields, setSelectedMeasurementFields] = useState<GarmentMeasurementSelection>({})
@@ -329,6 +338,7 @@ export default function SizeChartEntryForm({
       measurementCatalog
     )
     setArticleCode(initial.article_code)
+    setBrand(initial.brand)
     setGarmentTypes(initial.garment_types)
     setSelectedSizes(initial.selected_sizes)
     setSelectedMeasurementFields(initial.selected_measurement_fields)
@@ -342,6 +352,29 @@ export default function SizeChartEntryForm({
     // user already cleared.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional open/id gate
   }, [open, prefillChartId, category])
+
+  useEffect(() => {
+    if (!open) return
+    let cancelled = false
+    setBrandOptionsLoading(true)
+    setBrandOptionsError('')
+    void fetchSizeChartBrandCatalog()
+      .then((catalog) => {
+        if (!cancelled) setBrandOptions(catalog.options)
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setBrandOptions([])
+          setBrandOptionsError(err instanceof Error ? err.message : 'Could not load Brands.')
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setBrandOptionsLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [open])
 
   const garmentSlugs = useMemo(() => garmentTypeOptions.map((r) => r.slug), [garmentTypeOptions])
 
@@ -512,6 +545,11 @@ export default function SizeChartEntryForm({
 
   const saveForm = useCallback(async () => {
     const code = normalizeArticleCode(articleCode)
+    const selectedBrand = brand.trim()
+    if (!selectedBrand) {
+      setFormError('Brand is required.')
+      return
+    }
     if (!code) {
       setFormError('Article code is required.')
       return
@@ -562,6 +600,7 @@ export default function SizeChartEntryForm({
     try {
       await onSubmit({
         article_code: code,
+        brand: selectedBrand,
         garment_types: garmentTypes,
         selected_sizes: selectedSizes,
         measurements: cleaned,
@@ -571,6 +610,7 @@ export default function SizeChartEntryForm({
     }
   }, [
     articleCode,
+    brand,
     garmentTypes,
     selectedSizes,
     selectedMeasurementFields,
@@ -605,7 +645,7 @@ export default function SizeChartEntryForm({
                   ? editing.article_code
                   : isDuplicate
                     ? 'Update the article code if needed, then save as a new chart'
-                    : 'Article code, then garment setup, then enter measurements'
+                    : 'Brand and article code, then garment setup, then enter measurements'
               }
               onClose={onClose}
               closeDisabled={submitting}
@@ -617,7 +657,46 @@ export default function SizeChartEntryForm({
                 </p>
               ) : null}
 
-              <div className="grid shrink-0 gap-4 lg:grid-cols-2">
+              <div className="grid shrink-0 gap-4 lg:grid-cols-3">
+                <div>
+                  <div className="mb-1 flex items-center gap-1.5">
+                    <label
+                      htmlFor="size-chart-brand"
+                      className="block text-sm font-medium text-gray-700 dark:text-gray-300"
+                    >
+                      Brand <span className="text-red-500">*</span>
+                    </label>
+                    <FieldInfoIcon
+                      ariaLabel="Brand help"
+                      title="Select the Brand this size chart belongs to. Update at Shopify uses this Brand to pick the matching connected store."
+                    >
+                      Select the Brand this size chart belongs to. Update at Shopify uses this Brand to pick the matching
+                      connected store.
+                    </FieldInfoIcon>
+                  </div>
+                  <select
+                    id="size-chart-brand"
+                    value={brand}
+                    onChange={(e) => setBrand(e.target.value)}
+                    className={`${articleInputClass} max-w-none normal-case`}
+                    disabled={submitting || brandOptionsLoading}
+                    required
+                  >
+                    <option value="">{brandOptionsLoading ? 'Loading Brands…' : 'Select Brand'}</option>
+                    {brand && !brandOptions.some((option) => option.brand === brand) ? (
+                      <option value={brand}>{brand}</option>
+                    ) : null}
+                    {brandOptions.map((option) => (
+                      <option key={option.brand} value={option.brand}>
+                        {option.storeName ? `${option.brand} — ${option.storeName}` : option.brand}
+                      </option>
+                    ))}
+                  </select>
+                  {brandOptionsError ? (
+                    <p className="mt-1 text-xs text-red-600 dark:text-red-400">{brandOptionsError}</p>
+                  ) : null}
+                </div>
+
                 <div>
                   <div className="mb-1 flex items-center gap-1.5">
                     <label
