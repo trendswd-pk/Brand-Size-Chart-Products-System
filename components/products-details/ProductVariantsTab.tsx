@@ -25,7 +25,7 @@ import {
 } from '@/lib/productVariants'
 
 const inputClass =
-  'w-full px-3 py-2 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md text-sm text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500'
+  'box-border h-10 w-full px-3 py-2 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md text-sm leading-5 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500'
 
 const tableInputClass =
   'w-full min-w-0 px-2 py-1.5 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md text-sm text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500'
@@ -206,7 +206,7 @@ function OptionValueEditor({
           type="button"
           onClick={handleAdd}
           disabled={disabled || !draft.trim()}
-          className="inline-flex shrink-0 items-center gap-1 rounded-md border border-primary-600 bg-primary-600 px-3 py-2 text-sm font-medium text-white hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex box-border h-10 shrink-0 items-center gap-1 rounded-md border border-primary-600 bg-primary-600 px-3 py-2 text-sm font-medium text-white hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Plus className="h-4 w-4" aria-hidden />
           Add
@@ -688,7 +688,7 @@ export default function ProductVariantsTab({
                       key={`code-${color}`}
                       className="grid grid-cols-1 items-center gap-2 sm:grid-cols-[minmax(0,1fr)_140px_auto]"
                     >
-                      <div className="rounded-md border border-gray-200 bg-white px-3 py-2 text-sm text-gray-800 dark:border-gray-500 dark:bg-gray-800 dark:text-gray-100">
+                      <div className="box-border flex h-10 items-center rounded-md border border-gray-200 bg-white px-3 py-2 text-sm leading-5 text-gray-800 dark:border-gray-500 dark:bg-gray-800 dark:text-gray-100">
                         {color}
                       </div>
                       <input

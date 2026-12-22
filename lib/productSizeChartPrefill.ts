@@ -1,5 +1,6 @@
 import type { ProductDescriptionData } from '@/lib/productDescriptionHtml'
 import type { SizeChart } from '@/lib/sizeCharts'
+import { normalizeBrandKey } from '@/lib/shopifyBrandMatch'
 import { normalizeSizeLabel, type GarmentTypeRow } from '@/lib/sizeVariants'
 
 /**
@@ -39,15 +40,33 @@ export function itemCodeSizeChartSearchKeys(itemCode: string): string[] {
   return keys
 }
 
+/** True when a size chart belongs to the selected product Brand. Charts with no Brand stay visible as a fallback. */
+export function sizeChartMatchesBrand(
+  chartBrand: string | null | undefined,
+  selectedBrand: string | null | undefined
+): boolean {
+  const selectedKey = normalizeBrandKey(selectedBrand)
+  if (!selectedKey) return false
+  const chartKey = normalizeBrandKey(chartBrand)
+  if (!chartKey) return true
+  return chartKey === selectedKey
+}
+
 /** First exact article_code match (case-insensitive) for the item-code search keys. */
-export function findSizeChartForItemCode<T extends { id: string; article_code: string }>(
+export function findSizeChartForItemCode<T extends { id: string; article_code: string; brand?: string }>(
   charts: T[],
-  itemCode: string
+  itemCode: string,
+  brand?: string
 ): T | null {
   const keys = itemCodeSizeChartSearchKeys(itemCode).map((key) => key.toUpperCase())
   if (keys.length === 0 || charts.length === 0) return null
+  const scoped =
+    brand === undefined
+      ? charts
+      : charts.filter((chart) => sizeChartMatchesBrand(chart.brand, brand))
+  if (scoped.length === 0) return null
   for (const key of keys) {
-    const match = charts.find((chart) => chart.article_code.trim().toUpperCase() === key)
+    const match = scoped.find((chart) => chart.article_code.trim().toUpperCase() === key)
     if (match) return match
   }
   return null

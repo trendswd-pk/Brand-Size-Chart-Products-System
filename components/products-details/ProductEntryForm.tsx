@@ -1,7 +1,7 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { ExternalLink } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type SelectHTMLAttributes } from 'react'
+import { ChevronDown, ExternalLink } from 'lucide-react'
 import FieldInfoIcon from '@/components/FieldInfoIcon'
 import { useSizeVariants } from '@/context/SizeVariantsContext'
 import {
@@ -54,17 +54,44 @@ import {
   buildDescriptionPrefillFromSizeChart,
   findSizeChartForItemCode,
   itemCodeTrailingNumber,
+  sizeChartMatchesBrand,
 } from '@/lib/productSizeChartPrefill'
+import { normalizeBrandKey } from '@/lib/shopifyBrandMatch'
 import ShopifyCollectionMultiSelect, {
   type ProductCollectionSource,
 } from '@/components/products-details/ShopifyCollectionMultiSelect'
 import PosStockItemCodeSelect from '@/components/products-details/PosStockItemCodeSelect'
 import SizeChartDetailModal from '@/components/size-chart/SizeChartDetailModal'
+import {
+  fetchSizeChartBrandCatalog,
+  matchBrandToCatalogOption,
+  type SizeChartBrandOption,
+} from '@/lib/sizeChartBrandOptions'
 
 const inputClass =
-  'w-full px-3 py-2 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500'
+  'box-border h-10 w-full px-3 py-2 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md text-sm leading-5 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500'
 
-const textareaClass = `${inputClass} min-h-[88px] resize-y`
+const selectClass = `${inputClass} appearance-none pr-9 leading-5`
+
+function FormSelect({ className, children, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
+  return (
+    <div className="relative min-w-0">
+      <select {...props} className={className}>
+        {children}
+      </select>
+      <ChevronDown
+        className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400 dark:text-gray-400"
+        aria-hidden
+      />
+    </div>
+  )
+}
+
+const textareaClass =
+  'box-border min-h-[88px] w-full resize-y px-3 py-2 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md text-sm leading-5 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500'
+
+const fieldLabelRowClass = 'mb-1 flex h-6 items-center gap-1.5'
+const fieldLabelClass = 'text-sm font-medium leading-6 text-gray-700 dark:text-gray-300'
 
 /** Single scroll on modal body — avoid nested overflow that squeezes form width. */
 const productFormTabPanelClass = 'min-w-0 w-full pt-4 min-h-[26rem] sm:min-h-[30rem]'
@@ -169,6 +196,11 @@ export default function ProductEntryForm({
   )
   const [variantsData, setVariantsData] = useState<ProductVariantsData>(() => emptyProductVariantsData())
   const [formError, setFormError] = useState<string | null>(null)
+  const [brand, setBrand] = useState('')
+  const [posBrandFromItemCode, setPosBrandFromItemCode] = useState('')
+  const [brandOptions, setBrandOptions] = useState<SizeChartBrandOption[]>([])
+  const [brandOptionsLoading, setBrandOptionsLoading] = useState(false)
+  const [brandOptionsError, setBrandOptionsError] = useState('')
   const [activeTab, setActiveTab] = useState<ProductFormTabId>('details')
   const [sizeChartOptions, setSizeChartOptions] = useState<SizeChart[]>([])
   const [sizeChartsLoading, setSizeChartsLoading] = useState(false)
@@ -189,6 +221,16 @@ export default function ProductEntryForm({
 
   const sizeChartCategory = resolveSizeChartCategory(String(values.category ?? ''))
   const sizeChartPreviewLabels = sizeChartCategory ? sizesForCategory(sizeChartCategory) : []
+  const sizeChartsForBrand = useMemo(() => {
+    if (!normalizeBrandKey(brand)) return []
+    const matched = sizeChartOptions.filter((chart) => sizeChartMatchesBrand(chart.brand, brand))
+    const linkedId = String(values.size_chart_id ?? '').trim()
+    if (linkedId && !matched.some((chart) => chart.id === linkedId)) {
+      const linked = sizeChartOptions.find((chart) => chart.id === linkedId)
+      if (linked) return [linked, ...matched]
+    }
+    return matched
+  }, [brand, sizeChartOptions, values.size_chart_id])
 
   const openLinkedSizeChartPreview = async () => {
     const chartId = String(values.size_chart_id ?? '').trim()
@@ -244,6 +286,8 @@ export default function ProductEntryForm({
       setDescriptionData(emptyDescriptionData(garmentTypeRows))
       setVariantsData(emptyProductVariantsData())
       setFormError(null)
+      setBrand('')
+      setPosBrandFromItemCode('')
       setActiveTab('details')
       setSizeChartPreview(null)
       setSizeChartPreviewLoading(false)
@@ -254,6 +298,8 @@ export default function ProductEntryForm({
     const editingKey = editing?.id ?? (duplicateFrom ? `dup-${duplicateFrom.sourceId}` : '__new__')
     if (editingSeedRef.current === editingKey) return
     editingSeedRef.current = editingKey
+    setBrand('')
+    setPosBrandFromItemCode('')
     posStockDetailsSeedRef.current = ''
     sizeChartItemCodeMatchRef.current = ''
     autoDescriptionPrefillDoneRef.current = false
@@ -305,6 +351,29 @@ export default function ProductEntryForm({
       setVariantsData(emptyProductVariantsData())
     }
   }, [open, editing, duplicateFrom, garmentTypeRows])
+
+  useEffect(() => {
+    if (!open) return
+    let cancelled = false
+    setBrandOptionsLoading(true)
+    setBrandOptionsError('')
+    void fetchSizeChartBrandCatalog()
+      .then((catalog) => {
+        if (!cancelled) setBrandOptions(catalog.options)
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setBrandOptions([])
+          setBrandOptionsError(err instanceof Error ? err.message : 'Could not load Brands.')
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setBrandOptionsLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [open])
 
   useEffect(() => {
     if (open) setActiveTab('details')
@@ -408,6 +477,7 @@ export default function ProductEntryForm({
     const itemCode = String(values.item_code ?? '').trim()
     if (!itemCode) {
       posStockDetailsSeedRef.current = ''
+      setPosBrandFromItemCode('')
       return
     }
     if (posStockDetailsSeedRef.current === itemCode) return
@@ -434,6 +504,8 @@ export default function ProductEntryForm({
 
         // POS row not found — keep whatever is already on the form (saved edit prices).
         if (!summary) return
+
+        setPosBrandFromItemCode(summary.brand)
 
         setValues((prev) => {
           if (String(prev.item_code ?? '').trim() !== requestedCode) return prev
@@ -474,6 +546,13 @@ export default function ProductEntryForm({
   }, [open, editing, values.item_code])
 
   useEffect(() => {
+    if (!open || !posBrandFromItemCode) return
+    const nextBrand = matchBrandToCatalogOption(posBrandFromItemCode, brandOptions)
+    if (!nextBrand) return
+    setBrand(nextBrand)
+  }, [open, posBrandFromItemCode, brandOptions])
+
+  useEffect(() => {
     if (!open) return
     const detailsDiscount = String(values.discount_percent ?? '')
     setVariantsData((prev) =>
@@ -508,7 +587,7 @@ export default function ProductEntryForm({
     [values.title, activeGarmentTypeRows, descriptionWithAutoFields]
   )
 
-  // Auto-link Size Chart from Item Code / POS Name within the selected category.
+  // Auto-link Size Chart from Item Code / POS Name within the selected Brand + category.
   // Description prefill: only on first auto-link for a new product. Edit / duplicate keep
   // saved description forever unless the user manually changes Size Chart.
   useEffect(() => {
@@ -521,21 +600,40 @@ export default function ProductEntryForm({
     if (!sizeChartRequired) return
 
     const itemCode = String(values.item_code ?? '').trim()
-    if (!itemCode || !sizeChartCategory || sizeChartsLoading || sizeChartOptions.length === 0) return
+    if (!itemCode || !sizeChartCategory || !normalizeBrandKey(brand) || sizeChartsLoading) return
+    if (sizeChartOptions.length === 0) return
 
-    const matchKey = `${itemCode}::${sizeChartCategory}`
+    const matchKey = `${itemCode}::${sizeChartCategory}::${normalizeBrandKey(brand)}`
     if (sizeChartItemCodeMatchRef.current === matchKey) return
 
-    const match = findSizeChartForItemCode(sizeChartOptions, itemCode)
-    // Do not lock the match key on a miss — charts may still be loading / category may change.
-    if (!match) return
+    const currentChartId = String(values.size_chart_id ?? '').trim()
+    const editingSameItemCode =
+      editing != null && String(editing.item_code ?? '').trim() === itemCode
+
+    // Keep a saved edit link on open. Re-match when the user changes Item Code or Brand.
+    if (editingSameItemCode && currentChartId) {
+      sizeChartItemCodeMatchRef.current = matchKey
+      return
+    }
+
+    const match = findSizeChartForItemCode(sizeChartOptions, itemCode, brand)
     sizeChartItemCodeMatchRef.current = matchKey
 
-    const currentChartId = String(values.size_chart_id ?? '').trim()
-    if (currentChartId === match.id) return
+    if (!match) {
+      if (currentChartId) {
+        const current = sizeChartOptions.find((chart) => chart.id === currentChartId)
+        if (!current || !sizeChartMatchesBrand(current.brand, brand)) {
+          setValues((prev) =>
+            String(prev.size_chart_id ?? '').trim() === currentChartId
+              ? { ...prev, size_chart_id: '' }
+              : prev
+          )
+        }
+      }
+      return
+    }
 
-    // Already has a (different) chart linked — do not override manual choice or description.
-    if (currentChartId) return
+    if (currentChartId === match.id) return
 
     setValues((prev) => ({ ...prev, size_chart_id: match.id }))
 
@@ -565,6 +663,7 @@ export default function ProductEntryForm({
   }, [
     open,
     editing,
+    brand,
     sizeChartRequired,
     values.item_code,
     values.size_chart_id,
@@ -727,11 +826,61 @@ export default function ProductEntryForm({
               <div className={`${productFormTabPanelClass} space-y-4`} role="tabpanel">
                 <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
                   <div className="min-w-0">
-                    <div className="mb-1 flex items-center gap-1.5">
-                      <label
-                        htmlFor="product-title"
-                        className="block text-sm font-medium text-gray-700 dark:text-gray-300"
+                    <div className={fieldLabelRowClass}>
+                      <label htmlFor="product-brand" className={fieldLabelClass}>
+                        Brand <span className="text-red-500">*</span>
+                      </label>
+                    </div>
+                    <FormSelect
+                      id="product-brand"
+                      value={brand}
+                      onChange={(e) => setBrand(e.target.value)}
+                      className={selectClass}
+                      disabled={submitting || brandOptionsLoading}
+                      autoFocus
+                      required
+                    >
+                      <option value="">{brandOptionsLoading ? 'Loading Brands…' : 'Select Brand'}</option>
+                      {brand && !brandOptions.some((option) => option.brand === brand) ? (
+                        <option value={brand}>{brand}</option>
+                      ) : null}
+                      {brandOptions.map((option) => (
+                        <option key={option.brand} value={option.brand}>
+                          {option.storeName ? `${option.brand} — ${option.storeName}` : option.brand}
+                        </option>
+                      ))}
+                    </FormSelect>
+                    {brandOptionsError ? (
+                      <p className="mt-1 text-xs text-red-600 dark:text-red-400">{brandOptionsError}</p>
+                    ) : null}
+                  </div>
+                  <div className="min-w-0">
+                    <div className={fieldLabelRowClass}>
+                      <label htmlFor="product-item-code" className={fieldLabelClass}>
+                        Item Code <span className="text-red-500">*</span>
+                      </label>
+                      <FieldInfoIcon
+                        ariaLabel="Item Code help"
+                        title="Search unique POS Stock Name values as you type. Selecting a name fills Brand from that POS Stock row."
                       >
+                        Search unique POS Stock Name values as you type. Selecting a name fills Brand from that POS Stock row.
+                      </FieldInfoIcon>
+                    </div>
+                    <PosStockItemCodeSelect
+                      id="product-item-code"
+                      open={open}
+                      value={String(values.item_code ?? '')}
+                      onChange={(next) => setValues((prev) => ({ ...prev, item_code: next }))}
+                      disabled={submitting}
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div className="min-w-0">
+                    <div className={fieldLabelRowClass}>
+                      <label htmlFor="product-title" className={fieldLabelClass}>
                         Title <span className="text-red-500">*</span>
                       </label>
                       <FieldInfoIcon
@@ -754,67 +903,16 @@ export default function ProductEntryForm({
                       placeholder="Auto: Stuff + Type (skip first word) | Code"
                       className={inputClass}
                       disabled={submitting}
-                      autoFocus
                       required
                     />
                   </div>
                   <div className="min-w-0">
-                    <div className="mb-1 flex items-center gap-1.5">
-                      <label
-                        htmlFor="product-item-code"
-                        className="block text-sm font-medium text-gray-700 dark:text-gray-300"
-                      >
-                        Item Code <span className="text-red-500">*</span>
+                    <div className={fieldLabelRowClass}>
+                      <label htmlFor="product-category" className={fieldLabelClass}>
+                        Category <span className="text-red-500">*</span>
                       </label>
-                      <FieldInfoIcon
-                        ariaLabel="Item Code help"
-                        title="Search unique POS Stock Name values as you type."
-                      >
-                        Search unique POS Stock Name values as you type.
-                      </FieldInfoIcon>
                     </div>
-                    <PosStockItemCodeSelect
-                      id="product-item-code"
-                      open={open}
-                      value={String(values.item_code ?? '')}
-                      onChange={(next) => setValues((prev) => ({ ...prev, item_code: next }))}
-                      disabled={submitting}
-                      required
-                    />
-                  </div>
-                </div>
-
-                <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div className="min-w-0">
-                    <label htmlFor="product-status" className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                      Status <span className="text-red-500">*</span>
-                    </label>
-                    <select
-                      id="product-status"
-                      value={values.status ?? PRODUCT_STATUS.pending}
-                      onChange={(e) =>
-                        setValues((prev) => ({
-                          ...prev,
-                          status: e.target.value as ProductStatus,
-                        }))
-                      }
-                      className={inputClass}
-                      disabled={submitting}
-                      required
-                    >
-                      <option value={PRODUCT_STATUS.pending}>{PRODUCT_STATUS.pending}</option>
-                      <option value={PRODUCT_STATUS.processing}>{PRODUCT_STATUS.processing}</option>
-                      <option value={PRODUCT_STATUS.updated}>{PRODUCT_STATUS.updated}</option>
-                    </select>
-                  </div>
-                  <div className="min-w-0">
-                    <label
-                      htmlFor="product-category"
-                      className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300"
-                    >
-                      Category <span className="text-red-500">*</span>
-                    </label>
-                    <select
+                    <FormSelect
                       id="product-category"
                       value={normalizeProductCategory(values.category ?? '')}
                       onChange={(e) => {
@@ -826,7 +924,7 @@ export default function ProductEntryForm({
                           size_chart_id: '',
                         }))
                       }}
-                      className={inputClass}
+                      className={selectClass}
                       disabled={submitting}
                       required
                     >
@@ -836,15 +934,41 @@ export default function ProductEntryForm({
                           {option.label}
                         </option>
                       ))}
-                    </select>
+                    </FormSelect>
                   </div>
                 </div>
 
-                <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-3">
                   <div className="min-w-0">
-                    <label htmlFor="product-stuff" className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                      Stuff <span className="text-red-500">*</span>
-                    </label>
+                    <div className={fieldLabelRowClass}>
+                      <label htmlFor="product-status" className={fieldLabelClass}>
+                        Status <span className="text-red-500">*</span>
+                      </label>
+                    </div>
+                    <FormSelect
+                      id="product-status"
+                      value={values.status ?? PRODUCT_STATUS.pending}
+                      onChange={(e) =>
+                        setValues((prev) => ({
+                          ...prev,
+                          status: e.target.value as ProductStatus,
+                        }))
+                      }
+                      className={selectClass}
+                      disabled={submitting}
+                      required
+                    >
+                      <option value={PRODUCT_STATUS.pending}>{PRODUCT_STATUS.pending}</option>
+                      <option value={PRODUCT_STATUS.processing}>{PRODUCT_STATUS.processing}</option>
+                      <option value={PRODUCT_STATUS.updated}>{PRODUCT_STATUS.updated}</option>
+                    </FormSelect>
+                  </div>
+                  <div className="min-w-0">
+                    <div className={fieldLabelRowClass}>
+                      <label htmlFor="product-stuff" className={fieldLabelClass}>
+                        Stuff <span className="text-red-500">*</span>
+                      </label>
+                    </div>
                     <input
                       id="product-stuff"
                       type="text"
@@ -857,9 +981,11 @@ export default function ProductEntryForm({
                     />
                   </div>
                   <div className="min-w-0">
-                    <label htmlFor="product-type" className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
-                      Type <span className="text-red-500">*</span>
-                    </label>
+                    <div className={fieldLabelRowClass}>
+                      <label htmlFor="product-type" className={fieldLabelClass}>
+                        Type <span className="text-red-500">*</span>
+                      </label>
+                    </div>
                     <input
                       id="product-type"
                       type="text"
@@ -875,12 +1001,11 @@ export default function ProductEntryForm({
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                   <div>
-                    <label
-                      htmlFor="product-retail-price"
-                      className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300"
-                    >
-                      Retail Price <span className="text-red-500">*</span>
-                    </label>
+                    <div className={fieldLabelRowClass}>
+                      <label htmlFor="product-retail-price" className={fieldLabelClass}>
+                        Retail Price <span className="text-red-500">*</span>
+                      </label>
+                    </div>
                     <input
                       id="product-retail-price"
                       type="number"
@@ -896,12 +1021,11 @@ export default function ProductEntryForm({
                     />
                   </div>
                   <div>
-                    <label
-                      htmlFor="product-discount-percent"
-                      className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300"
-                    >
-                      Discount % <span className="text-red-500">*</span>
-                    </label>
+                    <div className={fieldLabelRowClass}>
+                      <label htmlFor="product-discount-percent" className={fieldLabelClass}>
+                        Discount % <span className="text-red-500">*</span>
+                      </label>
+                    </div>
                     <input
                       id="product-discount-percent"
                       type="number"
@@ -917,12 +1041,11 @@ export default function ProductEntryForm({
                     />
                   </div>
                   <div>
-                    <label
-                      htmlFor="product-sale-price"
-                      className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300"
-                    >
-                      Sale Price (Auto) <span className="text-red-500">*</span>
-                    </label>
+                    <div className={fieldLabelRowClass}>
+                      <label htmlFor="product-sale-price" className={fieldLabelClass}>
+                        Sale Price (Auto) <span className="text-red-500">*</span>
+                      </label>
+                    </div>
                     <input
                       id="product-sale-price"
                       type="text"
@@ -939,12 +1062,11 @@ export default function ProductEntryForm({
 
                 <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
                   <div className="min-w-0">
-                    <label
-                      htmlFor="product-variant-grams"
-                      className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300"
-                    >
-                      Variant Grams <span className="text-red-500">*</span>
-                    </label>
+                    <div className={fieldLabelRowClass}>
+                      <label htmlFor="product-variant-grams" className={fieldLabelClass}>
+                        Variant Grams <span className="text-red-500">*</span>
+                      </label>
+                    </div>
                     <input
                       id="product-variant-grams"
                       type="number"
@@ -960,7 +1082,7 @@ export default function ProductEntryForm({
                     />
                   </div>
                   <div className="min-w-0">
-                    <div className="mb-1 flex items-center justify-between gap-2">
+                    <div className="mb-1 flex h-6 items-center justify-between gap-2">
                       <div className="flex min-w-0 items-center gap-2">
                         <input
                           id="product-size-chart-required"
@@ -971,10 +1093,7 @@ export default function ProductEntryForm({
                           className="h-3.5 w-3.5 shrink-0 rounded border-gray-300 text-primary-600 focus:ring-primary-500 dark:border-gray-500 dark:bg-gray-700"
                           title="Require a size chart for this product"
                         />
-                        <label
-                          htmlFor="product-size-chart"
-                          className="block text-sm font-medium text-gray-700 dark:text-gray-300"
-                        >
+                        <label htmlFor="product-size-chart" className={fieldLabelClass}>
                           Size Chart
                           {sizeChartRequired ? <span className="text-red-500"> *</span> : null}
                         </label>
@@ -982,14 +1101,14 @@ export default function ProductEntryForm({
                           ariaLabel="Size Chart help"
                           title={
                             sizeChartRequired
-                              ? 'Required. Uncheck the box to save without a size chart. Auto-matches Item Code to article code. Selecting a chart fills matching description garment types; Women also fills Small-size lengths (Kids skips length fields).'
-                              : 'Optional. Check the box to require a size chart. Auto-matches Item Code to article code. Selecting a chart fills matching description garment types; Women also fills Small-size lengths (Kids skips length fields).'
+                              ? 'Required. Uncheck the box to save without a size chart. Auto-matches Item Code to article code in the selected Brand. Selecting a chart fills matching description garment types; Women also fills Small-size lengths (Kids skips length fields).'
+                              : 'Optional. Check the box to require a size chart. Auto-matches Item Code to article code in the selected Brand. Selecting a chart fills matching description garment types; Women also fills Small-size lengths (Kids skips length fields).'
                           }
                         >
                           {sizeChartRequired
                             ? 'Required. Uncheck the box to save without a size chart. '
                             : 'Optional. Check the box to require a size chart. '}
-                          Auto-matches Item Code to article code in the{' '}
+                          Auto-matches Item Code to article code in the selected Brand’s{' '}
                           {sizeChartCategory === 'kids'
                             ? 'Kids'
                             : sizeChartCategory === 'women'
@@ -1014,35 +1133,38 @@ export default function ProductEntryForm({
                         </button>
                       ) : null}
                     </div>
-                    <select
+                    <FormSelect
                       id="product-size-chart"
                       value={String(values.size_chart_id ?? '')}
                       onChange={(e) => handleSizeChartChange(e.target.value)}
-                      className={inputClass}
-                      disabled={submitting || !sizeChartCategory || sizeChartsLoading}
+                      className={selectClass}
+                      disabled={submitting || !sizeChartCategory || !normalizeBrandKey(brand) || sizeChartsLoading}
                       required={sizeChartRequired}
                     >
                       <option value="">
-                        {!sizeChartCategory
-                          ? 'Select Women or Kids category first'
-                          : sizeChartsLoading
-                            ? 'Loading size charts…'
-                            : sizeChartOptions.length === 0
-                              ? `No ${sizeChartCategory === 'kids' ? 'Kids' : 'Women'} size charts yet`
-                              : 'No size chart linked'}
+                        {!normalizeBrandKey(brand)
+                          ? 'Select Brand first'
+                          : !sizeChartCategory
+                            ? 'Select Women or Kids category first'
+                            : sizeChartsLoading
+                              ? 'Loading size charts…'
+                              : sizeChartsForBrand.length === 0
+                                ? `No ${sizeChartCategory === 'kids' ? 'Kids' : 'Women'} size charts for this Brand`
+                                : 'No size chart linked'}
                       </option>
-                      {sizeChartOptions.map((chart) => (
+                      {sizeChartsForBrand.map((chart) => (
                         <option key={chart.id} value={chart.id}>
                           {chart.article_code}
                           {chart.status ? ` · ${chart.status}` : ''}
                         </option>
                       ))}
-                    </select>
+                    </FormSelect>
                   </div>
                 </div>
 
                 <ShopifyCollectionMultiSelect
                   open={open}
+                  brand={brand}
                   value={String(values.collection_handles ?? '')}
                   onChange={(next) => setValues((prev) => ({ ...prev, collection_handles: next }))}
                   disabled={submitting}
@@ -1117,13 +1239,13 @@ export default function ProductEntryForm({
                               <label htmlFor={`shirt-style-set-${row.slug}`} className="sr-only">
                                 Style set
                               </label>
-                              <select
+                              <FormSelect
                                 id={`shirt-style-set-${row.slug}`}
                                 value={descriptionData.style_set}
                                 onChange={(e) =>
                                   setDescriptionData((prev) => ({ ...prev, style_set: e.target.value }))
                                 }
-                                className={`${inputClass} py-1.5 text-sm`}
+                                className={selectClass}
                                 disabled={submitting}
                               >
                                 <option value="">Select style…</option>
@@ -1132,7 +1254,7 @@ export default function ProductEntryForm({
                                     {style.label}
                                   </option>
                                 ))}
-                              </select>
+                              </FormSelect>
                             </div>
                           ) : null}
                         </div>

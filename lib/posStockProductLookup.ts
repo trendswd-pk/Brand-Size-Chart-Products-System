@@ -127,6 +127,7 @@ export function extractColorCodeFromPosRow(itemCode: string, sku: string): strin
 }
 
 export type PosStockNameMatchSummary = {
+  brand: string
   stuff: string
   product_type: string
   retail_price: number | null
@@ -136,6 +137,24 @@ export type PosStockNameMatchSummary = {
   sizes: string[]
   color_codes: Record<string, string>
   rows: PosStockItem[]
+}
+
+/** Most common non-empty Brand across POS Stock rows for one Name. */
+export function posStockBrandFromRows(rows: PosStockItem[]): string {
+  const counts = new Map<string, { brand: string; count: number }>()
+  for (const row of rows) {
+    const brand = String(row.brand ?? '').trim()
+    if (!brand) continue
+    const key = brand.toLowerCase()
+    const existing = counts.get(key)
+    if (existing) existing.count += 1
+    else counts.set(key, { brand, count: 1 })
+  }
+  let best: { brand: string; count: number } | null = null
+  for (const entry of counts.values()) {
+    if (!best || entry.count > best.count) best = entry
+  }
+  return best?.brand ?? ''
 }
 
 export function summarizePosStockByName(items: PosStockItem[], itemCode: string): PosStockNameMatchSummary | null {
@@ -158,6 +177,7 @@ export function summarizePosStockByName(items: PosStockItem[], itemCode: string)
   const discountRow = rows.find((row) => row.discount_percent !== null) ?? first
 
   return {
+    brand: posStockBrandFromRows(rows) || String(first.brand ?? '').trim(),
     stuff: first.stuff ?? '',
     product_type: first.product_type ?? '',
     retail_price: retailRow.base_price,

@@ -12,7 +12,10 @@ import {
 import FieldInfoIcon from '@/components/FieldInfoIcon'
 
 const inputClass =
-  'w-full px-3 py-2 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500'
+  'box-border h-10 w-full px-3 py-2 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md text-sm leading-5 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500'
+
+const fileInputClass =
+  'w-full px-3 py-2 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md text-sm text-gray-900 dark:text-gray-100 file:mr-3 file:rounded file:border-0 file:bg-gray-100 file:px-2 file:py-1 file:text-sm dark:file:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500'
 
 export default function ProfilePage() {
   const { user, isAdmin } = useAuth()
@@ -282,7 +285,7 @@ export default function ProfilePage() {
                   Upload a PNG, JPG, or WEBP file (max 2MB). No URL needed.
                 </FieldInfoIcon>
               </div>
-              <input id="business-logo" type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => setLogoFile(e.target.files?.[0] ?? null)} className={inputClass} />
+              <input id="business-logo" type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => setLogoFile(e.target.files?.[0] ?? null)} className={fileInputClass} />
               {logoUrl ? (
                 <div className="mt-3 flex items-center gap-3">
                   {/* eslint-disable-next-line @next/next/no-img-element */}

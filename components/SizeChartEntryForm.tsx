@@ -743,7 +743,7 @@ export default function SizeChartEntryForm({
                     data-garment-type-trigger
                     disabled={submitting}
                     onClick={() => setGarmentModalOpen(true)}
-                    className="flex w-full items-center justify-between gap-2 rounded-md border border-gray-300 bg-white px-3 py-2.5 text-left text-sm text-gray-900 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-primary-500 dark:border-gray-500 dark:bg-gray-600 dark:text-gray-100 dark:hover:bg-gray-500"
+                    className="box-border flex h-10 w-full items-center justify-between gap-2 rounded-md border border-gray-300 bg-white px-3 py-2 text-left text-sm leading-5 text-gray-900 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-primary-500 dark:border-gray-500 dark:bg-gray-600 dark:text-gray-100 dark:hover:bg-gray-500"
                   >
                     <span
                       className={`min-w-0 truncate ${garmentTypes.length === 0 ? 'text-gray-500 dark:text-gray-400' : ''}`}

@@ -1,9 +1,30 @@
-import { resolveStoreForPosBrand } from '@/lib/shopifyBrandMatch'
+import { normalizeBrandKey, resolveStoreForPosBrand } from '@/lib/shopifyBrandMatch'
 import type { ShopifyStoreRow } from '@/lib/shopifyStores'
 
 export type SizeChartBrandOption = {
   brand: string
   storeName: string
+}
+
+/** Map a POS Brand onto a catalog option (exact, then unique prefix). */
+export function matchBrandToCatalogOption(
+  brand: string,
+  options: Array<{ brand: string }>
+): string {
+  const trimmed = String(brand ?? '').trim()
+  if (!trimmed) return ''
+  const key = normalizeBrandKey(trimmed)
+  const exact = options.find((option) => normalizeBrandKey(option.brand) === key)
+  if (exact) return exact.brand
+  if (key.length >= 3) {
+    const prefix = options.filter((option) => {
+      const optionKey = normalizeBrandKey(option.brand)
+      if (optionKey.length < 3) return false
+      return optionKey.startsWith(key) || key.startsWith(optionKey)
+    })
+    if (prefix.length === 1) return prefix[0].brand
+  }
+  return trimmed
 }
 
 export async function fetchSizeChartBrandCatalog(): Promise<{

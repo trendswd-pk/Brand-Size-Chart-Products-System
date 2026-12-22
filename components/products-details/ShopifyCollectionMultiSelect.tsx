@@ -3,8 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, FolderInput, Loader2, RefreshCw, Search, X } from 'lucide-react'
 import FieldInfoIcon from '@/components/FieldInfoIcon'
-import ShopifyStorePickList from '@/components/shopify/ShopifyStorePickList'
-import { fetchConnectedShopifyStores } from '@/lib/connectedShopifyStoresClient'
+import { fetchSizeChartBrandCatalog, resolveStoreForSizeChartBrand } from '@/lib/sizeChartBrandOptions'
 import type { ShopifyStoreRow } from '@/lib/shopifyStores'
 import {
   fetchShopifyCollectionsForProductForm,
@@ -45,6 +44,8 @@ type ShopifyCollectionMultiSelectProps = {
    * Merged in front of loaded handles; does not block manual remove.
    */
   ensureHandles?: string[]
+  /** Brand selected on the product form. Collections load from the matching connected store. */
+  brand?: string
 }
 
 export default function ShopifyCollectionMultiSelect({
@@ -56,6 +57,7 @@ export default function ShopifyCollectionMultiSelect({
   productCollectionSources = [],
   excludeProductId = null,
   ensureHandles = [],
+  brand = '',
 }: ShopifyCollectionMultiSelectProps) {
   const [collections, setCollections] = useState<ShopifyCollectionOption[]>([])
   const [loading, setLoading] = useState(false)
@@ -71,11 +73,16 @@ export default function ShopifyCollectionMultiSelect({
   const [stores, setStores] = useState<ShopifyStoreRow[]>([])
   const [storesLoading, setStoresLoading] = useState(false)
   const [storesError, setStoresError] = useState('')
-  const [selectedStore, setSelectedStore] = useState<ShopifyStoreRow | null>(null)
   const loadMenuRef = useRef<HTMLDivElement>(null)
+  const selectedBrand = String(brand ?? '').trim()
+  const selectedStore = useMemo(
+    () => (selectedBrand ? resolveStoreForSizeChartBrand(selectedBrand, stores) : null),
+    [selectedBrand, stores]
+  )
 
+  const selectedStoreName = selectedStore ? selectedStore.shop_name || selectedStore.domain : ''
   const collectionsHelpText =
-    'Select a connected Shopify store, then pick collections from that store or use Load collection with the This page / Shopify tabs. On Create on Shopify, the product is added to these collections on the store you choose.'
+    'Select a Brand first, then pick collections from the matching store. Load collection uses that same Brand store for This page and Shopify. On Create on Shopify, the product is added to these collections on the matching store.'
 
   const selectedHandles = useMemo(() => parseCollectionHandles(value), [value])
   const selectedSet = useMemo(() => new Set(selectedHandles), [selectedHandles])
@@ -102,9 +109,9 @@ export default function ShopifyCollectionMultiSelect({
     let cancelled = false
     setStoresLoading(true)
     setStoresError('')
-    void fetchConnectedShopifyStores()
-      .then((rows) => {
-        if (!cancelled) setStores(rows)
+    void fetchSizeChartBrandCatalog()
+      .then((catalog) => {
+        if (!cancelled) setStores(catalog.stores)
       })
       .catch((err) => {
         if (!cancelled) {
@@ -121,9 +128,16 @@ export default function ShopifyCollectionMultiSelect({
   }, [open])
 
   useEffect(() => {
-    if (!open || !selectedStore) return
+    if (!open) return
+    if (!selectedStore) {
+      setCollections([])
+      setLoadedOnce(false)
+      setError(null)
+      setShopifyResults([])
+      return
+    }
     void loadCollections(selectedStore.id, true)
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- reload when the selected store changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reload when the Brand-matched store changes
   }, [open, selectedStore?.id])
 
   useEffect(() => {
@@ -134,12 +148,18 @@ export default function ShopifyCollectionMultiSelect({
       setShopifyResults([])
       setShopifyError(null)
       setShopifyLoading(false)
-      setSelectedStore(null)
       setCollections([])
       setLoadedOnce(false)
       setError(null)
     }
   }, [open])
+
+  useEffect(() => {
+    setLoadMenuOpen(false)
+    setLoadQuery('')
+    setShopifyResults([])
+    setShopifyError(null)
+  }, [selectedStore?.id])
 
   useEffect(() => {
     if (!loadMenuOpen) return
@@ -162,7 +182,7 @@ export default function ShopifyCollectionMultiSelect({
     }
     if (!selectedStore) {
       setShopifyResults([])
-      setShopifyError('Select a connected Shopify store first.')
+      setShopifyError('Select a Brand first.')
       setShopifyLoading(false)
       return
     }
@@ -199,12 +219,17 @@ export default function ShopifyCollectionMultiSelect({
     }
   }, [loadMenuOpen, loadSourceTab, loadQuery, selectedStore])
 
+  const storeHandleSet = useMemo(() => new Set(collections.map((row) => row.handle)), [collections])
+
   const loadSources = useMemo(() => {
     const exclude = String(excludeProductId ?? '').trim()
+    if (!selectedStore || !loadedOnce) return []
     return productCollectionSources
       .filter((row) => {
         if (exclude && row.id === exclude) return false
-        return parseCollectionHandles(row.collection_handles).length > 0
+        const handles = parseCollectionHandles(row.collection_handles)
+        if (handles.length === 0) return false
+        return handles.every((handle) => storeHandleSet.has(handle))
       })
       .slice()
       .sort((a, b) => {
@@ -214,7 +239,7 @@ export default function ShopifyCollectionMultiSelect({
         // Stable fallback: keep page list order (already newest-first from fetch).
         return 0
       })
-  }, [productCollectionSources, excludeProductId])
+  }, [productCollectionSources, excludeProductId, selectedStore, loadedOnce, storeHandleSet])
 
   const filteredLoadSources = useMemo(() => {
     const q = loadQuery.trim().toLowerCase()
@@ -304,46 +329,6 @@ export default function ShopifyCollectionMultiSelect({
           onChange={() => undefined}
         />
       ) : null}
-      <div className="space-y-2 rounded-md border border-gray-200 bg-gray-50/70 p-3 dark:border-gray-600 dark:bg-gray-800/40">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm font-medium text-gray-700 dark:text-gray-300">Shopify store</p>
-          {selectedStore ? (
-            <button
-              type="button"
-              disabled={disabled}
-              onClick={() => {
-                setSelectedStore(null)
-                setCollections([])
-                setLoadedOnce(false)
-                setError(null)
-                setShopifyResults([])
-              }}
-              className="text-xs font-medium text-primary-700 hover:underline disabled:opacity-50 dark:text-primary-300"
-            >
-              Change store
-            </button>
-          ) : null}
-        </div>
-        {selectedStore ? (
-          <p className="text-sm text-gray-700 dark:text-gray-200">
-            <span className="font-medium">{selectedStore.shop_name || selectedStore.domain}</span>
-            <span className="ml-2 text-xs text-gray-500 dark:text-gray-400">{selectedStore.domain}</span>
-          </p>
-        ) : (
-          <>
-            <p className="text-xs text-gray-500 dark:text-gray-400">
-              Select the connected store whose collections should be loaded.
-            </p>
-            <ShopifyStorePickList
-              stores={stores}
-              loading={storesLoading}
-              error={storesError}
-              disabled={disabled}
-              onPick={(store) => setSelectedStore(store)}
-            />
-          </>
-        )}
-      </div>
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div className="flex min-w-0 items-center gap-1.5">
           <label
@@ -353,9 +338,10 @@ export default function ShopifyCollectionMultiSelect({
             Shopify Collections{required ? <span className="text-red-500"> *</span> : null}
           </label>
           <FieldInfoIcon ariaLabel="Shopify Collections help" title={collectionsHelpText}>
-            Select a connected Shopify store, then pick collections from that store or use{' '}
-            <strong>Load collection</strong> with the <strong>This page</strong> / <strong>Shopify</strong> tabs. On
-            Create on Shopify, the product is added to these collections on the store you choose.
+            Select a Brand first, then pick collections from the matching store.{' '}
+            <strong>Load collection</strong> uses that same Brand store for the <strong>This page</strong> /{' '}
+            <strong>Shopify</strong> tabs. On Create on Shopify, the product is added to these collections on the
+            matching store.
           </FieldInfoIcon>
         </div>
         <div className="flex flex-wrap items-center justify-end gap-1.5">
@@ -363,9 +349,13 @@ export default function ShopifyCollectionMultiSelect({
             <button
               type="button"
               onClick={() => setLoadMenuOpen((prev) => !prev)}
-              disabled={disabled}
+              disabled={disabled || !selectedStore}
               className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-primary-700 hover:bg-primary-50 focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:text-primary-300 dark:hover:bg-primary-900/30"
-              title="Copy collections from another product on this page or search Shopify"
+              title={
+                selectedStore
+                  ? `Copy collections from ${selectedStoreName} products on this page or search that store`
+                  : 'Select a Brand first'
+              }
             >
               <FolderInput className="h-3.5 w-3.5" aria-hidden />
               Load collection
@@ -373,6 +363,12 @@ export default function ShopifyCollectionMultiSelect({
             {loadMenuOpen ? (
               <div className="absolute right-0 z-20 mt-1 w-[min(22rem,calc(100vw-3rem))] overflow-hidden rounded-md border border-gray-200 bg-white shadow-lg dark:border-gray-600 dark:bg-gray-800">
                 <div className="border-b border-gray-200 px-2.5 py-2 dark:border-gray-600">
+                  {selectedStore ? (
+                    <p className="mb-1.5 truncate text-[11px] font-medium text-gray-600 dark:text-gray-300">
+                      {selectedBrand}
+                      {selectedStoreName ? ` · ${selectedStoreName}` : ''}
+                    </p>
+                  ) : null}
                   <div
                     className="mb-1.5 grid grid-cols-2 gap-1 rounded-md bg-gray-100 p-0.5 dark:bg-gray-700/80"
                     role="tablist"
@@ -419,7 +415,9 @@ export default function ShopifyCollectionMultiSelect({
                       onChange={(e) => setLoadQuery(e.target.value)}
                       placeholder={
                         loadSourceTab === 'shopify'
-                          ? 'Search Shopify products…'
+                          ? selectedStoreName
+                            ? `Search ${selectedStoreName} products…`
+                            : 'Search Shopify products…'
                           : 'Search title or item code…'
                       }
                       className="min-w-0 flex-1 bg-transparent text-xs text-gray-900 placeholder:text-gray-400 focus:outline-none dark:text-gray-100"
@@ -430,10 +428,19 @@ export default function ShopifyCollectionMultiSelect({
                 <div className="max-h-72 overflow-y-auto overscroll-contain">
                   {loadSourceTab === 'page' ? (
                     <ul className="py-1" role="tabpanel">
-                      {filteredLoadSources.length === 0 ? (
+                      {!selectedStore ? (
+                        <li className="px-3 py-3 text-center text-xs text-gray-500 dark:text-gray-400">
+                          Select a Brand first.
+                        </li>
+                      ) : loading && !loadedOnce ? (
+                        <li className="flex items-center justify-center gap-2 px-3 py-4 text-xs text-gray-500 dark:text-gray-400">
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                          Loading {selectedStoreName || 'store'} collections…
+                        </li>
+                      ) : filteredLoadSources.length === 0 ? (
                         <li className="px-3 py-3 text-center text-xs text-gray-500 dark:text-gray-400">
                           {loadSources.length === 0
-                            ? 'No products on this page have collections yet.'
+                            ? `No products on this page have ${selectedStoreName || 'this store'} collections yet.`
                             : 'No matching products on this page.'}
                         </li>
                       ) : (
@@ -465,9 +472,13 @@ export default function ShopifyCollectionMultiSelect({
                     </ul>
                   ) : (
                     <ul className="py-1" role="tabpanel">
-                      {!shopifySearchReady ? (
+                      {!selectedStore ? (
                         <li className="px-3 py-3 text-center text-xs text-gray-500 dark:text-gray-400">
-                          Type at least 2 characters to search Shopify products.
+                          Select a Brand first.
+                        </li>
+                      ) : !shopifySearchReady ? (
+                        <li className="px-3 py-3 text-center text-xs text-gray-500 dark:text-gray-400">
+                          Type at least 2 characters to search {selectedStoreName || 'Shopify'} products.
                         </li>
                       ) : shopifyLoading ? (
                         <li className="flex items-center justify-center gap-2 px-3 py-4 text-xs text-gray-500 dark:text-gray-400">
@@ -590,9 +601,20 @@ export default function ShopifyCollectionMultiSelect({
           aria-multiselectable="true"
           aria-label="Shopify collections"
         >
-          {!selectedStore ? (
+          {!selectedBrand ? (
             <div className="px-3 py-8 text-center text-sm text-gray-500 dark:text-gray-400">
-              Select a connected Shopify store to load collections.
+              Select a Brand to load collections.
+            </div>
+          ) : storesLoading ? (
+            <div className="flex items-center justify-center gap-2 px-3 py-8 text-sm text-gray-500 dark:text-gray-400">
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+              Matching Brand to a connected store…
+            </div>
+          ) : storesError ? (
+            <div className="px-3 py-8 text-center text-sm text-red-600 dark:text-red-400">{storesError}</div>
+          ) : !selectedStore ? (
+            <div className="px-3 py-8 text-center text-sm text-gray-500 dark:text-gray-400">
+              Brand "{selectedBrand}" does not uniquely match a connected Shopify store.
             </div>
           ) : loading && collections.length === 0 ? (
             <div className="flex items-center justify-center gap-2 px-3 py-8 text-sm text-gray-500 dark:text-gray-400">

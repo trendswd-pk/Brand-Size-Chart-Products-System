@@ -11,6 +11,14 @@ All notable changes to Trends WD Size Chart System are documented here.
 ### Changed
 - Women Size Chart and Kids Size Chart **Update at Shopify** uses the chart **Brand** to pick the matching connected store. The store picker is no longer shown on these pages.
 - Existing Women and Kids size charts are set to Brand **SHAPOSH** by `database/migrations/2026-12-22-size-charts-brand.sql`.
+- Products Details add/edit form: Details tab layout is **Brand** then **Item Code**, **Title** then **Category**, then **Status**, **Stuff**, and **Type** on one row. Brand is shown as a required dropdown for setup.
+- Products Details add/edit form: Shopify Collections load from the store that matches the selected **Brand**. The connected store list is no longer shown on this form.
+- Products Details add/edit form: Details, Description, and Variants inputs and dropdowns now share the same control height.
+- Products Details add/edit form: Brand / Item Code, Title / Category, and Variant Grams / Size Chart rows now share the same label-row height, control height, and dropdown line height so paired fields line up.
+- Products Details add/edit form: selecting an **Item Code** (POS Stock Name) fills **Brand** from that POS Stock row and selects the matching Brand dropdown option. Brand can still be changed afterward.
+- Products Details add/edit form: **Size Chart** lists charts for the selected **Brand** and auto-selects the chart whose article code matches the **Item Code** in that Brand.
+- Products Details add/edit form: **Load collection** uses the store that matches the selected **Brand**. This page lists only products whose collections exist on that store, and the Shopify tab searches that store.
+- Add and edit forms across Products Details, Size Chart, POS Stock, STR Stock, Settings, Profile, and Login now use a consistent input and dropdown height. Size Chart measurement cells stay compact for table entry.
 
 ## [1.2.0] — 2026-12-22
 
