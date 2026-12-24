@@ -2,6 +2,47 @@
 
 All notable changes to Trends WD Size Chart System are documented here.
 
+## [1.4.0] — 2026-12-24
+
+### Added
+- Products Details: **Download Laam file** builds an Octain / Laam Excel or CSV from the official Women and Kids templates. Choose Women or Kids, SHAPOSH or SUBRANG, store, and size chart, then download. Files are not pushed to Laam.
+- Laam export fills product and variant columns from Products Details and POS Stock Brand. Shaposh and Sub Rang brand, store, and size-chart IDs stay on the template lists. Default size charts are **Kurta Set** for Women and **Kids_Size_Chart** for Kids.
+- Products Details row **Export** opens a popup for that product.
+- Products Details **Export** popup lists each product color below a divider. **Shopify · color name** downloads that color as its own Shopify CSV. **Laam · color name** downloads that color as its own Laam Excel or CSV. The color name is shown on the download and in the file name.
+
+### Changed
+- Products Details row **Export** popup now shows only the Shopify store and Laam brand that match the product POS Brand. The full product can be downloaded from those two buttons.
+- Laam export for one product now opens a review form with every file field, including dropdowns, variant rows, and Images. Correct any mismatch, then download the Excel or CSV.
+- Laam review form: missing required fields show a red border. Download stays highlighted and does not start until those fields are complete, including Images, fabric details, and variant barcode.
+- Laam review form: **Drop** stays optional. The Octane Drop list for Shaposh is empty, so an empty Drop does not block download.
+- Laam review form: **Drop** is hidden. The downloaded file still includes an empty Drop column.
+- Laam review form: dropdowns that still show **Not set** also get a red border, including Color Type Detail and Shirt Fabrics Detail when those lists have options. Download stays blocked until those values are selected.
+- Laam review form: when Images is empty, the form fills one dummy URL from the matching brand website logo. SHAPOSH uses the Sha Posh logo, and SUBRANG uses the Sub Rang logo. One image URL is enough for this dummy download.
+- Laam searchable dropdowns: after typing a search, use the up and down arrow keys and Enter to select an option from the keyboard.
+- Products Details downloads now save with the product title as the file name. Color exports save as **title | color**.
+- Download Laam file: Women exports now default the **Size chart** to **Kurta Set** for both SHAPOSH and SUBRANG. The dropdown can still be changed before download. Kids stays on **Kids_Size_Chart**.
+- Download Laam file: **Handling days** now defaults to **6**, and **Sell ahead** now defaults to **1**. Both values can still be changed before download.
+
+### Fixed
+- Products Details **Export** popup: **Shopify · color name** buttons now keep readable text in dark mode.
+- Download Laam file: the **Size chart** list now opens above the popup as a searchable menu, so the full template list can be scrolled and selected.
+- Laam export now reads fabric detail names such as **Crinkle Chiffon** and fills both the fabric and the matching detail column.
+- Laam Excel export no longer leaves the template **Category** value on unused rows. Category stays only on the exported product rows.
+- Laam Excel export now clears unused template rows below the exported product rows, including leftover ID formulas. Those extra rows were making Laam treat blank rows as incomplete products.
+- Laam Excel export now removes every row after the last product title row. Empty LAAM SKU and Barcode cells left on those unused rows were still being counted, which made Laam return **Fill all required fields**.
+- Laam Excel export now also limits dropdown validation ranges to the last exported product row. Ranges that still reached row 1001 made spreadsheet apps restore the unused rows after the file was opened.
+- Laam Excel export now clears every unused cell below the last product row across all columns, the same way Delete or Backspace empties those cells. Blank cells such as Drop stay fully empty, and ID formula cells keep their calculated values.
+- Laam review form no longer fills one dummy brand-logo URL. **Images** stays highlighted until at least 3 different image URLs are entered, matching the Laam upload rule.
+- Laam review form: when Images is empty, the form fills the matching brand website logo URL 3 times as a temporary Images value. SHAPOSH uses the Sha Posh logo, and SUBRANG uses the Sub Rang logo.
+- Laam review form: **Images** now fetches every image URL from the matching Shopify store when that product handle exists. The Images box shows the product title and image titles. If the Shopify product is missing, the dummy brand image URLs stay.
+- Laam review form: **Images** has a **Check Shopify** button. The button checks the matching store and fills the image URL box when that product is on Shopify. The image thumbnail grid is removed.
+- Laam review form: dummy **Images** now use 3 different URLs from the matching brand website. Laam counts the same URL only once, so repeating one logo URL is not enough. If Shopify returns fewer than 3 images, dummy brand URLs fill the remaining slots.
+- Laam review form: fields that this product does not need stay hidden, such as **Dupatta Fabrics** on a **2 Piece - Top & Bottom** product. Required fields for that product stay visible, including fabric and color details when those lists have options. Changing **Number of Pieces** shows the matching fields again.
+- Laam review form and download: each **Images** URL now ends with a comma so the next URL stays separate.
+- Laam export **Price** now uses each SKU’s compare-at price (Retail Price). Sale Price is no longer written into the Laam Price column.
+- Kids Laam export now maps product sizes to Laam Kids sizes: **20** to **2-3Y**, **22** to **4-5Y**, **24** to **5-6Y**, **26** to **6-7Y**, **28** to **8-9Y**, **30** to **9-10Y**, **32** to **10-11Y**, **34** to **12-13Y**, **36** to **13-14Y**, **38** to **14-15Y**, and **40** to **16-17Y**.
+- Laam export of a Women or Kids product with more than one color now writes each color as its own Laam product. Each color keeps its own **Product Title**, **Color Type**, and size rows, so a full-file download no longer puts every size under the first color. The review form shows **Color Type** and **Color Type Detail** for each color. Per-color downloads stay one color.
+
 ## [1.3.0] — 2026-12-22
 
 ### Added

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronLeft, ChevronRight, CheckCircle2, Copy, Eye, Filter, ListChecks, Loader2, MoreVertical, Pencil, Plus, ShoppingBag, Store, Tag, Trash2, Download } from 'lucide-react'
+import { ChevronLeft, ChevronRight, CheckCircle2, Copy, Eye, Filter, FileSpreadsheet, ListChecks, Loader2, MoreVertical, Pencil, Plus, ShoppingBag, Store, Tag, Trash2, Download } from 'lucide-react'
 import { ShipmentsSearchField } from '@/components/ShipmentsSearchField'
 import { useAuth } from '@/context/AuthContext'
 import { useSizeVariants } from '@/context/SizeVariantsContext'
@@ -12,6 +12,8 @@ import ProductEntryForm, {
 import ProductDetailModal from '@/components/products-details/ProductDetailModal'
 import ProductStatusModal from '@/components/products-details/ProductStatusModal'
 import { formatDisplayDate } from '@/lib/dateFormat'
+import ProductExportModal from '@/components/products-details/ProductExportModal'
+import LaamExportModal from '@/components/products-details/LaamExportModal'
 import {
   createProductDetail,
   deleteProductDetail,
@@ -26,7 +28,7 @@ import {
   type ProductDetailInput,
   type ProductStatus,
 } from '@/lib/productDetails'
-import { downloadProductShopifyCsv, downloadProductsShopifyCsv } from '@/lib/productShopifyExport'
+import { downloadProductsShopifyCsv } from '@/lib/productShopifyExport'
 import { createProductOnShopify, type CreateProductOnShopifyResult } from '@/lib/productShopify'
 import ShopifyStorePickList from '@/components/products-details/ShopifyStorePickList'
 import type { ShopifyStoreRow } from '@/lib/shopifyStores'
@@ -328,7 +330,8 @@ export default function ProductsDetailsPageClient() {
   const [detailProduct, setDetailProduct] = useState<ProductDetail | null>(null)
   const [selectionMode, setSelectionMode] = useState(false)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set())
-
+  const [laamExportOpen, setLaamExportOpen] = useState(false)
+  const [exportProduct, setExportProduct] = useState<ProductDetail | null>(null)
   const [actionRowId, setActionRowId] = useState<string | null>(null)
   const [actionDropdownPos, setActionDropdownPos] = useState<{ top: number; left: number } | null>(null)
   const [creatingOnShopifyRowId, setCreatingOnShopifyRowId] = useState<string | null>(null)
@@ -939,6 +942,20 @@ export default function ProductsDetailsPageClient() {
             >
               <Download className="h-4 w-4" aria-hidden />
             </button>
+            <button
+              type="button"
+              onClick={() => setLaamExportOpen(true)}
+              disabled={loading || productsForToolbarExport.length === 0}
+              className="inline-flex box-border h-10 w-10 shrink-0 items-center justify-center rounded-md border border-gray-300 bg-white text-gray-700 shadow-sm transition-colors hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 dark:hover:bg-gray-600"
+              aria-label={
+                selectedIds.size > 0
+                  ? `Download Laam file for ${selectedIds.size} selected products`
+                  : 'Download Laam file for the current list'
+              }
+              title="Download Laam file"
+            >
+              <FileSpreadsheet className="h-4 w-4" aria-hidden />
+            </button>
             {loading ? (
               <span className="inline-flex h-10 w-10 items-center justify-center rounded-md bg-primary-50 text-primary-700 dark:bg-primary-900/30 dark:text-primary-300">
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
@@ -1036,6 +1053,20 @@ export default function ProductsDetailsPageClient() {
               }
             >
               <Download className="h-4 w-4" aria-hidden />
+            </button>
+            <button
+              type="button"
+              onClick={() => setLaamExportOpen(true)}
+              disabled={loading || productsForToolbarExport.length === 0}
+              className="inline-flex box-border h-10 w-10 shrink-0 items-center justify-center rounded-md border border-gray-300 bg-white text-gray-700 shadow-sm transition-colors hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 dark:hover:bg-gray-600"
+              aria-label={
+                selectedIds.size > 0
+                  ? `Download Laam file for ${selectedIds.size} selected products`
+                  : 'Download Laam file for the current list'
+              }
+              title="Download Laam file"
+            >
+              <FileSpreadsheet className="h-4 w-4" aria-hidden />
             </button>
             {loading ? (
               <span className="inline-flex h-10 items-center gap-1.5 rounded-md bg-primary-50 px-2.5 text-sm font-medium text-primary-700 dark:bg-primary-900/30 dark:text-primary-300">
@@ -1557,7 +1588,7 @@ export default function ProductsDetailsPageClient() {
                       type="button"
                       onClick={() => {
                         closeActionDropdown()
-                        downloadProductShopifyCsv(row)
+                        setExportProduct(row)
                       }}
                       className="flex w-full items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700"
                     >
@@ -1905,6 +1936,15 @@ export default function ProductsDetailsPageClient() {
           </div>
         </div>
       ) : null}
+
+      <LaamExportModal
+        open={laamExportOpen}
+        productIds={productsForToolbarExport.map((row) => row.id)}
+        selectedCount={selectedIds.size}
+        onClose={() => setLaamExportOpen(false)}
+      />
+
+      <ProductExportModal product={exportProduct} onClose={() => setExportProduct(null)} />
 
       {deleteTarget ? (
         <div className={formModalOverlayClass} role="dialog" aria-modal="true">

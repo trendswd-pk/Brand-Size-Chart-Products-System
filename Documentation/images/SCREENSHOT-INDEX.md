@@ -9,7 +9,7 @@
 |---|------|-------|------|-------|
 | 1 | 01-login.png | `/login` | Demo Mode login with account cards |  |
 | 2 | 02-dashboard.png | `/` | Dashboard overview with product and size chart stats |  |
-| 3 | 03-products-details.png | `/products-details` | Products Details list with seeded rows |  |
+| 3 | 03-products-details.png | `/products-details` | Products Details list with seeded rows | Production toolbar includes Download Laam file. Row Export shows only the brand-matched Shopify store and Laam brand, plus per-color Shopify and Laam downloads; screenshot recapture waits for Demo Mode |
 | 4 | 04-products-filters.png | `/products-details` | Products filter panel |  |
 | 5 | 05-women-size-chart.png | `/women-size-chart` | Women Size Chart list | Production list now includes Brand; screenshot recapture waits for Demo Mode |
 | 6 | 06-kids-size-chart.png | `/kids-size-chart` | Kids Size Chart list | Production list now includes Brand; screenshot recapture waits for Demo Mode |

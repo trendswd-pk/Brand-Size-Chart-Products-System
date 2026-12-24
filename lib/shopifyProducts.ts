@@ -230,3 +230,129 @@ export async function fetchShopifyProductsWithCollections(
 
   return out
 }
+
+export type ShopifyProductImage = {
+  url: string
+  title: string
+}
+
+export type ShopifyProductImages = {
+  title: string
+  handle: string
+  images: ShopifyProductImage[]
+}
+
+const PRODUCT_IMAGES_BY_HANDLE_QUERY = `
+  query ShopifyProductImagesByHandle($handle: String!) {
+    productByHandle(handle: $handle) {
+      title
+      handle
+      images(first: 50) {
+        edges {
+          node {
+            url
+            altText
+          }
+        }
+      }
+    }
+  }
+`
+
+const PRODUCT_IMAGES_BY_SKU_QUERY = `
+  query ShopifyProductImagesBySku($query: String!) {
+    productVariants(first: 20, query: $query) {
+      edges {
+        node {
+          sku
+          product {
+            title
+            handle
+            images(first: 50) {
+              edges {
+                node {
+                  url
+                  altText
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+`
+
+type ShopifyImageNode = {
+  url?: string | null
+  altText?: string | null
+}
+
+type ShopifyProductImagesNode = {
+  title?: string | null
+  handle?: string | null
+  images?: {
+    edges?: Array<{ node?: ShopifyImageNode | null } | null> | null
+  } | null
+}
+
+function mapShopifyProductImages(node: ShopifyProductImagesNode | null | undefined): ShopifyProductImages | null {
+  const handle = String(node?.handle ?? '').trim()
+  const title = String(node?.title ?? '').trim()
+  if (!handle) return null
+  const images: ShopifyProductImage[] = []
+  const seen = new Set<string>()
+  for (const edge of node?.images?.edges ?? []) {
+    const url = String(edge?.node?.url ?? '').trim()
+    if (!url || seen.has(url)) continue
+    seen.add(url)
+    const alt = String(edge?.node?.altText ?? '').trim()
+    images.push({
+      url,
+      title: alt || `${title || handle} ${images.length + 1}`,
+    })
+  }
+  return { title: title || handle, handle, images }
+}
+
+/** Load every image for the Shopify product that uses this handle. */
+export async function fetchShopifyProductImagesByHandle(handle: string): Promise<ShopifyProductImages | null> {
+  const needle = handle.trim()
+  if (!needle) return null
+  const data = await runShopifyGraphql<{ productByHandle?: ShopifyProductImagesNode | null }>(
+    PRODUCT_IMAGES_BY_HANDLE_QUERY,
+    { handle: needle }
+  )
+  return mapShopifyProductImages(data.productByHandle)
+}
+
+/** Fallback when the live Shopify handle differs: match variants whose SKU starts with the Item Code. */
+export async function fetchShopifyProductImagesByItemCode(itemCode: string): Promise<ShopifyProductImages | null> {
+  const needle = itemCode.trim()
+  if (!needle) return null
+  const escaped = needle.replace(/"/g, '\\"')
+  const data = await runShopifyGraphql<{
+    productVariants?: {
+      edges?: Array<{
+        node?: {
+          sku?: string | null
+          product?: ShopifyProductImagesNode | null
+        } | null
+      } | null>
+    } | null
+  }>(PRODUCT_IMAGES_BY_SKU_QUERY, { query: `sku:${escaped}*` })
+
+  const matches = new Map<string, ShopifyProductImagesNode>()
+  for (const edge of data.productVariants?.edges ?? []) {
+    const sku = String(edge?.node?.sku ?? '').trim()
+    const product = edge?.node?.product
+    const handle = String(product?.handle ?? '').trim()
+    if (!sku || !handle) continue
+    if (sku.toLowerCase() !== needle.toLowerCase() && !sku.toLowerCase().startsWith(`${needle.toLowerCase()}-`)) {
+      continue
+    }
+    matches.set(handle, product ?? {})
+  }
+  if (matches.size !== 1) return null
+  return mapShopifyProductImages([...matches.values()][0])
+}

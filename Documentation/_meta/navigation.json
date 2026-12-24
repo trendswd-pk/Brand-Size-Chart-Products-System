@@ -1,8 +1,8 @@
 {
   "site": "Trends WD Size Chart System Documentation",
   "base_url": "https://trendswd.com/projects/Brand-Size-Chart-Products-System/doc",
-  "version": "1.3.0",
-  "version_date": "2026-12-22",
+  "version": "1.4.0",
+  "version_date": "2026-12-24",
   "navigation": [
     { "title": "Home", "path": "/docs", "file": "index.md" },
     {

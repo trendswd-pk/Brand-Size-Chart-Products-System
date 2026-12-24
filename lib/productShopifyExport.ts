@@ -1,4 +1,5 @@
 import { parseCollectionHandles, type ProductDetail } from '@/lib/productDetails'
+import { productDownloadFilename, productScopedToColor } from '@/lib/productColorExport'
 import type { ProductVariantRow } from '@/lib/productVariants'
 
 const SHOPIFY_EXPORT_VENDOR = 'Trends WD'
@@ -252,13 +253,15 @@ export function productsToShopifyCsv(products: ProductDetail[]): string {
   return outLines.join('\n')
 }
 
-export function downloadProductShopifyCsv(product: ProductDetail): void {
-  const csv = `\uFEFF${productToShopifyCsv(product)}`
+export function downloadProductShopifyCsv(product: ProductDetail, color?: string): void {
+  const scoped = color ? productScopedToColor(product, color) : product
+  if (!scoped) return
+  const csv = `\uFEFF${productToShopifyCsv(scoped)}`
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
-  link.download = `${productToShopifyHandle(product.title, product.item_code)}-shopify.csv`
+  link.download = productDownloadFilename(product.title, 'csv', color)
   document.body.appendChild(link)
   link.click()
   link.remove()

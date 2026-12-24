@@ -1,0 +1,8503 @@
+{
+  "category": "Women",
+  "sheetName": "Women-Kurta Set",
+  "templateFile": "women-kurta-set.xlsx",
+  "categoryName": "Women-Kurta Set",
+  "categoryNodeId": 181,
+  "maxRows": 1000,
+  "brands": [
+    {
+      "name": "Sub Rang",
+      "id": 8372
+    },
+    {
+      "name": "Shaposh",
+      "id": 7930
+    }
+  ],
+  "stores": {
+    "subrang": [
+      {
+        "name": "LAAM Marketplace",
+        "id": 121
+      },
+      {
+        "name": "Sub Rang",
+        "id": 1809
+      }
+    ],
+    "shaposh": [
+      {
+        "name": "LAAM Marketplace",
+        "id": 121
+      },
+      {
+        "name": "Shaposh",
+        "id": 1735
+      }
+    ]
+  },
+  "cod": [
+    {
+      "name": "Yes",
+      "id": 1
+    },
+    {
+      "name": "No",
+      "id": 0
+    }
+  ],
+  "variantTypes": [
+    {
+      "name": "Dupatta",
+      "id": 3
+    },
+    {
+      "name": "Bottom",
+      "id": 6
+    },
+    {
+      "name": "Add-Ons",
+      "id": 4
+    },
+    {
+      "name": "Size",
+      "id": 1
+    },
+    {
+      "name": "Shoe Size",
+      "id": 9
+    },
+    {
+      "name": "Western Size",
+      "id": 10
+    },
+    {
+      "name": "Inner",
+      "id": 2
+    },
+    {
+      "name": "Fitting Type",
+      "id": 12
+    },
+    {
+      "name": "Quantity",
+      "id": 13
+    },
+    {
+      "name": "Accessories",
+      "id": 11
+    },
+    {
+      "name": "Color",
+      "id": 1014
+    },
+    {
+      "name": "Mens Size",
+      "id": 8
+    },
+    {
+      "name": "Stitching Type",
+      "id": 5
+    },
+    {
+      "name": "Quantity ML",
+      "id": 15
+    },
+    {
+      "name": "Quantity Grams",
+      "id": 16
+    },
+    {
+      "name": "Kids Size",
+      "id": 7
+    }
+  ],
+  "sizeValues": [
+    {
+      "name": "Regular Size",
+      "id": 1
+    },
+    {
+      "name": "XXS",
+      "id": 2
+    },
+    {
+      "name": "XS",
+      "id": 3
+    },
+    {
+      "name": "S",
+      "id": 4
+    },
+    {
+      "name": "S/M",
+      "id": 5
+    },
+    {
+      "name": "M",
+      "id": 6
+    },
+    {
+      "name": "M/L",
+      "id": 7
+    },
+    {
+      "name": "L",
+      "id": 8
+    },
+    {
+      "name": "XL",
+      "id": 9
+    },
+    {
+      "name": "XXL",
+      "id": 10
+    },
+    {
+      "name": "XXXL",
+      "id": 11
+    },
+    {
+      "name": "Unstitched",
+      "id": 12
+    },
+    {
+      "name": "Custom Size",
+      "id": 13
+    },
+    {
+      "name": "Standard Size",
+      "id": 14
+    },
+    {
+      "name": "XXXXL",
+      "id": 15
+    },
+    {
+      "name": "SET",
+      "id": 16
+    },
+    {
+      "name": "Free Size",
+      "id": 17
+    },
+    {
+      "name": "L/XL",
+      "id": 18
+    },
+    {
+      "name": "XL/XXL",
+      "id": 19
+    },
+    {
+      "name": "XS/S",
+      "id": 20
+    },
+    {
+      "name": "28A",
+      "id": 21
+    },
+    {
+      "name": "28B",
+      "id": 22
+    },
+    {
+      "name": "28C",
+      "id": 23
+    },
+    {
+      "name": "28D",
+      "id": 24
+    },
+    {
+      "name": "28DD",
+      "id": 25
+    },
+    {
+      "name": "28E",
+      "id": 26
+    },
+    {
+      "name": "30A",
+      "id": 27
+    },
+    {
+      "name": "30B",
+      "id": 28
+    },
+    {
+      "name": "30C",
+      "id": 29
+    },
+    {
+      "name": "30D",
+      "id": 30
+    },
+    {
+      "name": "30DD",
+      "id": 31
+    },
+    {
+      "name": "30E",
+      "id": 32
+    },
+    {
+      "name": "32A",
+      "id": 33
+    },
+    {
+      "name": "32B",
+      "id": 34
+    },
+    {
+      "name": "32C",
+      "id": 35
+    },
+    {
+      "name": "32D",
+      "id": 36
+    },
+    {
+      "name": "32DD",
+      "id": 37
+    },
+    {
+      "name": "32E",
+      "id": 38
+    },
+    {
+      "name": "34A",
+      "id": 39
+    },
+    {
+      "name": "34B",
+      "id": 40
+    },
+    {
+      "name": "34C",
+      "id": 41
+    },
+    {
+      "name": "34D",
+      "id": 42
+    },
+    {
+      "name": "34DD",
+      "id": 43
+    },
+    {
+      "name": "34E",
+      "id": 44
+    },
+    {
+      "name": "36A",
+      "id": 45
+    },
+    {
+      "name": "36B",
+      "id": 46
+    },
+    {
+      "name": "36C",
+      "id": 47
+    },
+    {
+      "name": "36D",
+      "id": 48
+    },
+    {
+      "name": "36DD",
+      "id": 49
+    },
+    {
+      "name": "36E",
+      "id": 50
+    },
+    {
+      "name": "38A",
+      "id": 51
+    },
+    {
+      "name": "38B",
+      "id": 52
+    },
+    {
+      "name": "38C",
+      "id": 53
+    },
+    {
+      "name": "38D",
+      "id": 54
+    },
+    {
+      "name": "38DD",
+      "id": 55
+    },
+    {
+      "name": "38E",
+      "id": 56
+    },
+    {
+      "name": "40A",
+      "id": 57
+    },
+    {
+      "name": "40B",
+      "id": 58
+    },
+    {
+      "name": "40C",
+      "id": 59
+    },
+    {
+      "name": "40D",
+      "id": 60
+    },
+    {
+      "name": "40DD",
+      "id": 61
+    },
+    {
+      "name": "40E",
+      "id": 62
+    },
+    {
+      "name": "42A",
+      "id": 63
+    },
+    {
+      "name": "42B",
+      "id": 64
+    },
+    {
+      "name": "42C",
+      "id": 65
+    },
+    {
+      "name": "42D",
+      "id": 66
+    },
+    {
+      "name": "42DD",
+      "id": 67
+    },
+    {
+      "name": "42E",
+      "id": 68
+    },
+    {
+      "name": "44A",
+      "id": 69
+    },
+    {
+      "name": "44B",
+      "id": 70
+    },
+    {
+      "name": "44C",
+      "id": 71
+    },
+    {
+      "name": "44D",
+      "id": 72
+    },
+    {
+      "name": "44DD",
+      "id": 73
+    },
+    {
+      "name": "44E",
+      "id": 74
+    },
+    {
+      "name": "28",
+      "id": 75
+    },
+    {
+      "name": "30",
+      "id": 76
+    },
+    {
+      "name": "32",
+      "id": 77
+    },
+    {
+      "name": "34",
+      "id": 78
+    },
+    {
+      "name": "36",
+      "id": 79
+    },
+    {
+      "name": "38",
+      "id": 80
+    },
+    {
+      "name": "40",
+      "id": 81
+    },
+    {
+      "name": "42",
+      "id": 82
+    },
+    {
+      "name": "44",
+      "id": 83
+    }
+  ],
+  "kidsSizeValues": [
+    {
+      "name": "Newborn",
+      "id": 1
+    },
+    {
+      "name": "0M",
+      "id": 2
+    },
+    {
+      "name": "0-1Y",
+      "id": 3
+    },
+    {
+      "name": "0-3M",
+      "id": 4
+    },
+    {
+      "name": "0-6M",
+      "id": 5
+    },
+    {
+      "name": "1M",
+      "id": 6
+    },
+    {
+      "name": "2M",
+      "id": 7
+    },
+    {
+      "name": "3M",
+      "id": 8
+    },
+    {
+      "name": "3-6M",
+      "id": 9
+    },
+    {
+      "name": "4M",
+      "id": 10
+    },
+    {
+      "name": "5M",
+      "id": 11
+    },
+    {
+      "name": "6M",
+      "id": 12
+    },
+    {
+      "name": "6-9M",
+      "id": 13
+    },
+    {
+      "name": "6-12M",
+      "id": 14
+    },
+    {
+      "name": "7M",
+      "id": 15
+    },
+    {
+      "name": "8M",
+      "id": 16
+    },
+    {
+      "name": "9M",
+      "id": 17
+    },
+    {
+      "name": "9-12M",
+      "id": 18
+    },
+    {
+      "name": "10M",
+      "id": 19
+    },
+    {
+      "name": "11M",
+      "id": 20
+    },
+    {
+      "name": "12M",
+      "id": 21
+    },
+    {
+      "name": "12-15M",
+      "id": 22
+    },
+    {
+      "name": "12-18M",
+      "id": 23
+    },
+    {
+      "name": "13M",
+      "id": 24
+    },
+    {
+      "name": "14M",
+      "id": 25
+    },
+    {
+      "name": "15M",
+      "id": 26
+    },
+    {
+      "name": "15-18M",
+      "id": 27
+    },
+    {
+      "name": "16M",
+      "id": 28
+    },
+    {
+      "name": "17M",
+      "id": 29
+    },
+    {
+      "name": "18M",
+      "id": 30
+    },
+    {
+      "name": "18-21M",
+      "id": 31
+    },
+    {
+      "name": "18-24M",
+      "id": 32
+    },
+    {
+      "name": "19M",
+      "id": 33
+    },
+    {
+      "name": "20M",
+      "id": 34
+    },
+    {
+      "name": "21M",
+      "id": 35
+    },
+    {
+      "name": "21-24M",
+      "id": 36
+    },
+    {
+      "name": "22M",
+      "id": 37
+    },
+    {
+      "name": "23M",
+      "id": 38
+    },
+    {
+      "name": "24M",
+      "id": 39
+    },
+    {
+      "name": "0-1Y",
+      "id": 40
+    },
+    {
+      "name": "1Y",
+      "id": 41
+    },
+    {
+      "name": "1-2Y",
+      "id": 42
+    },
+    {
+      "name": "2Y",
+      "id": 43
+    },
+    {
+      "name": "2-3Y",
+      "id": 44
+    },
+    {
+      "name": "2-4Y",
+      "id": 45
+    },
+    {
+      "name": "3Y",
+      "id": 46
+    },
+    {
+      "name": "3-4Y",
+      "id": 47
+    },
+    {
+      "name": "3-5Y",
+      "id": 48
+    },
+    {
+      "name": "4Y",
+      "id": 49
+    },
+    {
+      "name": "4-5Y",
+      "id": 50
+    },
+    {
+      "name": "4-6Y",
+      "id": 51
+    },
+    {
+      "name": "5Y",
+      "id": 52
+    },
+    {
+      "name": "5-6Y",
+      "id": 53
+    },
+    {
+      "name": "5-7Y",
+      "id": 54
+    },
+    {
+      "name": "6Y",
+      "id": 55
+    },
+    {
+      "name": "6-7Y",
+      "id": 56
+    },
+    {
+      "name": "6-8Y",
+      "id": 57
+    },
+    {
+      "name": "6-9Y",
+      "id": 58
+    },
+    {
+      "name": "7Y",
+      "id": 59
+    },
+    {
+      "name": "7-8Y",
+      "id": 60
+    },
+    {
+      "name": "8Y",
+      "id": 61
+    },
+    {
+      "name": "8-9Y",
+      "id": 62
+    },
+    {
+      "name": "8-10Y",
+      "id": 63
+    },
+    {
+      "name": "9Y",
+      "id": 64
+    },
+    {
+      "name": "9-10Y",
+      "id": 65
+    },
+    {
+      "name": "10Y",
+      "id": 66
+    },
+    {
+      "name": "10-11Y",
+      "id": 67
+    },
+    {
+      "name": "10-12Y",
+      "id": 68
+    },
+    {
+      "name": "10-13Y",
+      "id": 69
+    },
+    {
+      "name": "11Y",
+      "id": 70
+    },
+    {
+      "name": "11-12Y",
+      "id": 71
+    },
+    {
+      "name": "11-13Y",
+      "id": 72
+    },
+    {
+      "name": "12Y",
+      "id": 73
+    },
+    {
+      "name": "12-13Y",
+      "id": 74
+    },
+    {
+      "name": "12-14Y",
+      "id": 75
+    },
+    {
+      "name": "13Y",
+      "id": 76
+    },
+    {
+      "name": "13-14Y",
+      "id": 77
+    },
+    {
+      "name": "13-15Y",
+      "id": 78
+    },
+    {
+      "name": "14Y",
+      "id": 79
+    },
+    {
+      "name": "14-15Y",
+      "id": 80
+    },
+    {
+      "name": "14-16Y",
+      "id": 81
+    },
+    {
+      "name": "15Y",
+      "id": 82
+    },
+    {
+      "name": "15-16Y",
+      "id": 83
+    },
+    {
+      "name": "15-17Y",
+      "id": 84
+    },
+    {
+      "name": "16Y",
+      "id": 85
+    },
+    {
+      "name": "16-17Y",
+      "id": 86
+    },
+    {
+      "name": "16-18Y",
+      "id": 87
+    },
+    {
+      "name": "17-18Y",
+      "id": 88
+    },
+    {
+      "name": "10",
+      "id": 89
+    },
+    {
+      "name": "11",
+      "id": 90
+    },
+    {
+      "name": "12",
+      "id": 91
+    },
+    {
+      "name": "13",
+      "id": 92
+    },
+    {
+      "name": "14",
+      "id": 93
+    },
+    {
+      "name": "15",
+      "id": 94
+    },
+    {
+      "name": "XS",
+      "id": 95
+    },
+    {
+      "name": "S",
+      "id": 96
+    },
+    {
+      "name": "M",
+      "id": 97
+    },
+    {
+      "name": "L",
+      "id": 98
+    },
+    {
+      "name": "XL",
+      "id": 99
+    },
+    {
+      "name": "Custom Size",
+      "id": 100
+    },
+    {
+      "name": "Standard Size",
+      "id": 101
+    },
+    {
+      "name": "Unstitched",
+      "id": 102
+    },
+    {
+      "name": "1-1.5Y",
+      "id": 103
+    },
+    {
+      "name": "1.5-2Y",
+      "id": 104
+    }
+  ],
+  "sizecharts": [
+    {
+      "name": "Dress Fusion",
+      "id": 84069
+    },
+    {
+      "name": "Farshi_Shalwar",
+      "id": 83488
+    },
+    {
+      "name": "Frock",
+      "id": 84056
+    },
+    {
+      "name": "Gharara",
+      "id": 83403
+    },
+    {
+      "name": "Fusion Co ord Set",
+      "id": 84178
+    },
+    {
+      "name": "Kids_Size_Chart",
+      "id": 83161
+    },
+    {
+      "name": "Ghararha",
+      "id": 83487
+    },
+    {
+      "name": "Skirt",
+      "id": 84227
+    },
+    {
+      "name": "Women_S_Dress_Size_Chart (521)",
+      "id": 83407
+    },
+    {
+      "name": "Women_S_Dress_Size_Chart (296)",
+      "id": 83486
+    },
+    {
+      "name": "Camisole",
+      "id": 83405
+    },
+    {
+      "name": "pishwas",
+      "id": 83991
+    },
+    {
+      "name": "Women_S_Dress_Size_Chart_Farshi_Shalwar",
+      "id": 83905
+    },
+    {
+      "name": "Women_S_Dress_Size_Chart",
+      "id": 83398
+    },
+    {
+      "name": "Women_S_Dress_Size_Chart (326)",
+      "id": 83399
+    },
+    {
+      "name": "Women_Shirt_Size_Chart_Women_Trouser_Size_Chart (205)",
+      "id": 83400
+    },
+    {
+      "name": "Kids_Size_Chart (652)",
+      "id": 83401
+    },
+    {
+      "name": "Women_S_Dress_Size_Chart (214)",
+      "id": 83402
+    },
+    {
+      "name": "Angrakha Girl",
+      "id": 83992
+    },
+    {
+      "name": "Women_S_Dress_Size_Chart (63)",
+      "id": 83404
+    },
+    {
+      "name": "Co Ord Sets",
+      "id": 82626
+    },
+    {
+      "name": "Women_Shirt_Size_Chart_Women_Trouser_Size_Chart",
+      "id": 83396
+    },
+    {
+      "name": "Maxi",
+      "id": 83397
+    },
+    {
+      "name": "Women_S_Dress_Size_Chart (376)",
+      "id": 83489
+    },
+    {
+      "name": "new maxi",
+      "id": 83985
+    },
+    {
+      "name": "Pishwas",
+      "id": 83491
+    },
+    {
+      "name": "coord set kids",
+      "id": 83996
+    },
+    {
+      "name": "Frock",
+      "id": 84045
+    },
+    {
+      "name": "Women_S_Dress_Size_Chart (291)",
+      "id": 83904
+    },
+    {
+      "name": "Gown",
+      "id": 84122
+    },
+    {
+      "name": "Shahara",
+      "id": 84131
+    },
+    {
+      "name": "Shaposh_Size_Chart (424)",
+      "id": 85452
+    },
+    {
+      "name": "Shaposh_Size_Chart",
+      "id": 85451
+    },
+    {
+      "name": "Shaposh_Size_Chart (299)",
+      "id": 85453
+    },
+    {
+      "name": "Shaposh_Size_Chart (6)",
+      "id": 85454
+    },
+    {
+      "name": "Shaposh_Size_Chart (182)",
+      "id": 85455
+    },
+    {
+      "name": "Shaposh_Size_Chart (291)",
+      "id": 85456
+    },
+    {
+      "name": "Shaposh_Size_Chart (540)",
+      "id": 85458
+    },
+    {
+      "name": "Shaposh_Size_Chart (652)",
+      "id": 85457
+    },
+    {
+      "name": "Shaposh_Size_Chart (521)",
+      "id": 85459
+    },
+    {
+      "name": "Shaposh_Size_Chart (205)",
+      "id": 85460
+    },
+    {
+      "name": "Shaposh_Size_Chart (520)",
+      "id": 85461
+    },
+    {
+      "name": "Shaposh_Size_Chart (296)",
+      "id": 85462
+    },
+    {
+      "name": "Women_S_Dress_Size_Chart_Wide_Leg_Trouser",
+      "id": 83406
+    },
+    {
+      "name": "Kurta Set",
+      "id": 82625
+    }
+  ],
+  "productHeaders": [
+    "Brand",
+    "Product Title",
+    "Drop",
+    "Stores",
+    "COD",
+    "Category",
+    "Bottom Style",
+    "Color Type",
+    "Color Type Detail",
+    "Dupatta Fabrics",
+    "Dupatta Fabrics Detail",
+    "Lining Attached",
+    "Number of Pieces",
+    "Product Type",
+    "Season",
+    "Shirt Fabrics",
+    "Shirt Fabrics Detail",
+    "Top Fit",
+    "Top Style",
+    "Trouser Fabrics",
+    "Trouser Fabrics Detail",
+    "Work Technique",
+    "Additional Description",
+    "Images",
+    "Variant Type",
+    "Variant Value",
+    "LAAM SKU",
+    "Barcode",
+    "Sizechart",
+    "Price",
+    "Handling Days",
+    "Sell Ahead",
+    "node_id",
+    "Brand ID",
+    "Drop ID",
+    "Store ID",
+    "COD ID",
+    "Bottom Style Name ID",
+    "Bottom Style ID",
+    "Color Type Name ID",
+    "Color Type ID",
+    "Color Type Detail ID",
+    "Dupatta Fabrics Name ID",
+    "Dupatta Fabrics ID",
+    "Dupatta Fabrics Detail ID",
+    "Lining Attached Name ID",
+    "Lining Attached ID",
+    "Number of Pieces Name ID",
+    "Number of Pieces ID",
+    "Product Type Name ID",
+    "Product Type ID",
+    "Season Name ID",
+    "Season ID",
+    "Shirt Fabrics Name ID",
+    "Shirt Fabrics ID",
+    "Shirt Fabrics Detail ID",
+    "Top Fit Name ID",
+    "Top Fit ID",
+    "Top Style Name ID",
+    "Top Style ID",
+    "Trouser Fabrics Name ID",
+    "Trouser Fabrics ID",
+    "Trouser Fabrics Detail ID",
+    "Work Technique Name ID",
+    "Work Technique ID",
+    "Variant Type ID",
+    "Variant Value ID",
+    "Sizechart ID"
+  ],
+  "attributes": {
+    "bottomStyle": {
+      "nameId": 4,
+      "options": [
+        {
+          "name": "Capri",
+          "id": 135
+        },
+        {
+          "name": "Gharara",
+          "id": 243
+        },
+        {
+          "name": "Lehnga",
+          "id": 289
+        },
+        {
+          "name": "Shalwar",
+          "id": 451
+        },
+        {
+          "name": "Sharara",
+          "id": 453
+        },
+        {
+          "name": "Straight Trouser",
+          "id": 525
+        },
+        {
+          "name": "Farshi Shalwar",
+          "id": 588
+        },
+        {
+          "name": "Culottes",
+          "id": 1321
+        },
+        {
+          "name": "Plazzo",
+          "id": 1322
+        },
+        {
+          "name": "Flapper",
+          "id": 1323
+        },
+        {
+          "name": "Churidar",
+          "id": 1324
+        },
+        {
+          "name": "Tulip Shalwar",
+          "id": 1325
+        },
+        {
+          "name": "Patiala Shalwar",
+          "id": 1326
+        },
+        {
+          "name": "Bell-Bottom",
+          "id": 1327
+        },
+        {
+          "name": "Cigarette Pants",
+          "id": 1329
+        }
+      ]
+    },
+    "colorType": {
+      "nameId": 5,
+      "options": [
+        {
+          "name": "Black",
+          "id": 104
+        },
+        {
+          "name": "Blue",
+          "id": 112
+        },
+        {
+          "name": "Brown",
+          "id": 127
+        },
+        {
+          "name": "Cotton",
+          "id": 165
+        },
+        {
+          "name": "Denim",
+          "id": 194
+        },
+        {
+          "name": "Green",
+          "id": 252
+        },
+        {
+          "name": "Grey",
+          "id": 253
+        },
+        {
+          "name": "Linen",
+          "id": 298
+        },
+        {
+          "name": "Multi",
+          "id": 328
+        },
+        {
+          "name": "Orange",
+          "id": 346
+        },
+        {
+          "name": "Pink",
+          "id": 382
+        },
+        {
+          "name": "Purple",
+          "id": 416
+        },
+        {
+          "name": "Red",
+          "id": 423
+        },
+        {
+          "name": "White",
+          "id": 551
+        },
+        {
+          "name": "Yellow",
+          "id": 566
+        }
+      ],
+      "details": {
+        "Black": [
+          {
+            "name": "Charcoal Black",
+            "id": 146
+          },
+          {
+            "name": "Jet Black",
+            "id": 270
+          },
+          {
+            "name": "Onyx",
+            "id": 1809
+          },
+          {
+            "name": "Ebony",
+            "id": 1810
+          },
+          {
+            "name": "Coal",
+            "id": 1811
+          },
+          {
+            "name": "Ink",
+            "id": 1812
+          },
+          {
+            "name": "Obsidian",
+            "id": 1813
+          },
+          {
+            "name": "Pitch",
+            "id": 1814
+          },
+          {
+            "name": "Soot",
+            "id": 1815
+          },
+          {
+            "name": "Shadow",
+            "id": 1816
+          },
+          {
+            "name": "Raven",
+            "id": 1817
+          },
+          {
+            "name": "Slate Black",
+            "id": 1818
+          },
+          {
+            "name": "Ash Black",
+            "id": 1819
+          },
+          {
+            "name": "Midnight",
+            "id": 1820
+          },
+          {
+            "name": "Caviar",
+            "id": 1821
+          },
+          {
+            "name": "Smoke Black",
+            "id": 1822
+          },
+          {
+            "name": "Carbon",
+            "id": 1823
+          },
+          {
+            "name": "Licorice",
+            "id": 1824
+          },
+          {
+            "name": "Black Olive",
+            "id": 1825
+          },
+          {
+            "name": "Taupe Black",
+            "id": 1826
+          },
+          {
+            "name": "Gunmetal",
+            "id": 1827
+          },
+          {
+            "name": "Charred",
+            "id": 1828
+          },
+          {
+            "name": "Oil Black",
+            "id": 1829
+          },
+          {
+            "name": "Lead Black",
+            "id": 1830
+          },
+          {
+            "name": "Deep Black",
+            "id": 1831
+          },
+          {
+            "name": "Vantablack",
+            "id": 1832
+          },
+          {
+            "name": "Phantom Black",
+            "id": 1833
+          },
+          {
+            "name": "Matte Black",
+            "id": 1834
+          }
+        ],
+        "Blue": [
+          {
+            "name": "Aquamarine",
+            "id": 90
+          },
+          {
+            "name": "Dark Cyan",
+            "id": 187
+          },
+          {
+            "name": "Dark Blue",
+            "id": 190
+          },
+          {
+            "name": "Denim",
+            "id": 194
+          },
+          {
+            "name": "Ice Blue",
+            "id": 260
+          },
+          {
+            "name": "Indigo",
+            "id": 262
+          },
+          {
+            "name": "Light Blue",
+            "id": 292
+          },
+          {
+            "name": "Midnight Blue",
+            "id": 321
+          },
+          {
+            "name": "Navy Blue",
+            "id": 333
+          },
+          {
+            "name": "Powder Blue",
+            "id": 411
+          },
+          {
+            "name": "Royal Blue",
+            "id": 432
+          },
+          {
+            "name": "Sapphire Blue",
+            "id": 440
+          },
+          {
+            "name": "Sky Blue",
+            "id": 469
+          },
+          {
+            "name": "Teal",
+            "id": 506
+          },
+          {
+            "name": "Turquoise",
+            "id": 528
+          },
+          {
+            "name": "Sky",
+            "id": 576
+          },
+          {
+            "name": "Azure",
+            "id": 585
+          },
+          {
+            "name": "Periwinkle",
+            "id": 587
+          },
+          {
+            "name": "Cobalt Blue",
+            "id": 1710
+          },
+          {
+            "name": "Steel Blue",
+            "id": 1711
+          },
+          {
+            "name": "Baby Blue",
+            "id": 1712
+          },
+          {
+            "name": "Cornflower Blue",
+            "id": 1713
+          },
+          {
+            "name": "Cerulean",
+            "id": 1714
+          },
+          {
+            "name": "Electric Blue",
+            "id": 1715
+          },
+          {
+            "name": "Prussian Blue",
+            "id": 1716
+          },
+          {
+            "name": "Dodger Blue",
+            "id": 1717
+          },
+          {
+            "name": "Blue Lagoon",
+            "id": 1718
+          },
+          {
+            "name": "Slate Blue",
+            "id": 1719
+          },
+          {
+            "name": "Carolina Blue",
+            "id": 1720
+          },
+          {
+            "name": "Bondi Blue",
+            "id": 1721
+          },
+          {
+            "name": "Pacific Blue",
+            "id": 1722
+          },
+          {
+            "name": "Blue Jay",
+            "id": 1723
+          },
+          {
+            "name": "Yale Blue",
+            "id": 1724
+          },
+          {
+            "name": "Arctic Blue",
+            "id": 1725
+          },
+          {
+            "name": "Frost Blue",
+            "id": 1726
+          },
+          {
+            "name": "Aegean Blue",
+            "id": 1727
+          },
+          {
+            "name": "Steel Teal",
+            "id": 1728
+          },
+          {
+            "name": "Light Cyan",
+            "id": 1729
+          },
+          {
+            "name": "Ocean Blue",
+            "id": 1730
+          },
+          {
+            "name": "Cloud Blue",
+            "id": 1731
+          },
+          {
+            "name": "Moonlight Blue",
+            "id": 1732
+          },
+          {
+            "name": "Shadow Blue",
+            "id": 1733
+          },
+          {
+            "name": "Twilight Blue",
+            "id": 1734
+          }
+        ],
+        "Brown": [
+          {
+            "name": "Beige",
+            "id": 99
+          },
+          {
+            "name": "Camel Brown",
+            "id": 132
+          },
+          {
+            "name": "Chocolate brown",
+            "id": 155
+          },
+          {
+            "name": "Coffee Brown",
+            "id": 158
+          },
+          {
+            "name": "Dark Brown",
+            "id": 191
+          },
+          {
+            "name": "Hazelwood Brown",
+            "id": 255
+          },
+          {
+            "name": "Mocha Brown",
+            "id": 324
+          },
+          {
+            "name": "Peanut",
+            "id": 376
+          },
+          {
+            "name": "Sand Brown",
+            "id": 439
+          },
+          {
+            "name": "Tan Brown",
+            "id": 503
+          },
+          {
+            "name": "Walnut Brown",
+            "id": 546
+          },
+          {
+            "name": "Wheat",
+            "id": 550
+          },
+          {
+            "name": "Caramel Brown",
+            "id": 1776
+          },
+          {
+            "name": "Cinnamon Brown",
+            "id": 1777
+          },
+          {
+            "name": "Chestnut Brown",
+            "id": 1778
+          },
+          {
+            "name": "Saddle Brown",
+            "id": 1779
+          },
+          {
+            "name": "Russet Brown",
+            "id": 1780
+          },
+          {
+            "name": "Burnt Umber",
+            "id": 1781
+          },
+          {
+            "name": "Tawny Brown",
+            "id": 1782
+          },
+          {
+            "name": "Sienna",
+            "id": 1783
+          },
+          {
+            "name": "Khaki Brown",
+            "id": 1784
+          },
+          {
+            "name": "Brunette Brown",
+            "id": 1785
+          },
+          {
+            "name": "Umber Brown",
+            "id": 1786
+          },
+          {
+            "name": "Bistre Brown",
+            "id": 1787
+          },
+          {
+            "name": "Earth Brown",
+            "id": 1788
+          },
+          {
+            "name": "Pecan Brown",
+            "id": 1789
+          },
+          {
+            "name": "Oak Brown",
+            "id": 1790
+          },
+          {
+            "name": "Espresso Brown",
+            "id": 1791
+          },
+          {
+            "name": "Almond Brown",
+            "id": 1792
+          },
+          {
+            "name": "Maple Brown",
+            "id": 1793
+          },
+          {
+            "name": "Golden Brown",
+            "id": 1794
+          },
+          {
+            "name": "Rustic Brown",
+            "id": 1795
+          }
+        ],
+        "Cotton": [],
+        "Denim": [],
+        "Green": [
+          {
+            "name": "Apple Green",
+            "id": 87
+          },
+          {
+            "name": "Bottle Green",
+            "id": 118
+          },
+          {
+            "name": "Dark Green",
+            "id": 192
+          },
+          {
+            "name": "Emerald Green",
+            "id": 213
+          },
+          {
+            "name": "Forest Green",
+            "id": 237
+          },
+          {
+            "name": "Mint Green",
+            "id": 322
+          },
+          {
+            "name": "Neon Green",
+            "id": 334
+          },
+          {
+            "name": "Olive Green",
+            "id": 344
+          },
+          {
+            "name": "Pastel Green",
+            "id": 370
+          },
+          {
+            "name": "Pistachio Green",
+            "id": 385
+          },
+          {
+            "name": "Sage Green",
+            "id": 437
+          },
+          {
+            "name": "Sea Green",
+            "id": 446
+          },
+          {
+            "name": "Lime Green",
+            "id": 1735
+          },
+          {
+            "name": "Jade Green",
+            "id": 1736
+          },
+          {
+            "name": "Moss Green",
+            "id": 1737
+          },
+          {
+            "name": "Kelly Green",
+            "id": 1738
+          },
+          {
+            "name": "Pine Green",
+            "id": 1739
+          },
+          {
+            "name": "Avocado Green",
+            "id": 1740
+          },
+          {
+            "name": "Spring Green",
+            "id": 1741
+          },
+          {
+            "name": "Bright Green",
+            "id": 1742
+          },
+          {
+            "name": "Tea Green",
+            "id": 1743
+          },
+          {
+            "name": "Army Green",
+            "id": 1744
+          },
+          {
+            "name": "Clover Green",
+            "id": 1745
+          },
+          {
+            "name": "Hunter Green",
+            "id": 1746
+          },
+          {
+            "name": "Parrot Green",
+            "id": 1747
+          },
+          {
+            "name": "Fern Green",
+            "id": 1748
+          },
+          {
+            "name": "Meadow Green",
+            "id": 1749
+          },
+          {
+            "name": "Jungle Green",
+            "id": 1750
+          },
+          {
+            "name": "Lawn Green",
+            "id": 1751
+          },
+          {
+            "name": "Herb Green",
+            "id": 1752
+          },
+          {
+            "name": "Eucalyptus Green",
+            "id": 1753
+          }
+        ],
+        "Grey": [
+          {
+            "name": "Ash Grey",
+            "id": 91
+          },
+          {
+            "name": "Charcoal",
+            "id": 145
+          },
+          {
+            "name": "Dark Grey",
+            "id": 193
+          },
+          {
+            "name": "Graphite",
+            "id": 251
+          },
+          {
+            "name": "Pastel Grey",
+            "id": 371
+          },
+          {
+            "name": "Platinum",
+            "id": 387
+          },
+          {
+            "name": "Silver",
+            "id": 461
+          },
+          {
+            "name": "Slate Grey",
+            "id": 470
+          },
+          {
+            "name": "Steal Grey",
+            "id": 483
+          },
+          {
+            "name": "Battleship Grey",
+            "id": 1922
+          },
+          {
+            "name": "Cool Grey",
+            "id": 1923
+          },
+          {
+            "name": "Dim Grey",
+            "id": 1924
+          },
+          {
+            "name": "Duck Egg Grey",
+            "id": 1925
+          },
+          {
+            "name": "Iron Grey",
+            "id": 1926
+          },
+          {
+            "name": "Light Grey",
+            "id": 1927
+          },
+          {
+            "name": "Lynx White",
+            "id": 1928
+          },
+          {
+            "name": "Raven Grey",
+            "id": 1929
+          },
+          {
+            "name": "Smoke Grey",
+            "id": 1930
+          },
+          {
+            "name": "Stone Grey",
+            "id": 1931
+          },
+          {
+            "name": "Timberwolf",
+            "id": 1932
+          },
+          {
+            "name": "Warm Grey",
+            "id": 1933
+          },
+          {
+            "name": "Zinc Grey",
+            "id": 1934
+          },
+          {
+            "name": "Gainsboro",
+            "id": 1935
+          }
+        ],
+        "Linen": [],
+        "Multi": [],
+        "Orange": [
+          {
+            "name": "Amber",
+            "id": 81
+          },
+          {
+            "name": "Apricot Orange",
+            "id": 89
+          },
+          {
+            "name": "Bronze Orange",
+            "id": 126
+          },
+          {
+            "name": "Copper",
+            "id": 159
+          },
+          {
+            "name": "Copper Orange",
+            "id": 160
+          },
+          {
+            "name": "Coral Orange",
+            "id": 293
+          },
+          {
+            "name": "Pumpkin Orange",
+            "id": 415
+          },
+          {
+            "name": "Rust Orange",
+            "id": 435
+          },
+          {
+            "name": "Tangerine",
+            "id": 504
+          },
+          {
+            "name": "Flame",
+            "id": 586
+          },
+          {
+            "name": "Bright Orange",
+            "id": 1754
+          },
+          {
+            "name": "Burnt Orange",
+            "id": 1755
+          },
+          {
+            "name": "Peach Orange",
+            "id": 1756
+          },
+          {
+            "name": "Golden Orange",
+            "id": 1757
+          },
+          {
+            "name": "Carrot Orange",
+            "id": 1758
+          },
+          {
+            "name": "Honey Orange",
+            "id": 1759
+          },
+          {
+            "name": "Desert Orange",
+            "id": 1760
+          },
+          {
+            "name": "Mandarin Orange",
+            "id": 1761
+          },
+          {
+            "name": "Clay Orange",
+            "id": 1762
+          },
+          {
+            "name": "Sunset Orange",
+            "id": 1763
+          },
+          {
+            "name": "Goldfish Orange",
+            "id": 1764
+          },
+          {
+            "name": "Butterscotch Orange",
+            "id": 1765
+          },
+          {
+            "name": "Ochre Orange",
+            "id": 1766
+          },
+          {
+            "name": "Tiger Orange",
+            "id": 1767
+          },
+          {
+            "name": "Cinnamon Orange",
+            "id": 1768
+          },
+          {
+            "name": "Marmalade Orange",
+            "id": 1769
+          },
+          {
+            "name": "Chili Orange",
+            "id": 1770
+          },
+          {
+            "name": "Toast Orange",
+            "id": 1771
+          },
+          {
+            "name": "Toffee Orange",
+            "id": 1772
+          },
+          {
+            "name": "Autumn Orange",
+            "id": 1773
+          },
+          {
+            "name": "Sunrise Orange",
+            "id": 1774
+          },
+          {
+            "name": "Persimmon",
+            "id": 1775
+          }
+        ],
+        "Pink": [
+          {
+            "name": "Baby Pink",
+            "id": 93
+          },
+          {
+            "name": "Blush Pink",
+            "id": 113
+          },
+          {
+            "name": "Bubblegum pink",
+            "id": 128
+          },
+          {
+            "name": "Coral Pink",
+            "id": 161
+          },
+          {
+            "name": "Hot Pink",
+            "id": 259
+          },
+          {
+            "name": "Mauve Pink",
+            "id": 312
+          },
+          {
+            "name": "Pastel Pink",
+            "id": 372
+          },
+          {
+            "name": "Peach Pink",
+            "id": 375
+          },
+          {
+            "name": "Pearl White",
+            "id": 377
+          },
+          {
+            "name": "Shocking Pink",
+            "id": 454
+          },
+          {
+            "name": "Tea Rose Pink",
+            "id": 507
+          },
+          {
+            "name": "Orchid Pink",
+            "id": 577
+          },
+          {
+            "name": "Blush",
+            "id": 578
+          },
+          {
+            "name": "Flamingo",
+            "id": 580
+          },
+          {
+            "name": "Salmon pink",
+            "id": 584
+          },
+          {
+            "name": "Carnation Pink",
+            "id": 1896
+          },
+          {
+            "name": "Cherry Blossom Pink",
+            "id": 1897
+          },
+          {
+            "name": "Cotton Candy Pink",
+            "id": 1898
+          },
+          {
+            "name": "Deep Pink",
+            "id": 1899
+          },
+          {
+            "name": "Fuchsia Pink",
+            "id": 1900
+          },
+          {
+            "name": "Indian Pink",
+            "id": 1901
+          },
+          {
+            "name": "Light Pink",
+            "id": 1902
+          },
+          {
+            "name": "Lusty Gallant",
+            "id": 1903
+          },
+          {
+            "name": "Melon Pink",
+            "id": 1904
+          },
+          {
+            "name": "Lavender Pink",
+            "id": 1905
+          },
+          {
+            "name": "Pink Lace",
+            "id": 1906
+          },
+          {
+            "name": "Pink Sherbert",
+            "id": 1907
+          },
+          {
+            "name": "Pale Pink",
+            "id": 1908
+          },
+          {
+            "name": "Rose Pink",
+            "id": 1909
+          },
+          {
+            "name": "Raspberry Pink",
+            "id": 1910
+          },
+          {
+            "name": "Strawberry Pink",
+            "id": 1911
+          },
+          {
+            "name": "Taffy Pink",
+            "id": 1912
+          },
+          {
+            "name": "Thulian Pink",
+            "id": 1913
+          },
+          {
+            "name": "Ultra Pink",
+            "id": 1914
+          },
+          {
+            "name": "Vivid Pink",
+            "id": 1915
+          },
+          {
+            "name": "Watermelon Pink",
+            "id": 1916
+          },
+          {
+            "name": "Zinnia Pink",
+            "id": 1917
+          },
+          {
+            "name": "Bubblegum",
+            "id": 1918
+          },
+          {
+            "name": "Petal Pink",
+            "id": 1919
+          },
+          {
+            "name": "Lollipop Pink",
+            "id": 1920
+          },
+          {
+            "name": "Cotton Candy",
+            "id": 1921
+          }
+        ],
+        "Purple": [
+          {
+            "name": "Royal Amethyst",
+            "id": 82
+          },
+          {
+            "name": "Egg Plant",
+            "id": 205
+          },
+          {
+            "name": "Fuchsia",
+            "id": 240
+          },
+          {
+            "name": "Heather",
+            "id": 256
+          },
+          {
+            "name": "Lavender",
+            "id": 285
+          },
+          {
+            "name": "Lilac",
+            "id": 295
+          },
+          {
+            "name": "Magenta",
+            "id": 303
+          },
+          {
+            "name": "Mauve",
+            "id": 311
+          },
+          {
+            "name": "Orchid",
+            "id": 347
+          },
+          {
+            "name": "Plum",
+            "id": 388
+          },
+          {
+            "name": "Violet",
+            "id": 541
+          },
+          {
+            "name": "Wine",
+            "id": 555
+          },
+          {
+            "name": "Heathered Lilac",
+            "id": 581
+          },
+          {
+            "name": "Grape",
+            "id": 583
+          },
+          {
+            "name": "Lavender Blush",
+            "id": 1862
+          },
+          {
+            "name": "Purple Heart",
+            "id": 1863
+          },
+          {
+            "name": "Thistle",
+            "id": 1864
+          },
+          {
+            "name": "Royal Purple",
+            "id": 1865
+          },
+          {
+            "name": "Purple Mountain Majesty",
+            "id": 1866
+          },
+          {
+            "name": "Wisteria",
+            "id": 1867
+          },
+          {
+            "name": "Dark Orchid",
+            "id": 1868
+          },
+          {
+            "name": "Heliotrope",
+            "id": 1869
+          },
+          {
+            "name": "Purple Pizzazz",
+            "id": 1870
+          },
+          {
+            "name": "Ultra Violet",
+            "id": 1871
+          },
+          {
+            "name": "Purple Taupe",
+            "id": 1872
+          },
+          {
+            "name": "Hibiscus",
+            "id": 1873
+          },
+          {
+            "name": "Byzantium",
+            "id": 1874
+          },
+          {
+            "name": "Magenta Haze",
+            "id": 1875
+          },
+          {
+            "name": "Deep Purple",
+            "id": 1876
+          },
+          {
+            "name": "Iris",
+            "id": 1877
+          },
+          {
+            "name": "Royal Lilac",
+            "id": 1878
+          },
+          {
+            "name": "Blue Violet",
+            "id": 1879
+          },
+          {
+            "name": "Red Violet",
+            "id": 1880
+          },
+          {
+            "name": "Raisin",
+            "id": 1881
+          },
+          {
+            "name": "Dark Violet",
+            "id": 1882
+          },
+          {
+            "name": "Violet Red",
+            "id": 1883
+          },
+          {
+            "name": "Electric Purple",
+            "id": 1884
+          },
+          {
+            "name": "Pansy",
+            "id": 1885
+          },
+          {
+            "name": "Purple Rain",
+            "id": 1886
+          },
+          {
+            "name": "Lupine",
+            "id": 1887
+          },
+          {
+            "name": "Lavender Grey",
+            "id": 1888
+          },
+          {
+            "name": "Lavender Mist",
+            "id": 1889
+          },
+          {
+            "name": "Bright Lavender",
+            "id": 1890
+          },
+          {
+            "name": "Bluebell",
+            "id": 1891
+          },
+          {
+            "name": "Grape Wine",
+            "id": 1892
+          },
+          {
+            "name": "Purple Ash",
+            "id": 1893
+          },
+          {
+            "name": "Frosted Lavender",
+            "id": 1894
+          },
+          {
+            "name": "Plum Purple",
+            "id": 1895
+          }
+        ],
+        "Red": [
+          {
+            "name": "Blood Red",
+            "id": 111
+          },
+          {
+            "name": "Burgundy",
+            "id": 129
+          },
+          {
+            "name": "Carmine",
+            "id": 136
+          },
+          {
+            "name": "Cherry Red",
+            "id": 149
+          },
+          {
+            "name": "Claret",
+            "id": 157
+          },
+          {
+            "name": "Crimson",
+            "id": 177
+          },
+          {
+            "name": "Maroon",
+            "id": 308
+          },
+          {
+            "name": "Mulberry",
+            "id": 326
+          },
+          {
+            "name": "Salmon",
+            "id": 438
+          },
+          {
+            "name": "Tomato Red",
+            "id": 520
+          },
+          {
+            "name": "Wine Red",
+            "id": 1670
+          },
+          {
+            "name": "Scarlet",
+            "id": 1671
+          },
+          {
+            "name": "Brick Red",
+            "id": 1672
+          },
+          {
+            "name": "Ruby Red",
+            "id": 1673
+          },
+          {
+            "name": "Fire Red",
+            "id": 1674
+          },
+          {
+            "name": "Rose Red",
+            "id": 1675
+          },
+          {
+            "name": "Rust Red",
+            "id": 1676
+          },
+          {
+            "name": "Cardinal Red",
+            "id": 1677
+          },
+          {
+            "name": "Coral Red",
+            "id": 1678
+          },
+          {
+            "name": "Berry Red",
+            "id": 1679
+          },
+          {
+            "name": "Carnation Red",
+            "id": 1680
+          },
+          {
+            "name": "Poppy Red",
+            "id": 1681
+          },
+          {
+            "name": "Persian Red",
+            "id": 1682
+          },
+          {
+            "name": "Amaranth",
+            "id": 1683
+          },
+          {
+            "name": "Rosewood",
+            "id": 1684
+          },
+          {
+            "name": "Cerise",
+            "id": 1685
+          },
+          {
+            "name": "Folly",
+            "id": 1686
+          },
+          {
+            "name": "Tawny Red",
+            "id": 1687
+          },
+          {
+            "name": "Mahogany",
+            "id": 1688
+          },
+          {
+            "name": "Copper Red",
+            "id": 1689
+          },
+          {
+            "name": "Blush Red",
+            "id": 1690
+          },
+          {
+            "name": "Dark Coral",
+            "id": 1691
+          },
+          {
+            "name": "Raspberry",
+            "id": 1692
+          },
+          {
+            "name": "Rustic Red",
+            "id": 1693
+          },
+          {
+            "name": "Venetian Red",
+            "id": 1694
+          },
+          {
+            "name": "Chili Red",
+            "id": 1695
+          },
+          {
+            "name": "Burnt Red",
+            "id": 1696
+          },
+          {
+            "name": "Sangria",
+            "id": 1697
+          },
+          {
+            "name": "Chestnut Red",
+            "id": 1698
+          },
+          {
+            "name": "Wild Strawberry",
+            "id": 1699
+          },
+          {
+            "name": "Punch Red",
+            "id": 1700
+          },
+          {
+            "name": "Lipstick Red",
+            "id": 1701
+          },
+          {
+            "name": "Scarlet Fever",
+            "id": 1702
+          },
+          {
+            "name": "Spicy Red",
+            "id": 1703
+          },
+          {
+            "name": "Light Salmon",
+            "id": 1704
+          },
+          {
+            "name": "Watermelon",
+            "id": 1705
+          },
+          {
+            "name": "Dark Raspberry",
+            "id": 1706
+          },
+          {
+            "name": "Deep Carmine",
+            "id": 1707
+          },
+          {
+            "name": "Imperial Red",
+            "id": 1708
+          },
+          {
+            "name": "Hot Pink Red",
+            "id": 1709
+          }
+        ],
+        "White": [
+          {
+            "name": "Cotton",
+            "id": 165
+          },
+          {
+            "name": "Cream",
+            "id": 174
+          },
+          {
+            "name": "Eggshell",
+            "id": 206
+          },
+          {
+            "name": "Ivory",
+            "id": 264
+          },
+          {
+            "name": "Linen",
+            "id": 298
+          },
+          {
+            "name": "Off-White",
+            "id": 343
+          },
+          {
+            "name": "Snow",
+            "id": 1796
+          },
+          {
+            "name": "Chalk",
+            "id": 1797
+          },
+          {
+            "name": "Alabaster",
+            "id": 1798
+          },
+          {
+            "name": "Antique White",
+            "id": 1799
+          },
+          {
+            "name": "Bone",
+            "id": 1800
+          },
+          {
+            "name": "Frost",
+            "id": 1801
+          },
+          {
+            "name": "Porcelain",
+            "id": 1802
+          },
+          {
+            "name": "Vanilla",
+            "id": 1803
+          },
+          {
+            "name": "Seashell",
+            "id": 1804
+          },
+          {
+            "name": "White Smoke",
+            "id": 1805
+          },
+          {
+            "name": "Ghost White",
+            "id": 1806
+          },
+          {
+            "name": "Floral White",
+            "id": 1807
+          },
+          {
+            "name": "Milk",
+            "id": 1808
+          }
+        ],
+        "Yellow": [
+          {
+            "name": "Blonde",
+            "id": 110
+          },
+          {
+            "name": "Butter",
+            "id": 130
+          },
+          {
+            "name": "Champagne",
+            "id": 142
+          },
+          {
+            "name": "Gold",
+            "id": 246
+          },
+          {
+            "name": "Honey",
+            "id": 258
+          },
+          {
+            "name": "Lemon",
+            "id": 290
+          },
+          {
+            "name": "Key Lime",
+            "id": 297
+          },
+          {
+            "name": "Mari Gold",
+            "id": 306
+          },
+          {
+            "name": "Mellow Yellow",
+            "id": 315
+          },
+          {
+            "name": "Mustard",
+            "id": 332
+          },
+          {
+            "name": "Saffron",
+            "id": 436
+          },
+          {
+            "name": "Straw",
+            "id": 491
+          },
+          {
+            "name": "Pear",
+            "id": 579
+          },
+          {
+            "name": "Canary",
+            "id": 582
+          },
+          {
+            "name": "Sunflower",
+            "id": 1835
+          },
+          {
+            "name": "Daffodil",
+            "id": 1836
+          },
+          {
+            "name": "Flax",
+            "id": 1837
+          },
+          {
+            "name": "Goldenrod",
+            "id": 1838
+          },
+          {
+            "name": "Dijon",
+            "id": 1839
+          },
+          {
+            "name": "School Bus Yellow",
+            "id": 1840
+          },
+          {
+            "name": "Banana",
+            "id": 1841
+          },
+          {
+            "name": "Bumblebee",
+            "id": 1842
+          },
+          {
+            "name": "Marigold",
+            "id": 1843
+          },
+          {
+            "name": "Yellow Green",
+            "id": 1844
+          },
+          {
+            "name": "Light Yellow",
+            "id": 1845
+          },
+          {
+            "name": "Pale Yellow",
+            "id": 1846
+          },
+          {
+            "name": "Papaya Whip",
+            "id": 1847
+          },
+          {
+            "name": "Buttercream",
+            "id": 1848
+          },
+          {
+            "name": "Corn",
+            "id": 1849
+          },
+          {
+            "name": "Beeswax",
+            "id": 1850
+          },
+          {
+            "name": "Yellow Ochre",
+            "id": 1851
+          },
+          {
+            "name": "Jasmine",
+            "id": 1852
+          },
+          {
+            "name": "Chartreuse",
+            "id": 1853
+          },
+          {
+            "name": "Lemon Chiffon",
+            "id": 1854
+          },
+          {
+            "name": "Pineapple",
+            "id": 1855
+          },
+          {
+            "name": "Yellow-Orange",
+            "id": 1856
+          },
+          {
+            "name": "Autumn Gold",
+            "id": 1857
+          },
+          {
+            "name": "Lemonade",
+            "id": 1858
+          },
+          {
+            "name": "Acid Yellow",
+            "id": 1859
+          },
+          {
+            "name": "Spring Bud",
+            "id": 1860
+          },
+          {
+            "name": "Macaroni And Cheese",
+            "id": 1861
+          }
+        ]
+      }
+    },
+    "dupattaFabrics": {
+      "nameId": 6,
+      "options": [
+        {
+          "name": "Blended Satin",
+          "id": 108
+        },
+        {
+          "name": "Boski",
+          "id": 117
+        },
+        {
+          "name": "Cambric",
+          "id": 131
+        },
+        {
+          "name": "Canvas",
+          "id": 134
+        },
+        {
+          "name": "Chambray",
+          "id": 141
+        },
+        {
+          "name": "Chanderi",
+          "id": 143
+        },
+        {
+          "name": "Chantilly",
+          "id": 144
+        },
+        {
+          "name": "Chenille",
+          "id": 148
+        },
+        {
+          "name": "Chiffon",
+          "id": 150
+        },
+        {
+          "name": "Chintz",
+          "id": 154
+        },
+        {
+          "name": "Chunri",
+          "id": 156
+        },
+        {
+          "name": "Corduroy",
+          "id": 162
+        },
+        {
+          "name": "Cotail",
+          "id": 164
+        },
+        {
+          "name": "Cotton",
+          "id": 165
+        },
+        {
+          "name": "Crepe",
+          "id": 175
+        },
+        {
+          "name": "Crinkle",
+          "id": 178
+        },
+        {
+          "name": "Cross Hetch",
+          "id": 182
+        },
+        {
+          "name": "Dacron",
+          "id": 188
+        },
+        {
+          "name": "Denim",
+          "id": 194
+        },
+        {
+          "name": "Dhanak",
+          "id": 196
+        },
+        {
+          "name": "Dobby",
+          "id": 199
+        },
+        {
+          "name": "Fine Voil",
+          "id": 224
+        },
+        {
+          "name": "Flannel",
+          "id": 227
+        },
+        {
+          "name": "Fleece",
+          "id": 231
+        },
+        {
+          "name": "Georgette",
+          "id": 242
+        },
+        {
+          "name": "Grip",
+          "id": 254
+        },
+        {
+          "name": "Herringbone",
+          "id": 257
+        },
+        {
+          "name": "Injected Slub",
+          "id": 263
+        },
+        {
+          "name": "Jacquard",
+          "id": 266
+        },
+        {
+          "name": "Jamawar",
+          "id": 267
+        },
+        {
+          "name": "Karandi",
+          "id": 273
+        },
+        {
+          "name": "Khaddar",
+          "id": 275
+        },
+        {
+          "name": "Latha",
+          "id": 284
+        },
+        {
+          "name": "Lawn",
+          "id": 286
+        },
+        {
+          "name": "Leather",
+          "id": 287
+        },
+        {
+          "name": "Leno Kara",
+          "id": 291
+        },
+        {
+          "name": "Linen",
+          "id": 298
+        },
+        {
+          "name": "Manaar",
+          "id": 304
+        },
+        {
+          "name": "Marabou",
+          "id": 305
+        },
+        {
+          "name": "Marina",
+          "id": 307
+        },
+        {
+          "name": "Masuri",
+          "id": 309
+        },
+        {
+          "name": "Melange",
+          "id": 314
+        },
+        {
+          "name": "Multi Neps",
+          "id": 329
+        },
+        {
+          "name": "Net",
+          "id": 336
+        },
+        {
+          "name": "Nidha",
+          "id": 337
+        },
+        {
+          "name": "Nylon",
+          "id": 340
+        },
+        {
+          "name": "Organza",
+          "id": 348
+        },
+        {
+          "name": "Parachute",
+          "id": 367
+        },
+        {
+          "name": "Pashmeena",
+          "id": 368
+        },
+        {
+          "name": "Pashmina",
+          "id": 369
+        },
+        {
+          "name": "Picot",
+          "id": 381
+        },
+        {
+          "name": "Polyester",
+          "id": 391
+        },
+        {
+          "name": "Poly Masoori",
+          "id": 398
+        },
+        {
+          "name": "Poly Modal",
+          "id": 399
+        },
+        {
+          "name": "Poplin",
+          "id": 409
+        },
+        {
+          "name": "Schiffli",
+          "id": 444
+        },
+        {
+          "name": "Silk",
+          "id": 458
+        },
+        {
+          "name": "Siro Yarn",
+          "id": 466
+        },
+        {
+          "name": "Spandex",
+          "id": 479
+        },
+        {
+          "name": "Suiting",
+          "id": 494
+        },
+        {
+          "name": "Terry",
+          "id": 508
+        },
+        {
+          "name": "Tissue",
+          "id": 518
+        },
+        {
+          "name": "Tropical",
+          "id": 524
+        },
+        {
+          "name": "Tulle",
+          "id": 527
+        },
+        {
+          "name": "Velvet",
+          "id": 540
+        },
+        {
+          "name": "Viscose",
+          "id": 542
+        },
+        {
+          "name": "Wash & Wear",
+          "id": 547
+        },
+        {
+          "name": "Wool",
+          "id": 559
+        },
+        {
+          "name": "Banarasi",
+          "id": 729
+        },
+        {
+          "name": "Voile",
+          "id": 747
+        },
+        {
+          "name": "Jersey Knit",
+          "id": 754
+        },
+        {
+          "name": "Charmuse/Shamooz",
+          "id": 814
+        },
+        {
+          "name": "PORQUE/Pique",
+          "id": 823
+        },
+        {
+          "name": "Moonlight",
+          "id": 844
+        },
+        {
+          "name": "Lurex",
+          "id": 845
+        }
+      ],
+      "details": {
+        "Blended Satin": [],
+        "Boski": [
+          {
+            "name": "Blend Boski",
+            "id": 837
+          },
+          {
+            "name": "Pure Boski",
+            "id": 2055
+          }
+        ],
+        "Cambric": [
+          {
+            "name": "Slub Cambric",
+            "id": 476
+          },
+          {
+            "name": "Twill Cambric",
+            "id": 530
+          },
+          {
+            "name": "Cambric Elastane",
+            "id": 738
+          },
+          {
+            "name": "Blended Cambric",
+            "id": 739
+          },
+          {
+            "name": "Viscose Cambric",
+            "id": 740
+          }
+        ],
+        "Canvas": [],
+        "Chambray": [
+          {
+            "name": "Textured Chambray",
+            "id": 838
+          },
+          {
+            "name": "Linen Chambray",
+            "id": 839
+          },
+          {
+            "name": "Denim-Like Chambray",
+            "id": 840
+          },
+          {
+            "name": "Organic Chambray",
+            "id": 841
+          }
+        ],
+        "Chanderi": [],
+        "Chantilly": [],
+        "Chenille": [],
+        "Chiffon": [
+          {
+            "name": "Bemberg Crinkle Chiffon",
+            "id": 100
+          },
+          {
+            "name": "PK Chiffon",
+            "id": 651
+          },
+          {
+            "name": "Pure Silk Chiffon",
+            "id": 652
+          },
+          {
+            "name": "Polyester Chiffon",
+            "id": 653
+          },
+          {
+            "name": "Cotton Chiffon",
+            "id": 654
+          },
+          {
+            "name": "Satin Chiffon",
+            "id": 655
+          },
+          {
+            "name": "Crinkle Chiffon",
+            "id": 656
+          },
+          {
+            "name": "PK Crinkle Chiffon",
+            "id": 657
+          },
+          {
+            "name": "Georgette Chiffon",
+            "id": 658
+          },
+          {
+            "name": "Jacquard Chiffon",
+            "id": 659
+          }
+        ],
+        "Chintz": [],
+        "Chunri": [],
+        "Corduroy": [
+          {
+            "name": "Standard Corduroy",
+            "id": 804
+          },
+          {
+            "name": "Wide-Wale Corduroy",
+            "id": 805
+          },
+          {
+            "name": "Pinwale Corduroy",
+            "id": 806
+          },
+          {
+            "name": "Brushed Corduroy",
+            "id": 807
+          }
+        ],
+        "Cotail": [],
+        "Cotton": [
+          {
+            "name": "Cotton Dobby",
+            "id": 166
+          },
+          {
+            "name": "Cotton Linen",
+            "id": 168
+          },
+          {
+            "name": "Cotton Satin",
+            "id": 170
+          },
+          {
+            "name": "Cotton Silk",
+            "id": 171
+          },
+          {
+            "name": "Seersucker",
+            "id": 447
+          },
+          {
+            "name": "Twill Cotton",
+            "id": 531
+          },
+          {
+            "name": "Zari Cotton",
+            "id": 569
+          },
+          {
+            "name": "Cambric Cotton",
+            "id": 589
+          },
+          {
+            "name": "Lawn Cotton",
+            "id": 590
+          },
+          {
+            "name": "Handwoven Cotton",
+            "id": 591
+          },
+          {
+            "name": "Swiss Cotton",
+            "id": 593
+          },
+          {
+            "name": "Cotton Krandi",
+            "id": 595
+          },
+          {
+            "name": "Organic Cotton",
+            "id": 596
+          },
+          {
+            "name": "Chikankari Cotton",
+            "id": 597
+          },
+          {
+            "name": "Cotton Muslin",
+            "id": 598
+          },
+          {
+            "name": "Cotton Jacquard",
+            "id": 2034
+          },
+          {
+            "name": "Leno Kara Cotton",
+            "id": 2043
+          },
+          {
+            "name": "Pure Cotton",
+            "id": 2049
+          }
+        ],
+        "Crepe": [
+          {
+            "name": "PK Crepe",
+            "id": 667
+          },
+          {
+            "name": "Cotton crepe",
+            "id": 668
+          },
+          {
+            "name": "polyester crepe",
+            "id": 669
+          },
+          {
+            "name": "Silk crepe",
+            "id": 670
+          },
+          {
+            "name": "satin crepe",
+            "id": 671
+          },
+          {
+            "name": "Moroccan crepe",
+            "id": 672
+          },
+          {
+            "name": "jacquard crepe",
+            "id": 673
+          },
+          {
+            "name": "Wool Crepe",
+            "id": 674
+          },
+          {
+            "name": "Moss Crepe",
+            "id": 3474
+          }
+        ],
+        "Crinkle": [],
+        "Cross Hetch": [],
+        "Dacron": [
+          {
+            "name": "Pure Dacron",
+            "id": 2056
+          }
+        ],
+        "Denim": [
+          {
+            "name": "Stretch Denim",
+            "id": 791
+          },
+          {
+            "name": "Selvedge Denim",
+            "id": 792
+          },
+          {
+            "name": "Coated Denim",
+            "id": 793
+          },
+          {
+            "name": "Stone Wash Denim",
+            "id": 794
+          },
+          {
+            "name": "Acid-Wash Denim",
+            "id": 795
+          }
+        ],
+        "Dhanak": [
+          {
+            "name": "Dhanak Wool",
+            "id": 796
+          },
+          {
+            "name": "Dhanak Linen",
+            "id": 797
+          }
+        ],
+        "Dobby": [
+          {
+            "name": "Dobby Crepe",
+            "id": 200
+          }
+        ],
+        "Fine Voil": [],
+        "Flannel": [],
+        "Fleece": [],
+        "Georgette": [
+          {
+            "name": "Polyester georgette",
+            "id": 660
+          },
+          {
+            "name": "Silk georgette",
+            "id": 661
+          },
+          {
+            "name": "crepe georgette",
+            "id": 662
+          },
+          {
+            "name": "jacquard georgette",
+            "id": 663
+          },
+          {
+            "name": "satin georgette",
+            "id": 664
+          },
+          {
+            "name": "Smoky Georgette",
+            "id": 665
+          },
+          {
+            "name": "velvet-blend georgette",
+            "id": 666
+          }
+        ],
+        "Grip": [
+          {
+            "name": "Poly Grip",
+            "id": 809
+          },
+          {
+            "name": "Textured Grip",
+            "id": 810
+          },
+          {
+            "name": "Silk Grip",
+            "id": 811
+          },
+          {
+            "name": "Grip-Jersey Blend",
+            "id": 813
+          },
+          {
+            "name": "Lurex Grip",
+            "id": 2032
+          }
+        ],
+        "Herringbone": [],
+        "Injected Slub": [],
+        "Jacquard": [
+          {
+            "name": "Brochea Jacquard",
+            "id": 125
+          },
+          {
+            "name": "Chain Yarn Jacquard",
+            "id": 140
+          },
+          {
+            "name": "Self Jacquard",
+            "id": 449
+          },
+          {
+            "name": "Yarn Dyed Jacquard",
+            "id": 564
+          },
+          {
+            "name": "Zari Jacquard",
+            "id": 570
+          },
+          {
+            "name": "Satin Polyester",
+            "id": 645
+          },
+          {
+            "name": "Banarasi Jacquard",
+            "id": 720
+          },
+          {
+            "name": "Organza Zari Jacquard",
+            "id": 721
+          },
+          {
+            "name": "Karandi Jacquard",
+            "id": 722
+          },
+          {
+            "name": "Fancy Chiffon Jacquard",
+            "id": 723
+          },
+          {
+            "name": "Viscose Jacquard",
+            "id": 724
+          },
+          {
+            "name": "Linen Jacquard",
+            "id": 725
+          },
+          {
+            "name": "Velvet Jacquard",
+            "id": 726
+          },
+          {
+            "name": "Chain yarn Jacquard",
+            "id": 727
+          },
+          {
+            "name": "Jamawar Jacquard",
+            "id": 728
+          },
+          {
+            "name": "Satin Polyester Jacquard",
+            "id": 2046
+          },
+          {
+            "name": "Blended Satin Jacquard",
+            "id": 2047
+          }
+        ],
+        "Jamawar": [
+          {
+            "name": "Traditional Jamawar",
+            "id": 799
+          },
+          {
+            "name": "Silk Jamawar",
+            "id": 800
+          },
+          {
+            "name": "Cotton Jamawar",
+            "id": 801
+          },
+          {
+            "name": "Wool Jamawar",
+            "id": 802
+          },
+          {
+            "name": "Synthetic Jamawar",
+            "id": 803
+          }
+        ],
+        "Karandi": [
+          {
+            "name": "Cotton Karandi",
+            "id": 167
+          },
+          {
+            "name": "Poly Karandi",
+            "id": 396
+          },
+          {
+            "name": "Poly Karandi Dobby",
+            "id": 397
+          },
+          {
+            "name": "Woolen Karandi",
+            "id": 784
+          },
+          {
+            "name": "Silk Karandi",
+            "id": 785
+          },
+          {
+            "name": "Blended Karandi",
+            "id": 787
+          }
+        ],
+        "Khaddar": [
+          {
+            "name": "Twill Khaddar",
+            "id": 532
+          },
+          {
+            "name": "Zari Khaddar",
+            "id": 571
+          },
+          {
+            "name": "Slub Khaddar",
+            "id": 765
+          },
+          {
+            "name": "Handwoven Khaddar",
+            "id": 766
+          },
+          {
+            "name": "Fine Khaddar",
+            "id": 767
+          },
+          {
+            "name": "Kamalia Khaddar",
+            "id": 768
+          },
+          {
+            "name": "Blended Khaddar",
+            "id": 769
+          },
+          {
+            "name": "Summer Khaddar",
+            "id": 770
+          },
+          {
+            "name": "Leno Kara Khaddar",
+            "id": 2048
+          }
+        ],
+        "Latha": [
+          {
+            "name": "Blended Latha",
+            "id": 836
+          }
+        ],
+        "Lawn": [
+          {
+            "name": "Ribbed Lawn",
+            "id": 429
+          },
+          {
+            "name": "Slub Lawn",
+            "id": 478
+          },
+          {
+            "name": "Swiss Lawn",
+            "id": 499
+          },
+          {
+            "name": "Zari Lawn",
+            "id": 572
+          },
+          {
+            "name": "Poly Lawn",
+            "id": 741
+          },
+          {
+            "name": "Silk Finish Lawn",
+            "id": 742
+          },
+          {
+            "name": "Textured Lawn",
+            "id": 743
+          },
+          {
+            "name": "Lawn Voile",
+            "id": 744
+          },
+          {
+            "name": "Lawn Karandi",
+            "id": 745
+          },
+          {
+            "name": "Structured/Non-woven Lawn",
+            "id": 746
+          },
+          {
+            "name": "Arabic Lawn",
+            "id": 2060
+          },
+          {
+            "name": "Paper Lawn",
+            "id": 2061
+          }
+        ],
+        "Leather": [
+          {
+            "name": "Faux Leather",
+            "id": 220
+          },
+          {
+            "name": "Leatherette",
+            "id": 288
+          },
+          {
+            "name": "Full-Grain Leather",
+            "id": 830
+          },
+          {
+            "name": "Split Leather",
+            "id": 831
+          },
+          {
+            "name": "Suede Leather",
+            "id": 832
+          },
+          {
+            "name": "Nubuck Leather",
+            "id": 833
+          },
+          {
+            "name": "Patent Leather",
+            "id": 834
+          },
+          {
+            "name": "Exotic Leather",
+            "id": 835
+          },
+          {
+            "name": "Pure Leather",
+            "id": 2054
+          }
+        ],
+        "Leno Kara": [],
+        "Linen": [
+          {
+            "name": "Blended Linen",
+            "id": 107
+          },
+          {
+            "name": "Twill Linen",
+            "id": 533
+          },
+          {
+            "name": "Pure Linen",
+            "id": 599
+          },
+          {
+            "name": "Irish Linen",
+            "id": 600
+          },
+          {
+            "name": "Viscose Linen",
+            "id": 601
+          },
+          {
+            "name": "Textured Linen",
+            "id": 602
+          },
+          {
+            "name": "Handkerchief Linen",
+            "id": 603
+          },
+          {
+            "name": "Slub Linen",
+            "id": 604
+          },
+          {
+            "name": "Washed Linen",
+            "id": 605
+          },
+          {
+            "name": "Organic Linen",
+            "id": 606
+          },
+          {
+            "name": "Linen Gauze",
+            "id": 607
+          },
+          {
+            "name": "Irish Crush",
+            "id": 3472
+          }
+        ],
+        "Manaar": [],
+        "Marabou": [],
+        "Marina": [
+          {
+            "name": "Marina Linen",
+            "id": 798
+          },
+          {
+            "name": "Pure Marina",
+            "id": 2053
+          }
+        ],
+        "Masuri": [
+          {
+            "name": "Pure Silk Masuri",
+            "id": 781
+          },
+          {
+            "name": "Cotton Masuri",
+            "id": 782
+          },
+          {
+            "name": "Zari Masuri",
+            "id": 783
+          }
+        ],
+        "Melange": [],
+        "Multi Neps": [
+          {
+            "name": "Multi Neps Jacquard",
+            "id": 330
+          }
+        ],
+        "Net": [
+          {
+            "name": "Khaddi Net",
+            "id": 276
+          },
+          {
+            "name": "Khaddi Net Shabnam Zari",
+            "id": 277
+          },
+          {
+            "name": "Polyester Net",
+            "id": 392
+          },
+          {
+            "name": "Poly Silk Cotton Net",
+            "id": 406
+          },
+          {
+            "name": "Silk Cotton Net",
+            "id": 459
+          },
+          {
+            "name": "Silk Khaddi Net",
+            "id": 460
+          },
+          {
+            "name": "Zari Net",
+            "id": 693
+          },
+          {
+            "name": "Cotton Net",
+            "id": 695
+          },
+          {
+            "name": "Banarasi Jacquard Net",
+            "id": 696
+          },
+          {
+            "name": "Silk Khadi Net",
+            "id": 697
+          },
+          {
+            "name": "Shimmer Net",
+            "id": 698
+          },
+          {
+            "name": "French Net",
+            "id": 699
+          },
+          {
+            "name": "Chantelle Net",
+            "id": 700
+          },
+          {
+            "name": "Pearl Mesh Net",
+            "id": 701
+          },
+          {
+            "name": "Crystal Net",
+            "id": 702
+          },
+          {
+            "name": "Leno Kara Net",
+            "id": 2045
+          },
+          {
+            "name": "Organza Net",
+            "id": 2058
+          },
+          {
+            "name": "Lace Net",
+            "id": 2059
+          }
+        ],
+        "Nidha": [
+          {
+            "name": "Nidha Blend",
+            "id": 820
+          },
+          {
+            "name": "Royal Textured Nidah",
+            "id": 3471
+          }
+        ],
+        "Nylon": [
+          {
+            "name": "Pure Nylon",
+            "id": 2057
+          }
+        ],
+        "Organza": [
+          {
+            "name": "Poly Organza",
+            "id": 401
+          },
+          {
+            "name": "Zari Organza",
+            "id": 574
+          },
+          {
+            "name": "Crystal Organza",
+            "id": 685
+          },
+          {
+            "name": "Starlight Organza",
+            "id": 686
+          },
+          {
+            "name": "Kataan Organza",
+            "id": 687
+          },
+          {
+            "name": "Jacquard Organza",
+            "id": 688
+          },
+          {
+            "name": "Satin Organza",
+            "id": 689
+          },
+          {
+            "name": "Zari Embroidered Organza",
+            "id": 690
+          },
+          {
+            "name": "Self-Textured Organza",
+            "id": 691
+          },
+          {
+            "name": "Crinkle Organza",
+            "id": 692
+          },
+          {
+            "name": "Banarasi Organza",
+            "id": 2031
+          }
+        ],
+        "Parachute": [
+          {
+            "name": "Nylon Parachute",
+            "id": 827
+          },
+          {
+            "name": "Silk Parachute",
+            "id": 828
+          },
+          {
+            "name": "Laminated Parachute",
+            "id": 829
+          }
+        ],
+        "Pashmeena": [],
+        "Pashmina": [],
+        "Picot": [],
+        "Polyester": [
+          {
+            "name": "Polyester Nylon",
+            "id": 393
+          },
+          {
+            "name": "Pure Polyester",
+            "id": 641
+          },
+          {
+            "name": "Polycotton",
+            "id": 642
+          },
+          {
+            "name": "Polyester-Silk Blend",
+            "id": 643
+          },
+          {
+            "name": "Microfiber Polyester",
+            "id": 644
+          },
+          {
+            "name": "Satin Polyester",
+            "id": 645
+          },
+          {
+            "name": "Crepe Polyester",
+            "id": 646
+          },
+          {
+            "name": "Chiffon Polyester",
+            "id": 647
+          },
+          {
+            "name": "Georgette Polyester",
+            "id": 648
+          },
+          {
+            "name": "Twill Polyester",
+            "id": 649
+          },
+          {
+            "name": "Polyester Jacquard",
+            "id": 650
+          },
+          {
+            "name": "Blended Satin Polyester",
+            "id": 2044
+          }
+        ],
+        "Poly Masoori": [],
+        "Poly Modal": [],
+        "Poplin": [],
+        "Schiffli": [
+          {
+            "name": "Schiffli Blended",
+            "id": 808
+          }
+        ],
+        "Silk": [
+          {
+            "name": "Blended Grip Silk",
+            "id": 106
+          },
+          {
+            "name": "Etles Silk",
+            "id": 214
+          },
+          {
+            "name": "Kattan Silk",
+            "id": 274
+          },
+          {
+            "name": "Khaddi Silk",
+            "id": 278
+          },
+          {
+            "name": "Poly Grip Silk",
+            "id": 395
+          },
+          {
+            "name": "Poly Silk",
+            "id": 405
+          },
+          {
+            "name": "Thai Silk",
+            "id": 511
+          },
+          {
+            "name": "Pure Silk",
+            "id": 608
+          },
+          {
+            "name": "Raw Silk",
+            "id": 609
+          },
+          {
+            "name": "Kosa Silk",
+            "id": 610
+          },
+          {
+            "name": "Mulberry Silk",
+            "id": 611
+          },
+          {
+            "name": "Chiffon Silk",
+            "id": 612
+          },
+          {
+            "name": "Georgette Silk",
+            "id": 613
+          },
+          {
+            "name": "Banarsi Silk",
+            "id": 614
+          },
+          {
+            "name": "Ahimsa Silk",
+            "id": 615
+          },
+          {
+            "name": "Organza Silk",
+            "id": 616
+          },
+          {
+            "name": "Satin Silk",
+            "id": 617
+          },
+          {
+            "name": "Crepe Silk",
+            "id": 618
+          },
+          {
+            "name": "Tussar Silk",
+            "id": 619
+          },
+          {
+            "name": "Polyester Kattan Silk",
+            "id": 620
+          },
+          {
+            "name": "Blended Kattan Silk",
+            "id": 621
+          },
+          {
+            "name": "Paper Silk",
+            "id": 622
+          },
+          {
+            "name": "Tissue Silk",
+            "id": 623
+          },
+          {
+            "name": "Medium Silk",
+            "id": 624
+          },
+          {
+            "name": "PK Raw Silk",
+            "id": 625
+          },
+          {
+            "name": "PK Grip Silk",
+            "id": 626
+          },
+          {
+            "name": "PK Charmuse Silk",
+            "id": 627
+          },
+          {
+            "name": "Jacquard Silk",
+            "id": 628
+          }
+        ],
+        "Siro Yarn": [],
+        "Spandex": [
+          {
+            "name": "Nylon-Spandex",
+            "id": 788
+          },
+          {
+            "name": "Polyester-Spandex",
+            "id": 789
+          },
+          {
+            "name": "Cotton-Spandex",
+            "id": 790
+          },
+          {
+            "name": "Pure Spandex",
+            "id": 2052
+          }
+        ],
+        "Suiting": [
+          {
+            "name": "Yarn Dyed",
+            "id": 843
+          }
+        ],
+        "Terry": [
+          {
+            "name": "French Terry",
+            "id": 821
+          },
+          {
+            "name": "Velour Terry",
+            "id": 822
+          }
+        ],
+        "Tissue": [
+          {
+            "name": "Bemberg Tissue",
+            "id": 102
+          },
+          {
+            "name": "Bemberg Tissue Glaze",
+            "id": 103
+          },
+          {
+            "name": "Indian Tissue",
+            "id": 261
+          },
+          {
+            "name": "Poly Tissue",
+            "id": 407
+          },
+          {
+            "name": "Silk Tissue",
+            "id": 771
+          },
+          {
+            "name": "Satin Tissue",
+            "id": 772
+          },
+          {
+            "name": "Cotton Tissue",
+            "id": 773
+          },
+          {
+            "name": "Zari Tissue",
+            "id": 774
+          },
+          {
+            "name": "Viscose Tissue Fabric",
+            "id": 775
+          },
+          {
+            "name": "Organza Tissue",
+            "id": 776
+          },
+          {
+            "name": "Crepe Tissue",
+            "id": 777
+          },
+          {
+            "name": "Taffeta Tissue",
+            "id": 780
+          }
+        ],
+        "Tropical": [],
+        "Tulle": [],
+        "Velvet": [
+          {
+            "name": "Pashmina Velvet",
+            "id": 703
+          },
+          {
+            "name": "Velveteen",
+            "id": 704
+          },
+          {
+            "name": "Crushed Velvet",
+            "id": 705
+          },
+          {
+            "name": "Satin Velvet",
+            "id": 706
+          },
+          {
+            "name": "Zari Velvet",
+            "id": 707
+          },
+          {
+            "name": "Banarasi Velvet",
+            "id": 708
+          },
+          {
+            "name": "Crinkle Velvet",
+            "id": 709
+          },
+          {
+            "name": "Rayon Velvet",
+            "id": 710
+          },
+          {
+            "name": "Silk Satin Velvet",
+            "id": 711
+          },
+          {
+            "name": "Organza Velvet",
+            "id": 712
+          },
+          {
+            "name": "PK Velvet",
+            "id": 713
+          },
+          {
+            "name": "Faux Velvet",
+            "id": 714
+          },
+          {
+            "name": "Chinese Micro Velvet 3000",
+            "id": 715
+          },
+          {
+            "name": "Chinese Micro Velvet 5000",
+            "id": 716
+          },
+          {
+            "name": "Chinese Micro Velvet 7000",
+            "id": 717
+          },
+          {
+            "name": "Chinese Micro Velvet 9000",
+            "id": 718
+          }
+        ],
+        "Viscose": [
+          {
+            "name": "Cotton Viscose",
+            "id": 173
+          },
+          {
+            "name": "Poly Viscose",
+            "id": 408
+          },
+          {
+            "name": "Viscose Raw Silk",
+            "id": 543
+          },
+          {
+            "name": "Viscose Thai Silk",
+            "id": 544
+          },
+          {
+            "name": "Viscose Rayon",
+            "id": 675
+          },
+          {
+            "name": "Crepe Viscose",
+            "id": 676
+          },
+          {
+            "name": "Stretch Viscose",
+            "id": 677
+          },
+          {
+            "name": "Satin Viscose",
+            "id": 678
+          },
+          {
+            "name": "Jacquard Viscose",
+            "id": 679
+          },
+          {
+            "name": "Viscose Georgette",
+            "id": 680
+          },
+          {
+            "name": "Kotail",
+            "id": 681
+          },
+          {
+            "name": "Twill Viscose",
+            "id": 682
+          },
+          {
+            "name": "Viscose Modal",
+            "id": 683
+          },
+          {
+            "name": "Pure Viscose",
+            "id": 2051
+          }
+        ],
+        "Wash & Wear": [
+          {
+            "name": "Textured Wash & Wear",
+            "id": 510
+          }
+        ],
+        "Wool": [
+          {
+            "name": "Wool Viscose",
+            "id": 561
+          },
+          {
+            "name": "Cashmere Wool",
+            "id": 629
+          },
+          {
+            "name": "Worsted Wool",
+            "id": 630
+          },
+          {
+            "name": "Pashmina Wool",
+            "id": 631
+          },
+          {
+            "name": "Felted Wool",
+            "id": 632
+          },
+          {
+            "name": "Tweed Wool",
+            "id": 633
+          },
+          {
+            "name": "Blended Wool",
+            "id": 634
+          },
+          {
+            "name": "Acrylic Wool",
+            "id": 635
+          },
+          {
+            "name": "Peach Wool",
+            "id": 636
+          },
+          {
+            "name": "Mohair",
+            "id": 637
+          },
+          {
+            "name": "Angora Wool",
+            "id": 638
+          },
+          {
+            "name": "Alpaca Wool",
+            "id": 639
+          },
+          {
+            "name": "Merino Wool",
+            "id": 640
+          },
+          {
+            "name": "Pure Wool",
+            "id": 2050
+          }
+        ],
+        "Banarasi": [
+          {
+            "name": "Banarasi Resham Silk",
+            "id": 730
+          },
+          {
+            "name": "Banarasi Brocade",
+            "id": 731
+          },
+          {
+            "name": "Banarasi Jamawar",
+            "id": 732
+          },
+          {
+            "name": "Banarasi Katan",
+            "id": 733
+          },
+          {
+            "name": "Tissue Banarasi",
+            "id": 735
+          },
+          {
+            "name": "Tanchoi Banarasi",
+            "id": 736
+          },
+          {
+            "name": "Cotton Silk Banarasi",
+            "id": 737
+          },
+          {
+            "name": "Banarasi Organza",
+            "id": 2031
+          }
+        ],
+        "Voile": [
+          {
+            "name": "Swiss Voil",
+            "id": 501
+          },
+          {
+            "name": "Textured Voil",
+            "id": 509
+          },
+          {
+            "name": "Cotton Voile",
+            "id": 748
+          },
+          {
+            "name": "Synthetic Voile",
+            "id": 749
+          },
+          {
+            "name": "Crinkled Voile",
+            "id": 750
+          },
+          {
+            "name": "Transparent Voile",
+            "id": 751
+          },
+          {
+            "name": "Zari Voile",
+            "id": 752
+          },
+          {
+            "name": "Stretch Voile",
+            "id": 753
+          }
+        ],
+        "Jersey Knit": [
+          {
+            "name": "Single Jersey Knit",
+            "id": 755
+          },
+          {
+            "name": "Interlock Knit",
+            "id": 756
+          },
+          {
+            "name": "Cotton Jersey",
+            "id": 757
+          },
+          {
+            "name": "Viscose Jersey",
+            "id": 758
+          },
+          {
+            "name": "Merino Wool Jersey",
+            "id": 759
+          },
+          {
+            "name": "Fleece Jersey Knit",
+            "id": 760
+          },
+          {
+            "name": "Melange Jersey Knit",
+            "id": 761
+          },
+          {
+            "name": "Velour Jersey Knit",
+            "id": 762
+          },
+          {
+            "name": "Korean ITY",
+            "id": 3473
+          }
+        ],
+        "Charmuse/Shamooz": [
+          {
+            "name": "White Feather Shamooz",
+            "id": 815
+          },
+          {
+            "name": "Silk Charmeuse",
+            "id": 816
+          },
+          {
+            "name": "Polyester Charmeuse",
+            "id": 817
+          },
+          {
+            "name": "Satin-Back Charmeuse",
+            "id": 818
+          },
+          {
+            "name": "Double-Sided Charmeuse",
+            "id": 819
+          }
+        ],
+        "PORQUE/Pique": [
+          {
+            "name": "Cotton Pique",
+            "id": 824
+          },
+          {
+            "name": "Polyester Pique",
+            "id": 825
+          },
+          {
+            "name": "Wool Pique",
+            "id": 826
+          }
+        ],
+        "Moonlight": [],
+        "Lurex": [
+          {
+            "name": "Lurex Organza",
+            "id": 847
+          },
+          {
+            "name": "Lurex Tissue",
+            "id": 848
+          },
+          {
+            "name": "Lurex Grip",
+            "id": 2032
+          }
+        ]
+      }
+    },
+    "numberOfPieces": {
+      "nameId": 12,
+      "options": [
+        {
+          "name": "2 Piece - Top & Bottom",
+          "id": 21
+        },
+        {
+          "name": "2 Piece - Top & Dupatta",
+          "id": 22
+        },
+        {
+          "name": "2 Piece - Top & Slip",
+          "id": 27
+        },
+        {
+          "name": "3 Piece - Top + Bottom + Dupatta",
+          "id": 36
+        },
+        {
+          "name": "3 Piece - Top + Bottom + Outerwear",
+          "id": 37
+        },
+        {
+          "name": "3 Piece - Top + Bottom + Potli",
+          "id": 39
+        },
+        {
+          "name": "3 Piece - Top + Bottom+ Shawl",
+          "id": 41
+        },
+        {
+          "name": "3 Piece - Top + Bottom + Slip",
+          "id": 42
+        },
+        {
+          "name": "3 Piece - Top + Dupatta+ Potli",
+          "id": 47
+        },
+        {
+          "name": "3 Piece - Top + Dupatta + Slip",
+          "id": 48
+        },
+        {
+          "name": "4 Piece - Top + Bottom + Dupatta + Outerwear",
+          "id": 62
+        },
+        {
+          "name": "4 Piece - Top + Bottom + Dupatta + Potli",
+          "id": 63
+        },
+        {
+          "name": "4 Piece - Top + Bottom + Dupatta + Shawl",
+          "id": 64
+        },
+        {
+          "name": "4 Piece - Top + Bottom + Dupatta + Slip",
+          "id": 65
+        },
+        {
+          "name": "5 Piece - Top + Bottom + Dupatta + Slip + Outerwear",
+          "id": 72
+        },
+        {
+          "name": "5 Piece - Top + Bottom + Shawl + Slip + Outerwear",
+          "id": 74
+        }
+      ]
+    },
+    "productType": {
+      "nameId": 13,
+      "options": [
+        {
+          "name": "Bride/Groom Wear",
+          "id": 122
+        },
+        {
+          "name": "Daily/Basic Wear",
+          "id": 189
+        },
+        {
+          "name": "Festive/Party Wear",
+          "id": 222
+        },
+        {
+          "name": "Office Wear",
+          "id": 341
+        },
+        {
+          "name": "Sleep Wear",
+          "id": 471
+        },
+        {
+          "name": "Sports/Gym Wear",
+          "id": 481
+        },
+        {
+          "name": "Travel/Carry Wear",
+          "id": 522
+        },
+        {
+          "name": "Wedding/Guest Wear - Formal",
+          "id": 549
+        }
+      ]
+    },
+    "season": {
+      "nameId": 14,
+      "options": [
+        {
+          "name": "All Season",
+          "id": 80
+        },
+        {
+          "name": "Fall Wear",
+          "id": 218
+        },
+        {
+          "name": "Spring Wear",
+          "id": 482
+        },
+        {
+          "name": "Summer Wear",
+          "id": 495
+        },
+        {
+          "name": "Winter Wear",
+          "id": 556
+        }
+      ]
+    },
+    "shirtFabrics": {
+      "nameId": 15,
+      "options": [
+        {
+          "name": "Blended Satin",
+          "id": 108
+        },
+        {
+          "name": "Boski",
+          "id": 117
+        },
+        {
+          "name": "Cambric",
+          "id": 131
+        },
+        {
+          "name": "Canvas",
+          "id": 134
+        },
+        {
+          "name": "Chambray",
+          "id": 141
+        },
+        {
+          "name": "Chanderi",
+          "id": 143
+        },
+        {
+          "name": "Chantilly",
+          "id": 144
+        },
+        {
+          "name": "Chenille",
+          "id": 148
+        },
+        {
+          "name": "Chiffon",
+          "id": 150
+        },
+        {
+          "name": "Chintz",
+          "id": 154
+        },
+        {
+          "name": "Chunri",
+          "id": 156
+        },
+        {
+          "name": "Corduroy",
+          "id": 162
+        },
+        {
+          "name": "Cotail",
+          "id": 164
+        },
+        {
+          "name": "Cotton",
+          "id": 165
+        },
+        {
+          "name": "Crepe",
+          "id": 175
+        },
+        {
+          "name": "Crinkle",
+          "id": 178
+        },
+        {
+          "name": "Cross Hetch",
+          "id": 182
+        },
+        {
+          "name": "Dacron",
+          "id": 188
+        },
+        {
+          "name": "Denim",
+          "id": 194
+        },
+        {
+          "name": "Dhanak",
+          "id": 196
+        },
+        {
+          "name": "Dobby",
+          "id": 199
+        },
+        {
+          "name": "Fine Voil",
+          "id": 224
+        },
+        {
+          "name": "Flannel",
+          "id": 227
+        },
+        {
+          "name": "Fleece",
+          "id": 231
+        },
+        {
+          "name": "Georgette",
+          "id": 242
+        },
+        {
+          "name": "Grip",
+          "id": 254
+        },
+        {
+          "name": "Herringbone",
+          "id": 257
+        },
+        {
+          "name": "Injected Slub",
+          "id": 263
+        },
+        {
+          "name": "Jacquard",
+          "id": 266
+        },
+        {
+          "name": "Jamawar",
+          "id": 267
+        },
+        {
+          "name": "Karandi",
+          "id": 273
+        },
+        {
+          "name": "Khaddar",
+          "id": 275
+        },
+        {
+          "name": "Latha",
+          "id": 284
+        },
+        {
+          "name": "Lawn",
+          "id": 286
+        },
+        {
+          "name": "Leather",
+          "id": 287
+        },
+        {
+          "name": "Leno Kara",
+          "id": 291
+        },
+        {
+          "name": "Linen",
+          "id": 298
+        },
+        {
+          "name": "Manaar",
+          "id": 304
+        },
+        {
+          "name": "Marabou",
+          "id": 305
+        },
+        {
+          "name": "Marina",
+          "id": 307
+        },
+        {
+          "name": "Masuri",
+          "id": 309
+        },
+        {
+          "name": "Melange",
+          "id": 314
+        },
+        {
+          "name": "Multi Neps",
+          "id": 329
+        },
+        {
+          "name": "Net",
+          "id": 336
+        },
+        {
+          "name": "Nidha",
+          "id": 337
+        },
+        {
+          "name": "Nylon",
+          "id": 340
+        },
+        {
+          "name": "Organza",
+          "id": 348
+        },
+        {
+          "name": "Parachute",
+          "id": 367
+        },
+        {
+          "name": "Pashmeena",
+          "id": 368
+        },
+        {
+          "name": "Pashmina",
+          "id": 369
+        },
+        {
+          "name": "Picot",
+          "id": 381
+        },
+        {
+          "name": "Polyester",
+          "id": 391
+        },
+        {
+          "name": "Poly Masoori",
+          "id": 398
+        },
+        {
+          "name": "Poly Modal",
+          "id": 399
+        },
+        {
+          "name": "Poplin",
+          "id": 409
+        },
+        {
+          "name": "Schiffli",
+          "id": 444
+        },
+        {
+          "name": "Silk",
+          "id": 458
+        },
+        {
+          "name": "Siro Yarn",
+          "id": 466
+        },
+        {
+          "name": "Spandex",
+          "id": 479
+        },
+        {
+          "name": "Suiting",
+          "id": 494
+        },
+        {
+          "name": "Terry",
+          "id": 508
+        },
+        {
+          "name": "Tissue",
+          "id": 518
+        },
+        {
+          "name": "Tropical",
+          "id": 524
+        },
+        {
+          "name": "Tulle",
+          "id": 527
+        },
+        {
+          "name": "Velvet",
+          "id": 540
+        },
+        {
+          "name": "Viscose",
+          "id": 542
+        },
+        {
+          "name": "Wash & Wear",
+          "id": 547
+        },
+        {
+          "name": "Wool",
+          "id": 559
+        },
+        {
+          "name": "Banarasi",
+          "id": 729
+        },
+        {
+          "name": "Voile",
+          "id": 747
+        },
+        {
+          "name": "Jersey Knit",
+          "id": 754
+        },
+        {
+          "name": "Charmuse/Shamooz",
+          "id": 814
+        },
+        {
+          "name": "PORQUE/Pique",
+          "id": 823
+        },
+        {
+          "name": "Moonlight",
+          "id": 844
+        },
+        {
+          "name": "Lurex",
+          "id": 845
+        }
+      ],
+      "details": {
+        "Blended Satin": [],
+        "Boski": [
+          {
+            "name": "Blend Boski",
+            "id": 837
+          },
+          {
+            "name": "Pure Boski",
+            "id": 2055
+          }
+        ],
+        "Cambric": [
+          {
+            "name": "Slub Cambric",
+            "id": 476
+          },
+          {
+            "name": "Twill Cambric",
+            "id": 530
+          },
+          {
+            "name": "Cambric Elastane",
+            "id": 738
+          },
+          {
+            "name": "Blended Cambric",
+            "id": 739
+          },
+          {
+            "name": "Viscose Cambric",
+            "id": 740
+          }
+        ],
+        "Canvas": [],
+        "Chambray": [
+          {
+            "name": "Textured Chambray",
+            "id": 838
+          },
+          {
+            "name": "Linen Chambray",
+            "id": 839
+          },
+          {
+            "name": "Denim-Like Chambray",
+            "id": 840
+          },
+          {
+            "name": "Organic Chambray",
+            "id": 841
+          }
+        ],
+        "Chanderi": [],
+        "Chantilly": [],
+        "Chenille": [],
+        "Chiffon": [
+          {
+            "name": "Bemberg Crinkle Chiffon",
+            "id": 100
+          },
+          {
+            "name": "PK Chiffon",
+            "id": 651
+          },
+          {
+            "name": "Pure Silk Chiffon",
+            "id": 652
+          },
+          {
+            "name": "Polyester Chiffon",
+            "id": 653
+          },
+          {
+            "name": "Cotton Chiffon",
+            "id": 654
+          },
+          {
+            "name": "Satin Chiffon",
+            "id": 655
+          },
+          {
+            "name": "Crinkle Chiffon",
+            "id": 656
+          },
+          {
+            "name": "PK Crinkle Chiffon",
+            "id": 657
+          },
+          {
+            "name": "Georgette Chiffon",
+            "id": 658
+          },
+          {
+            "name": "Jacquard Chiffon",
+            "id": 659
+          }
+        ],
+        "Chintz": [],
+        "Chunri": [],
+        "Corduroy": [
+          {
+            "name": "Standard Corduroy",
+            "id": 804
+          },
+          {
+            "name": "Wide-Wale Corduroy",
+            "id": 805
+          },
+          {
+            "name": "Pinwale Corduroy",
+            "id": 806
+          },
+          {
+            "name": "Brushed Corduroy",
+            "id": 807
+          }
+        ],
+        "Cotail": [],
+        "Cotton": [
+          {
+            "name": "Cotton Dobby",
+            "id": 166
+          },
+          {
+            "name": "Cotton Linen",
+            "id": 168
+          },
+          {
+            "name": "Cotton Satin",
+            "id": 170
+          },
+          {
+            "name": "Cotton Silk",
+            "id": 171
+          },
+          {
+            "name": "Seersucker",
+            "id": 447
+          },
+          {
+            "name": "Twill Cotton",
+            "id": 531
+          },
+          {
+            "name": "Zari Cotton",
+            "id": 569
+          },
+          {
+            "name": "Cambric Cotton",
+            "id": 589
+          },
+          {
+            "name": "Lawn Cotton",
+            "id": 590
+          },
+          {
+            "name": "Handwoven Cotton",
+            "id": 591
+          },
+          {
+            "name": "Swiss Cotton",
+            "id": 593
+          },
+          {
+            "name": "Cotton Krandi",
+            "id": 595
+          },
+          {
+            "name": "Organic Cotton",
+            "id": 596
+          },
+          {
+            "name": "Chikankari Cotton",
+            "id": 597
+          },
+          {
+            "name": "Cotton Muslin",
+            "id": 598
+          },
+          {
+            "name": "Cotton Jacquard",
+            "id": 2034
+          },
+          {
+            "name": "Leno Kara Cotton",
+            "id": 2043
+          },
+          {
+            "name": "Pure Cotton",
+            "id": 2049
+          }
+        ],
+        "Crepe": [
+          {
+            "name": "PK Crepe",
+            "id": 667
+          },
+          {
+            "name": "Cotton crepe",
+            "id": 668
+          },
+          {
+            "name": "polyester crepe",
+            "id": 669
+          },
+          {
+            "name": "Silk crepe",
+            "id": 670
+          },
+          {
+            "name": "satin crepe",
+            "id": 671
+          },
+          {
+            "name": "Moroccan crepe",
+            "id": 672
+          },
+          {
+            "name": "jacquard crepe",
+            "id": 673
+          },
+          {
+            "name": "Wool Crepe",
+            "id": 674
+          },
+          {
+            "name": "Moss Crepe",
+            "id": 3474
+          }
+        ],
+        "Crinkle": [],
+        "Cross Hetch": [],
+        "Dacron": [
+          {
+            "name": "Pure Dacron",
+            "id": 2056
+          }
+        ],
+        "Denim": [
+          {
+            "name": "Stretch Denim",
+            "id": 791
+          },
+          {
+            "name": "Selvedge Denim",
+            "id": 792
+          },
+          {
+            "name": "Coated Denim",
+            "id": 793
+          },
+          {
+            "name": "Stone Wash Denim",
+            "id": 794
+          },
+          {
+            "name": "Acid-Wash Denim",
+            "id": 795
+          }
+        ],
+        "Dhanak": [
+          {
+            "name": "Dhanak Wool",
+            "id": 796
+          },
+          {
+            "name": "Dhanak Linen",
+            "id": 797
+          }
+        ],
+        "Dobby": [
+          {
+            "name": "Dobby Crepe",
+            "id": 200
+          }
+        ],
+        "Fine Voil": [],
+        "Flannel": [],
+        "Fleece": [],
+        "Georgette": [
+          {
+            "name": "Polyester georgette",
+            "id": 660
+          },
+          {
+            "name": "Silk georgette",
+            "id": 661
+          },
+          {
+            "name": "crepe georgette",
+            "id": 662
+          },
+          {
+            "name": "jacquard georgette",
+            "id": 663
+          },
+          {
+            "name": "satin georgette",
+            "id": 664
+          },
+          {
+            "name": "Smoky Georgette",
+            "id": 665
+          },
+          {
+            "name": "velvet-blend georgette",
+            "id": 666
+          }
+        ],
+        "Grip": [
+          {
+            "name": "Poly Grip",
+            "id": 809
+          },
+          {
+            "name": "Textured Grip",
+            "id": 810
+          },
+          {
+            "name": "Silk Grip",
+            "id": 811
+          },
+          {
+            "name": "Grip-Jersey Blend",
+            "id": 813
+          },
+          {
+            "name": "Lurex Grip",
+            "id": 2032
+          }
+        ],
+        "Herringbone": [],
+        "Injected Slub": [],
+        "Jacquard": [
+          {
+            "name": "Brochea Jacquard",
+            "id": 125
+          },
+          {
+            "name": "Chain Yarn Jacquard",
+            "id": 140
+          },
+          {
+            "name": "Self Jacquard",
+            "id": 449
+          },
+          {
+            "name": "Yarn Dyed Jacquard",
+            "id": 564
+          },
+          {
+            "name": "Zari Jacquard",
+            "id": 570
+          },
+          {
+            "name": "Satin Polyester",
+            "id": 645
+          },
+          {
+            "name": "Banarasi Jacquard",
+            "id": 720
+          },
+          {
+            "name": "Organza Zari Jacquard",
+            "id": 721
+          },
+          {
+            "name": "Karandi Jacquard",
+            "id": 722
+          },
+          {
+            "name": "Fancy Chiffon Jacquard",
+            "id": 723
+          },
+          {
+            "name": "Viscose Jacquard",
+            "id": 724
+          },
+          {
+            "name": "Linen Jacquard",
+            "id": 725
+          },
+          {
+            "name": "Velvet Jacquard",
+            "id": 726
+          },
+          {
+            "name": "Chain yarn Jacquard",
+            "id": 727
+          },
+          {
+            "name": "Jamawar Jacquard",
+            "id": 728
+          },
+          {
+            "name": "Satin Polyester Jacquard",
+            "id": 2046
+          },
+          {
+            "name": "Blended Satin Jacquard",
+            "id": 2047
+          }
+        ],
+        "Jamawar": [
+          {
+            "name": "Traditional Jamawar",
+            "id": 799
+          },
+          {
+            "name": "Silk Jamawar",
+            "id": 800
+          },
+          {
+            "name": "Cotton Jamawar",
+            "id": 801
+          },
+          {
+            "name": "Wool Jamawar",
+            "id": 802
+          },
+          {
+            "name": "Synthetic Jamawar",
+            "id": 803
+          }
+        ],
+        "Karandi": [
+          {
+            "name": "Cotton Karandi",
+            "id": 167
+          },
+          {
+            "name": "Poly Karandi",
+            "id": 396
+          },
+          {
+            "name": "Poly Karandi Dobby",
+            "id": 397
+          },
+          {
+            "name": "Woolen Karandi",
+            "id": 784
+          },
+          {
+            "name": "Silk Karandi",
+            "id": 785
+          },
+          {
+            "name": "Blended Karandi",
+            "id": 787
+          }
+        ],
+        "Khaddar": [
+          {
+            "name": "Twill Khaddar",
+            "id": 532
+          },
+          {
+            "name": "Zari Khaddar",
+            "id": 571
+          },
+          {
+            "name": "Slub Khaddar",
+            "id": 765
+          },
+          {
+            "name": "Handwoven Khaddar",
+            "id": 766
+          },
+          {
+            "name": "Fine Khaddar",
+            "id": 767
+          },
+          {
+            "name": "Kamalia Khaddar",
+            "id": 768
+          },
+          {
+            "name": "Blended Khaddar",
+            "id": 769
+          },
+          {
+            "name": "Summer Khaddar",
+            "id": 770
+          },
+          {
+            "name": "Leno Kara Khaddar",
+            "id": 2048
+          }
+        ],
+        "Latha": [
+          {
+            "name": "Blended Latha",
+            "id": 836
+          }
+        ],
+        "Lawn": [
+          {
+            "name": "Ribbed Lawn",
+            "id": 429
+          },
+          {
+            "name": "Slub Lawn",
+            "id": 478
+          },
+          {
+            "name": "Swiss Lawn",
+            "id": 499
+          },
+          {
+            "name": "Zari Lawn",
+            "id": 572
+          },
+          {
+            "name": "Poly Lawn",
+            "id": 741
+          },
+          {
+            "name": "Silk Finish Lawn",
+            "id": 742
+          },
+          {
+            "name": "Textured Lawn",
+            "id": 743
+          },
+          {
+            "name": "Lawn Voile",
+            "id": 744
+          },
+          {
+            "name": "Lawn Karandi",
+            "id": 745
+          },
+          {
+            "name": "Structured/Non-woven Lawn",
+            "id": 746
+          },
+          {
+            "name": "Arabic Lawn",
+            "id": 2060
+          },
+          {
+            "name": "Paper Lawn",
+            "id": 2061
+          }
+        ],
+        "Leather": [
+          {
+            "name": "Faux Leather",
+            "id": 220
+          },
+          {
+            "name": "Leatherette",
+            "id": 288
+          },
+          {
+            "name": "Full-Grain Leather",
+            "id": 830
+          },
+          {
+            "name": "Split Leather",
+            "id": 831
+          },
+          {
+            "name": "Suede Leather",
+            "id": 832
+          },
+          {
+            "name": "Nubuck Leather",
+            "id": 833
+          },
+          {
+            "name": "Patent Leather",
+            "id": 834
+          },
+          {
+            "name": "Exotic Leather",
+            "id": 835
+          },
+          {
+            "name": "Pure Leather",
+            "id": 2054
+          }
+        ],
+        "Leno Kara": [],
+        "Linen": [
+          {
+            "name": "Blended Linen",
+            "id": 107
+          },
+          {
+            "name": "Twill Linen",
+            "id": 533
+          },
+          {
+            "name": "Pure Linen",
+            "id": 599
+          },
+          {
+            "name": "Irish Linen",
+            "id": 600
+          },
+          {
+            "name": "Viscose Linen",
+            "id": 601
+          },
+          {
+            "name": "Textured Linen",
+            "id": 602
+          },
+          {
+            "name": "Handkerchief Linen",
+            "id": 603
+          },
+          {
+            "name": "Slub Linen",
+            "id": 604
+          },
+          {
+            "name": "Washed Linen",
+            "id": 605
+          },
+          {
+            "name": "Organic Linen",
+            "id": 606
+          },
+          {
+            "name": "Linen Gauze",
+            "id": 607
+          },
+          {
+            "name": "Irish Crush",
+            "id": 3472
+          }
+        ],
+        "Manaar": [],
+        "Marabou": [],
+        "Marina": [
+          {
+            "name": "Marina Linen",
+            "id": 798
+          },
+          {
+            "name": "Pure Marina",
+            "id": 2053
+          }
+        ],
+        "Masuri": [
+          {
+            "name": "Pure Silk Masuri",
+            "id": 781
+          },
+          {
+            "name": "Cotton Masuri",
+            "id": 782
+          },
+          {
+            "name": "Zari Masuri",
+            "id": 783
+          }
+        ],
+        "Melange": [],
+        "Multi Neps": [
+          {
+            "name": "Multi Neps Jacquard",
+            "id": 330
+          }
+        ],
+        "Net": [
+          {
+            "name": "Khaddi Net",
+            "id": 276
+          },
+          {
+            "name": "Khaddi Net Shabnam Zari",
+            "id": 277
+          },
+          {
+            "name": "Polyester Net",
+            "id": 392
+          },
+          {
+            "name": "Poly Silk Cotton Net",
+            "id": 406
+          },
+          {
+            "name": "Silk Cotton Net",
+            "id": 459
+          },
+          {
+            "name": "Silk Khaddi Net",
+            "id": 460
+          },
+          {
+            "name": "Zari Net",
+            "id": 693
+          },
+          {
+            "name": "Cotton Net",
+            "id": 695
+          },
+          {
+            "name": "Banarasi Jacquard Net",
+            "id": 696
+          },
+          {
+            "name": "Silk Khadi Net",
+            "id": 697
+          },
+          {
+            "name": "Shimmer Net",
+            "id": 698
+          },
+          {
+            "name": "French Net",
+            "id": 699
+          },
+          {
+            "name": "Chantelle Net",
+            "id": 700
+          },
+          {
+            "name": "Pearl Mesh Net",
+            "id": 701
+          },
+          {
+            "name": "Crystal Net",
+            "id": 702
+          },
+          {
+            "name": "Leno Kara Net",
+            "id": 2045
+          },
+          {
+            "name": "Organza Net",
+            "id": 2058
+          },
+          {
+            "name": "Lace Net",
+            "id": 2059
+          }
+        ],
+        "Nidha": [
+          {
+            "name": "Nidha Blend",
+            "id": 820
+          },
+          {
+            "name": "Royal Textured Nidah",
+            "id": 3471
+          }
+        ],
+        "Nylon": [
+          {
+            "name": "Pure Nylon",
+            "id": 2057
+          }
+        ],
+        "Organza": [
+          {
+            "name": "Poly Organza",
+            "id": 401
+          },
+          {
+            "name": "Zari Organza",
+            "id": 574
+          },
+          {
+            "name": "Crystal Organza",
+            "id": 685
+          },
+          {
+            "name": "Starlight Organza",
+            "id": 686
+          },
+          {
+            "name": "Kataan Organza",
+            "id": 687
+          },
+          {
+            "name": "Jacquard Organza",
+            "id": 688
+          },
+          {
+            "name": "Satin Organza",
+            "id": 689
+          },
+          {
+            "name": "Zari Embroidered Organza",
+            "id": 690
+          },
+          {
+            "name": "Self-Textured Organza",
+            "id": 691
+          },
+          {
+            "name": "Crinkle Organza",
+            "id": 692
+          },
+          {
+            "name": "Banarasi Organza",
+            "id": 2031
+          }
+        ],
+        "Parachute": [
+          {
+            "name": "Nylon Parachute",
+            "id": 827
+          },
+          {
+            "name": "Silk Parachute",
+            "id": 828
+          },
+          {
+            "name": "Laminated Parachute",
+            "id": 829
+          }
+        ],
+        "Pashmeena": [],
+        "Pashmina": [],
+        "Picot": [],
+        "Polyester": [
+          {
+            "name": "Polyester Nylon",
+            "id": 393
+          },
+          {
+            "name": "Pure Polyester",
+            "id": 641
+          },
+          {
+            "name": "Polycotton",
+            "id": 642
+          },
+          {
+            "name": "Polyester-Silk Blend",
+            "id": 643
+          },
+          {
+            "name": "Microfiber Polyester",
+            "id": 644
+          },
+          {
+            "name": "Satin Polyester",
+            "id": 645
+          },
+          {
+            "name": "Crepe Polyester",
+            "id": 646
+          },
+          {
+            "name": "Chiffon Polyester",
+            "id": 647
+          },
+          {
+            "name": "Georgette Polyester",
+            "id": 648
+          },
+          {
+            "name": "Twill Polyester",
+            "id": 649
+          },
+          {
+            "name": "Polyester Jacquard",
+            "id": 650
+          },
+          {
+            "name": "Blended Satin Polyester",
+            "id": 2044
+          }
+        ],
+        "Poly Masoori": [],
+        "Poly Modal": [],
+        "Poplin": [],
+        "Schiffli": [
+          {
+            "name": "Schiffli Blended",
+            "id": 808
+          }
+        ],
+        "Silk": [
+          {
+            "name": "Blended Grip Silk",
+            "id": 106
+          },
+          {
+            "name": "Etles Silk",
+            "id": 214
+          },
+          {
+            "name": "Kattan Silk",
+            "id": 274
+          },
+          {
+            "name": "Khaddi Silk",
+            "id": 278
+          },
+          {
+            "name": "Poly Grip Silk",
+            "id": 395
+          },
+          {
+            "name": "Poly Silk",
+            "id": 405
+          },
+          {
+            "name": "Thai Silk",
+            "id": 511
+          },
+          {
+            "name": "Pure Silk",
+            "id": 608
+          },
+          {
+            "name": "Raw Silk",
+            "id": 609
+          },
+          {
+            "name": "Kosa Silk",
+            "id": 610
+          },
+          {
+            "name": "Mulberry Silk",
+            "id": 611
+          },
+          {
+            "name": "Chiffon Silk",
+            "id": 612
+          },
+          {
+            "name": "Georgette Silk",
+            "id": 613
+          },
+          {
+            "name": "Banarsi Silk",
+            "id": 614
+          },
+          {
+            "name": "Ahimsa Silk",
+            "id": 615
+          },
+          {
+            "name": "Organza Silk",
+            "id": 616
+          },
+          {
+            "name": "Satin Silk",
+            "id": 617
+          },
+          {
+            "name": "Crepe Silk",
+            "id": 618
+          },
+          {
+            "name": "Tussar Silk",
+            "id": 619
+          },
+          {
+            "name": "Polyester Kattan Silk",
+            "id": 620
+          },
+          {
+            "name": "Blended Kattan Silk",
+            "id": 621
+          },
+          {
+            "name": "Paper Silk",
+            "id": 622
+          },
+          {
+            "name": "Tissue Silk",
+            "id": 623
+          },
+          {
+            "name": "Medium Silk",
+            "id": 624
+          },
+          {
+            "name": "PK Raw Silk",
+            "id": 625
+          },
+          {
+            "name": "PK Grip Silk",
+            "id": 626
+          },
+          {
+            "name": "PK Charmuse Silk",
+            "id": 627
+          },
+          {
+            "name": "Jacquard Silk",
+            "id": 628
+          }
+        ],
+        "Siro Yarn": [],
+        "Spandex": [
+          {
+            "name": "Nylon-Spandex",
+            "id": 788
+          },
+          {
+            "name": "Polyester-Spandex",
+            "id": 789
+          },
+          {
+            "name": "Cotton-Spandex",
+            "id": 790
+          },
+          {
+            "name": "Pure Spandex",
+            "id": 2052
+          }
+        ],
+        "Suiting": [
+          {
+            "name": "Yarn Dyed",
+            "id": 843
+          }
+        ],
+        "Terry": [
+          {
+            "name": "French Terry",
+            "id": 821
+          },
+          {
+            "name": "Velour Terry",
+            "id": 822
+          }
+        ],
+        "Tissue": [
+          {
+            "name": "Bemberg Tissue",
+            "id": 102
+          },
+          {
+            "name": "Bemberg Tissue Glaze",
+            "id": 103
+          },
+          {
+            "name": "Indian Tissue",
+            "id": 261
+          },
+          {
+            "name": "Poly Tissue",
+            "id": 407
+          },
+          {
+            "name": "Silk Tissue",
+            "id": 771
+          },
+          {
+            "name": "Satin Tissue",
+            "id": 772
+          },
+          {
+            "name": "Cotton Tissue",
+            "id": 773
+          },
+          {
+            "name": "Zari Tissue",
+            "id": 774
+          },
+          {
+            "name": "Viscose Tissue Fabric",
+            "id": 775
+          },
+          {
+            "name": "Organza Tissue",
+            "id": 776
+          },
+          {
+            "name": "Crepe Tissue",
+            "id": 777
+          },
+          {
+            "name": "Taffeta Tissue",
+            "id": 780
+          }
+        ],
+        "Tropical": [],
+        "Tulle": [],
+        "Velvet": [
+          {
+            "name": "Pashmina Velvet",
+            "id": 703
+          },
+          {
+            "name": "Velveteen",
+            "id": 704
+          },
+          {
+            "name": "Crushed Velvet",
+            "id": 705
+          },
+          {
+            "name": "Satin Velvet",
+            "id": 706
+          },
+          {
+            "name": "Zari Velvet",
+            "id": 707
+          },
+          {
+            "name": "Banarasi Velvet",
+            "id": 708
+          },
+          {
+            "name": "Crinkle Velvet",
+            "id": 709
+          },
+          {
+            "name": "Rayon Velvet",
+            "id": 710
+          },
+          {
+            "name": "Silk Satin Velvet",
+            "id": 711
+          },
+          {
+            "name": "Organza Velvet",
+            "id": 712
+          },
+          {
+            "name": "PK Velvet",
+            "id": 713
+          },
+          {
+            "name": "Faux Velvet",
+            "id": 714
+          },
+          {
+            "name": "Chinese Micro Velvet 3000",
+            "id": 715
+          },
+          {
+            "name": "Chinese Micro Velvet 5000",
+            "id": 716
+          },
+          {
+            "name": "Chinese Micro Velvet 7000",
+            "id": 717
+          },
+          {
+            "name": "Chinese Micro Velvet 9000",
+            "id": 718
+          }
+        ],
+        "Viscose": [
+          {
+            "name": "Cotton Viscose",
+            "id": 173
+          },
+          {
+            "name": "Poly Viscose",
+            "id": 408
+          },
+          {
+            "name": "Viscose Raw Silk",
+            "id": 543
+          },
+          {
+            "name": "Viscose Thai Silk",
+            "id": 544
+          },
+          {
+            "name": "Viscose Rayon",
+            "id": 675
+          },
+          {
+            "name": "Crepe Viscose",
+            "id": 676
+          },
+          {
+            "name": "Stretch Viscose",
+            "id": 677
+          },
+          {
+            "name": "Satin Viscose",
+            "id": 678
+          },
+          {
+            "name": "Jacquard Viscose",
+            "id": 679
+          },
+          {
+            "name": "Viscose Georgette",
+            "id": 680
+          },
+          {
+            "name": "Kotail",
+            "id": 681
+          },
+          {
+            "name": "Twill Viscose",
+            "id": 682
+          },
+          {
+            "name": "Viscose Modal",
+            "id": 683
+          },
+          {
+            "name": "Pure Viscose",
+            "id": 2051
+          }
+        ],
+        "Wash & Wear": [
+          {
+            "name": "Textured Wash & Wear",
+            "id": 510
+          }
+        ],
+        "Wool": [
+          {
+            "name": "Wool Viscose",
+            "id": 561
+          },
+          {
+            "name": "Cashmere Wool",
+            "id": 629
+          },
+          {
+            "name": "Worsted Wool",
+            "id": 630
+          },
+          {
+            "name": "Pashmina Wool",
+            "id": 631
+          },
+          {
+            "name": "Felted Wool",
+            "id": 632
+          },
+          {
+            "name": "Tweed Wool",
+            "id": 633
+          },
+          {
+            "name": "Blended Wool",
+            "id": 634
+          },
+          {
+            "name": "Acrylic Wool",
+            "id": 635
+          },
+          {
+            "name": "Peach Wool",
+            "id": 636
+          },
+          {
+            "name": "Mohair",
+            "id": 637
+          },
+          {
+            "name": "Angora Wool",
+            "id": 638
+          },
+          {
+            "name": "Alpaca Wool",
+            "id": 639
+          },
+          {
+            "name": "Merino Wool",
+            "id": 640
+          },
+          {
+            "name": "Pure Wool",
+            "id": 2050
+          }
+        ],
+        "Banarasi": [
+          {
+            "name": "Banarasi Resham Silk",
+            "id": 730
+          },
+          {
+            "name": "Banarasi Brocade",
+            "id": 731
+          },
+          {
+            "name": "Banarasi Jamawar",
+            "id": 732
+          },
+          {
+            "name": "Banarasi Katan",
+            "id": 733
+          },
+          {
+            "name": "Tissue Banarasi",
+            "id": 735
+          },
+          {
+            "name": "Tanchoi Banarasi",
+            "id": 736
+          },
+          {
+            "name": "Cotton Silk Banarasi",
+            "id": 737
+          },
+          {
+            "name": "Banarasi Organza",
+            "id": 2031
+          }
+        ],
+        "Voile": [
+          {
+            "name": "Swiss Voil",
+            "id": 501
+          },
+          {
+            "name": "Textured Voil",
+            "id": 509
+          },
+          {
+            "name": "Cotton Voile",
+            "id": 748
+          },
+          {
+            "name": "Synthetic Voile",
+            "id": 749
+          },
+          {
+            "name": "Crinkled Voile",
+            "id": 750
+          },
+          {
+            "name": "Transparent Voile",
+            "id": 751
+          },
+          {
+            "name": "Zari Voile",
+            "id": 752
+          },
+          {
+            "name": "Stretch Voile",
+            "id": 753
+          }
+        ],
+        "Jersey Knit": [
+          {
+            "name": "Single Jersey Knit",
+            "id": 755
+          },
+          {
+            "name": "Interlock Knit",
+            "id": 756
+          },
+          {
+            "name": "Cotton Jersey",
+            "id": 757
+          },
+          {
+            "name": "Viscose Jersey",
+            "id": 758
+          },
+          {
+            "name": "Merino Wool Jersey",
+            "id": 759
+          },
+          {
+            "name": "Fleece Jersey Knit",
+            "id": 760
+          },
+          {
+            "name": "Melange Jersey Knit",
+            "id": 761
+          },
+          {
+            "name": "Velour Jersey Knit",
+            "id": 762
+          },
+          {
+            "name": "Korean ITY",
+            "id": 3473
+          }
+        ],
+        "Charmuse/Shamooz": [
+          {
+            "name": "White Feather Shamooz",
+            "id": 815
+          },
+          {
+            "name": "Silk Charmeuse",
+            "id": 816
+          },
+          {
+            "name": "Polyester Charmeuse",
+            "id": 817
+          },
+          {
+            "name": "Satin-Back Charmeuse",
+            "id": 818
+          },
+          {
+            "name": "Double-Sided Charmeuse",
+            "id": 819
+          }
+        ],
+        "PORQUE/Pique": [
+          {
+            "name": "Cotton Pique",
+            "id": 824
+          },
+          {
+            "name": "Polyester Pique",
+            "id": 825
+          },
+          {
+            "name": "Wool Pique",
+            "id": 826
+          }
+        ],
+        "Moonlight": [],
+        "Lurex": [
+          {
+            "name": "Lurex Organza",
+            "id": 847
+          },
+          {
+            "name": "Lurex Tissue",
+            "id": 848
+          },
+          {
+            "name": "Lurex Grip",
+            "id": 2032
+          }
+        ]
+      }
+    },
+    "topFit": {
+      "nameId": 19,
+      "options": [
+        {
+          "name": "Cropped",
+          "id": 181
+        },
+        {
+          "name": "Custom",
+          "id": 184
+        },
+        {
+          "name": "Custom Fit",
+          "id": 185
+        },
+        {
+          "name": "Loose Fit",
+          "id": 301
+        },
+        {
+          "name": "Regular Fit",
+          "id": 424
+        },
+        {
+          "name": "Skinny Fit",
+          "id": 468
+        },
+        {
+          "name": "Slim-Fit",
+          "id": 472
+        }
+      ]
+    },
+    "topStyle": {
+      "nameId": 21,
+      "options": [
+        {
+          "name": "Boyfriend",
+          "id": 119
+        },
+        {
+          "name": "Straight Cut Kurta",
+          "id": 1439
+        },
+        {
+          "name": "A-Line Kurta",
+          "id": 1440
+        },
+        {
+          "name": "Anarkali Kurta",
+          "id": 1441
+        },
+        {
+          "name": "Peplum Kurta",
+          "id": 1442
+        },
+        {
+          "name": "High-Low Kurta",
+          "id": 1443
+        },
+        {
+          "name": "Flared Kurta",
+          "id": 1444
+        },
+        {
+          "name": "Kaftan Kurta",
+          "id": 1445
+        },
+        {
+          "name": "Tunic Kurta",
+          "id": 1446
+        },
+        {
+          "name": "Long Kurta",
+          "id": 1447
+        },
+        {
+          "name": "Short Kurta",
+          "id": 1448
+        },
+        {
+          "name": "Belted Kurta",
+          "id": 1449
+        },
+        {
+          "name": "Straight Kurta",
+          "id": 1450
+        },
+        {
+          "name": "Asymmetrical Kurta",
+          "id": 1451
+        }
+      ]
+    },
+    "trouserFabrics": {
+      "nameId": 22,
+      "options": [
+        {
+          "name": "Blended Satin",
+          "id": 108
+        },
+        {
+          "name": "Boski",
+          "id": 117
+        },
+        {
+          "name": "Cambric",
+          "id": 131
+        },
+        {
+          "name": "Canvas",
+          "id": 134
+        },
+        {
+          "name": "Chambray",
+          "id": 141
+        },
+        {
+          "name": "Chanderi",
+          "id": 143
+        },
+        {
+          "name": "Chantilly",
+          "id": 144
+        },
+        {
+          "name": "Chenille",
+          "id": 148
+        },
+        {
+          "name": "Chiffon",
+          "id": 150
+        },
+        {
+          "name": "Chintz",
+          "id": 154
+        },
+        {
+          "name": "Chunri",
+          "id": 156
+        },
+        {
+          "name": "Corduroy",
+          "id": 162
+        },
+        {
+          "name": "Cotail",
+          "id": 164
+        },
+        {
+          "name": "Cotton",
+          "id": 165
+        },
+        {
+          "name": "Crepe",
+          "id": 175
+        },
+        {
+          "name": "Crinkle",
+          "id": 178
+        },
+        {
+          "name": "Cross Hetch",
+          "id": 182
+        },
+        {
+          "name": "Dacron",
+          "id": 188
+        },
+        {
+          "name": "Denim",
+          "id": 194
+        },
+        {
+          "name": "Dhanak",
+          "id": 196
+        },
+        {
+          "name": "Dobby",
+          "id": 199
+        },
+        {
+          "name": "Fine Voil",
+          "id": 224
+        },
+        {
+          "name": "Flannel",
+          "id": 227
+        },
+        {
+          "name": "Fleece",
+          "id": 231
+        },
+        {
+          "name": "Georgette",
+          "id": 242
+        },
+        {
+          "name": "Grip",
+          "id": 254
+        },
+        {
+          "name": "Herringbone",
+          "id": 257
+        },
+        {
+          "name": "Injected Slub",
+          "id": 263
+        },
+        {
+          "name": "Jacquard",
+          "id": 266
+        },
+        {
+          "name": "Jamawar",
+          "id": 267
+        },
+        {
+          "name": "Karandi",
+          "id": 273
+        },
+        {
+          "name": "Khaddar",
+          "id": 275
+        },
+        {
+          "name": "Latha",
+          "id": 284
+        },
+        {
+          "name": "Lawn",
+          "id": 286
+        },
+        {
+          "name": "Leather",
+          "id": 287
+        },
+        {
+          "name": "Leno Kara",
+          "id": 291
+        },
+        {
+          "name": "Linen",
+          "id": 298
+        },
+        {
+          "name": "Manaar",
+          "id": 304
+        },
+        {
+          "name": "Marabou",
+          "id": 305
+        },
+        {
+          "name": "Marina",
+          "id": 307
+        },
+        {
+          "name": "Masuri",
+          "id": 309
+        },
+        {
+          "name": "Melange",
+          "id": 314
+        },
+        {
+          "name": "Multi Neps",
+          "id": 329
+        },
+        {
+          "name": "Net",
+          "id": 336
+        },
+        {
+          "name": "Nidha",
+          "id": 337
+        },
+        {
+          "name": "Nylon",
+          "id": 340
+        },
+        {
+          "name": "Organza",
+          "id": 348
+        },
+        {
+          "name": "Parachute",
+          "id": 367
+        },
+        {
+          "name": "Pashmeena",
+          "id": 368
+        },
+        {
+          "name": "Pashmina",
+          "id": 369
+        },
+        {
+          "name": "Picot",
+          "id": 381
+        },
+        {
+          "name": "Polyester",
+          "id": 391
+        },
+        {
+          "name": "Poly Masoori",
+          "id": 398
+        },
+        {
+          "name": "Poly Modal",
+          "id": 399
+        },
+        {
+          "name": "Poplin",
+          "id": 409
+        },
+        {
+          "name": "Schiffli",
+          "id": 444
+        },
+        {
+          "name": "Silk",
+          "id": 458
+        },
+        {
+          "name": "Siro Yarn",
+          "id": 466
+        },
+        {
+          "name": "Spandex",
+          "id": 479
+        },
+        {
+          "name": "Suiting",
+          "id": 494
+        },
+        {
+          "name": "Terry",
+          "id": 508
+        },
+        {
+          "name": "Tissue",
+          "id": 518
+        },
+        {
+          "name": "Tropical",
+          "id": 524
+        },
+        {
+          "name": "Tulle",
+          "id": 527
+        },
+        {
+          "name": "Velvet",
+          "id": 540
+        },
+        {
+          "name": "Viscose",
+          "id": 542
+        },
+        {
+          "name": "Wash & Wear",
+          "id": 547
+        },
+        {
+          "name": "Wool",
+          "id": 559
+        },
+        {
+          "name": "Banarasi",
+          "id": 729
+        },
+        {
+          "name": "Voile",
+          "id": 747
+        },
+        {
+          "name": "Jersey Knit",
+          "id": 754
+        },
+        {
+          "name": "Charmuse/Shamooz",
+          "id": 814
+        },
+        {
+          "name": "PORQUE/Pique",
+          "id": 823
+        },
+        {
+          "name": "Moonlight",
+          "id": 844
+        },
+        {
+          "name": "Lurex",
+          "id": 845
+        }
+      ],
+      "details": {
+        "Blended Satin": [],
+        "Boski": [
+          {
+            "name": "Blend Boski",
+            "id": 837
+          },
+          {
+            "name": "Pure Boski",
+            "id": 2055
+          }
+        ],
+        "Cambric": [
+          {
+            "name": "Slub Cambric",
+            "id": 476
+          },
+          {
+            "name": "Twill Cambric",
+            "id": 530
+          },
+          {
+            "name": "Cambric Elastane",
+            "id": 738
+          },
+          {
+            "name": "Blended Cambric",
+            "id": 739
+          },
+          {
+            "name": "Viscose Cambric",
+            "id": 740
+          }
+        ],
+        "Canvas": [],
+        "Chambray": [
+          {
+            "name": "Textured Chambray",
+            "id": 838
+          },
+          {
+            "name": "Linen Chambray",
+            "id": 839
+          },
+          {
+            "name": "Denim-Like Chambray",
+            "id": 840
+          },
+          {
+            "name": "Organic Chambray",
+            "id": 841
+          }
+        ],
+        "Chanderi": [],
+        "Chantilly": [],
+        "Chenille": [],
+        "Chiffon": [
+          {
+            "name": "Bemberg Crinkle Chiffon",
+            "id": 100
+          },
+          {
+            "name": "PK Chiffon",
+            "id": 651
+          },
+          {
+            "name": "Pure Silk Chiffon",
+            "id": 652
+          },
+          {
+            "name": "Polyester Chiffon",
+            "id": 653
+          },
+          {
+            "name": "Cotton Chiffon",
+            "id": 654
+          },
+          {
+            "name": "Satin Chiffon",
+            "id": 655
+          },
+          {
+            "name": "Crinkle Chiffon",
+            "id": 656
+          },
+          {
+            "name": "PK Crinkle Chiffon",
+            "id": 657
+          },
+          {
+            "name": "Georgette Chiffon",
+            "id": 658
+          },
+          {
+            "name": "Jacquard Chiffon",
+            "id": 659
+          }
+        ],
+        "Chintz": [],
+        "Chunri": [],
+        "Corduroy": [
+          {
+            "name": "Standard Corduroy",
+            "id": 804
+          },
+          {
+            "name": "Wide-Wale Corduroy",
+            "id": 805
+          },
+          {
+            "name": "Pinwale Corduroy",
+            "id": 806
+          },
+          {
+            "name": "Brushed Corduroy",
+            "id": 807
+          }
+        ],
+        "Cotail": [],
+        "Cotton": [
+          {
+            "name": "Cotton Dobby",
+            "id": 166
+          },
+          {
+            "name": "Cotton Linen",
+            "id": 168
+          },
+          {
+            "name": "Cotton Satin",
+            "id": 170
+          },
+          {
+            "name": "Cotton Silk",
+            "id": 171
+          },
+          {
+            "name": "Seersucker",
+            "id": 447
+          },
+          {
+            "name": "Twill Cotton",
+            "id": 531
+          },
+          {
+            "name": "Zari Cotton",
+            "id": 569
+          },
+          {
+            "name": "Cambric Cotton",
+            "id": 589
+          },
+          {
+            "name": "Lawn Cotton",
+            "id": 590
+          },
+          {
+            "name": "Handwoven Cotton",
+            "id": 591
+          },
+          {
+            "name": "Swiss Cotton",
+            "id": 593
+          },
+          {
+            "name": "Cotton Krandi",
+            "id": 595
+          },
+          {
+            "name": "Organic Cotton",
+            "id": 596
+          },
+          {
+            "name": "Chikankari Cotton",
+            "id": 597
+          },
+          {
+            "name": "Cotton Muslin",
+            "id": 598
+          },
+          {
+            "name": "Cotton Jacquard",
+            "id": 2034
+          },
+          {
+            "name": "Leno Kara Cotton",
+            "id": 2043
+          },
+          {
+            "name": "Pure Cotton",
+            "id": 2049
+          }
+        ],
+        "Crepe": [
+          {
+            "name": "PK Crepe",
+            "id": 667
+          },
+          {
+            "name": "Cotton crepe",
+            "id": 668
+          },
+          {
+            "name": "polyester crepe",
+            "id": 669
+          },
+          {
+            "name": "Silk crepe",
+            "id": 670
+          },
+          {
+            "name": "satin crepe",
+            "id": 671
+          },
+          {
+            "name": "Moroccan crepe",
+            "id": 672
+          },
+          {
+            "name": "jacquard crepe",
+            "id": 673
+          },
+          {
+            "name": "Wool Crepe",
+            "id": 674
+          },
+          {
+            "name": "Moss Crepe",
+            "id": 3474
+          }
+        ],
+        "Crinkle": [],
+        "Cross Hetch": [],
+        "Dacron": [
+          {
+            "name": "Pure Dacron",
+            "id": 2056
+          }
+        ],
+        "Denim": [
+          {
+            "name": "Stretch Denim",
+            "id": 791
+          },
+          {
+            "name": "Selvedge Denim",
+            "id": 792
+          },
+          {
+            "name": "Coated Denim",
+            "id": 793
+          },
+          {
+            "name": "Stone Wash Denim",
+            "id": 794
+          },
+          {
+            "name": "Acid-Wash Denim",
+            "id": 795
+          }
+        ],
+        "Dhanak": [
+          {
+            "name": "Dhanak Wool",
+            "id": 796
+          },
+          {
+            "name": "Dhanak Linen",
+            "id": 797
+          }
+        ],
+        "Dobby": [
+          {
+            "name": "Dobby Crepe",
+            "id": 200
+          }
+        ],
+        "Fine Voil": [],
+        "Flannel": [],
+        "Fleece": [],
+        "Georgette": [
+          {
+            "name": "Polyester georgette",
+            "id": 660
+          },
+          {
+            "name": "Silk georgette",
+            "id": 661
+          },
+          {
+            "name": "crepe georgette",
+            "id": 662
+          },
+          {
+            "name": "jacquard georgette",
+            "id": 663
+          },
+          {
+            "name": "satin georgette",
+            "id": 664
+          },
+          {
+            "name": "Smoky Georgette",
+            "id": 665
+          },
+          {
+            "name": "velvet-blend georgette",
+            "id": 666
+          }
+        ],
+        "Grip": [
+          {
+            "name": "Poly Grip",
+            "id": 809
+          },
+          {
+            "name": "Textured Grip",
+            "id": 810
+          },
+          {
+            "name": "Silk Grip",
+            "id": 811
+          },
+          {
+            "name": "Grip-Jersey Blend",
+            "id": 813
+          },
+          {
+            "name": "Lurex Grip",
+            "id": 2032
+          }
+        ],
+        "Herringbone": [],
+        "Injected Slub": [],
+        "Jacquard": [
+          {
+            "name": "Brochea Jacquard",
+            "id": 125
+          },
+          {
+            "name": "Chain Yarn Jacquard",
+            "id": 140
+          },
+          {
+            "name": "Self Jacquard",
+            "id": 449
+          },
+          {
+            "name": "Yarn Dyed Jacquard",
+            "id": 564
+          },
+          {
+            "name": "Zari Jacquard",
+            "id": 570
+          },
+          {
+            "name": "Satin Polyester",
+            "id": 645
+          },
+          {
+            "name": "Banarasi Jacquard",
+            "id": 720
+          },
+          {
+            "name": "Organza Zari Jacquard",
+            "id": 721
+          },
+          {
+            "name": "Karandi Jacquard",
+            "id": 722
+          },
+          {
+            "name": "Fancy Chiffon Jacquard",
+            "id": 723
+          },
+          {
+            "name": "Viscose Jacquard",
+            "id": 724
+          },
+          {
+            "name": "Linen Jacquard",
+            "id": 725
+          },
+          {
+            "name": "Velvet Jacquard",
+            "id": 726
+          },
+          {
+            "name": "Chain yarn Jacquard",
+            "id": 727
+          },
+          {
+            "name": "Jamawar Jacquard",
+            "id": 728
+          },
+          {
+            "name": "Satin Polyester Jacquard",
+            "id": 2046
+          },
+          {
+            "name": "Blended Satin Jacquard",
+            "id": 2047
+          }
+        ],
+        "Jamawar": [
+          {
+            "name": "Traditional Jamawar",
+            "id": 799
+          },
+          {
+            "name": "Silk Jamawar",
+            "id": 800
+          },
+          {
+            "name": "Cotton Jamawar",
+            "id": 801
+          },
+          {
+            "name": "Wool Jamawar",
+            "id": 802
+          },
+          {
+            "name": "Synthetic Jamawar",
+            "id": 803
+          }
+        ],
+        "Karandi": [
+          {
+            "name": "Cotton Karandi",
+            "id": 167
+          },
+          {
+            "name": "Poly Karandi",
+            "id": 396
+          },
+          {
+            "name": "Poly Karandi Dobby",
+            "id": 397
+          },
+          {
+            "name": "Woolen Karandi",
+            "id": 784
+          },
+          {
+            "name": "Silk Karandi",
+            "id": 785
+          },
+          {
+            "name": "Blended Karandi",
+            "id": 787
+          }
+        ],
+        "Khaddar": [
+          {
+            "name": "Twill Khaddar",
+            "id": 532
+          },
+          {
+            "name": "Zari Khaddar",
+            "id": 571
+          },
+          {
+            "name": "Slub Khaddar",
+            "id": 765
+          },
+          {
+            "name": "Handwoven Khaddar",
+            "id": 766
+          },
+          {
+            "name": "Fine Khaddar",
+            "id": 767
+          },
+          {
+            "name": "Kamalia Khaddar",
+            "id": 768
+          },
+          {
+            "name": "Blended Khaddar",
+            "id": 769
+          },
+          {
+            "name": "Summer Khaddar",
+            "id": 770
+          },
+          {
+            "name": "Leno Kara Khaddar",
+            "id": 2048
+          }
+        ],
+        "Latha": [
+          {
+            "name": "Blended Latha",
+            "id": 836
+          }
+        ],
+        "Lawn": [
+          {
+            "name": "Ribbed Lawn",
+            "id": 429
+          },
+          {
+            "name": "Slub Lawn",
+            "id": 478
+          },
+          {
+            "name": "Swiss Lawn",
+            "id": 499
+          },
+          {
+            "name": "Zari Lawn",
+            "id": 572
+          },
+          {
+            "name": "Poly Lawn",
+            "id": 741
+          },
+          {
+            "name": "Silk Finish Lawn",
+            "id": 742
+          },
+          {
+            "name": "Textured Lawn",
+            "id": 743
+          },
+          {
+            "name": "Lawn Voile",
+            "id": 744
+          },
+          {
+            "name": "Lawn Karandi",
+            "id": 745
+          },
+          {
+            "name": "Structured/Non-woven Lawn",
+            "id": 746
+          },
+          {
+            "name": "Arabic Lawn",
+            "id": 2060
+          },
+          {
+            "name": "Paper Lawn",
+            "id": 2061
+          }
+        ],
+        "Leather": [
+          {
+            "name": "Faux Leather",
+            "id": 220
+          },
+          {
+            "name": "Leatherette",
+            "id": 288
+          },
+          {
+            "name": "Full-Grain Leather",
+            "id": 830
+          },
+          {
+            "name": "Split Leather",
+            "id": 831
+          },
+          {
+            "name": "Suede Leather",
+            "id": 832
+          },
+          {
+            "name": "Nubuck Leather",
+            "id": 833
+          },
+          {
+            "name": "Patent Leather",
+            "id": 834
+          },
+          {
+            "name": "Exotic Leather",
+            "id": 835
+          },
+          {
+            "name": "Pure Leather",
+            "id": 2054
+          }
+        ],
+        "Leno Kara": [],
+        "Linen": [
+          {
+            "name": "Blended Linen",
+            "id": 107
+          },
+          {
+            "name": "Twill Linen",
+            "id": 533
+          },
+          {
+            "name": "Pure Linen",
+            "id": 599
+          },
+          {
+            "name": "Irish Linen",
+            "id": 600
+          },
+          {
+            "name": "Viscose Linen",
+            "id": 601
+          },
+          {
+            "name": "Textured Linen",
+            "id": 602
+          },
+          {
+            "name": "Handkerchief Linen",
+            "id": 603
+          },
+          {
+            "name": "Slub Linen",
+            "id": 604
+          },
+          {
+            "name": "Washed Linen",
+            "id": 605
+          },
+          {
+            "name": "Organic Linen",
+            "id": 606
+          },
+          {
+            "name": "Linen Gauze",
+            "id": 607
+          },
+          {
+            "name": "Irish Crush",
+            "id": 3472
+          }
+        ],
+        "Manaar": [],
+        "Marabou": [],
+        "Marina": [
+          {
+            "name": "Marina Linen",
+            "id": 798
+          },
+          {
+            "name": "Pure Marina",
+            "id": 2053
+          }
+        ],
+        "Masuri": [
+          {
+            "name": "Pure Silk Masuri",
+            "id": 781
+          },
+          {
+            "name": "Cotton Masuri",
+            "id": 782
+          },
+          {
+            "name": "Zari Masuri",
+            "id": 783
+          }
+        ],
+        "Melange": [],
+        "Multi Neps": [
+          {
+            "name": "Multi Neps Jacquard",
+            "id": 330
+          }
+        ],
+        "Net": [
+          {
+            "name": "Khaddi Net",
+            "id": 276
+          },
+          {
+            "name": "Khaddi Net Shabnam Zari",
+            "id": 277
+          },
+          {
+            "name": "Polyester Net",
+            "id": 392
+          },
+          {
+            "name": "Poly Silk Cotton Net",
+            "id": 406
+          },
+          {
+            "name": "Silk Cotton Net",
+            "id": 459
+          },
+          {
+            "name": "Silk Khaddi Net",
+            "id": 460
+          },
+          {
+            "name": "Zari Net",
+            "id": 693
+          },
+          {
+            "name": "Cotton Net",
+            "id": 695
+          },
+          {
+            "name": "Banarasi Jacquard Net",
+            "id": 696
+          },
+          {
+            "name": "Silk Khadi Net",
+            "id": 697
+          },
+          {
+            "name": "Shimmer Net",
+            "id": 698
+          },
+          {
+            "name": "French Net",
+            "id": 699
+          },
+          {
+            "name": "Chantelle Net",
+            "id": 700
+          },
+          {
+            "name": "Pearl Mesh Net",
+            "id": 701
+          },
+          {
+            "name": "Crystal Net",
+            "id": 702
+          },
+          {
+            "name": "Leno Kara Net",
+            "id": 2045
+          },
+          {
+            "name": "Organza Net",
+            "id": 2058
+          },
+          {
+            "name": "Lace Net",
+            "id": 2059
+          }
+        ],
+        "Nidha": [
+          {
+            "name": "Nidha Blend",
+            "id": 820
+          },
+          {
+            "name": "Royal Textured Nidah",
+            "id": 3471
+          }
+        ],
+        "Nylon": [
+          {
+            "name": "Pure Nylon",
+            "id": 2057
+          }
+        ],
+        "Organza": [
+          {
+            "name": "Poly Organza",
+            "id": 401
+          },
+          {
+            "name": "Zari Organza",
+            "id": 574
+          },
+          {
+            "name": "Crystal Organza",
+            "id": 685
+          },
+          {
+            "name": "Starlight Organza",
+            "id": 686
+          },
+          {
+            "name": "Kataan Organza",
+            "id": 687
+          },
+          {
+            "name": "Jacquard Organza",
+            "id": 688
+          },
+          {
+            "name": "Satin Organza",
+            "id": 689
+          },
+          {
+            "name": "Zari Embroidered Organza",
+            "id": 690
+          },
+          {
+            "name": "Self-Textured Organza",
+            "id": 691
+          },
+          {
+            "name": "Crinkle Organza",
+            "id": 692
+          },
+          {
+            "name": "Banarasi Organza",
+            "id": 2031
+          }
+        ],
+        "Parachute": [
+          {
+            "name": "Nylon Parachute",
+            "id": 827
+          },
+          {
+            "name": "Silk Parachute",
+            "id": 828
+          },
+          {
+            "name": "Laminated Parachute",
+            "id": 829
+          }
+        ],
+        "Pashmeena": [],
+        "Pashmina": [],
+        "Picot": [],
+        "Polyester": [
+          {
+            "name": "Polyester Nylon",
+            "id": 393
+          },
+          {
+            "name": "Pure Polyester",
+            "id": 641
+          },
+          {
+            "name": "Polycotton",
+            "id": 642
+          },
+          {
+            "name": "Polyester-Silk Blend",
+            "id": 643
+          },
+          {
+            "name": "Microfiber Polyester",
+            "id": 644
+          },
+          {
+            "name": "Satin Polyester",
+            "id": 645
+          },
+          {
+            "name": "Crepe Polyester",
+            "id": 646
+          },
+          {
+            "name": "Chiffon Polyester",
+            "id": 647
+          },
+          {
+            "name": "Georgette Polyester",
+            "id": 648
+          },
+          {
+            "name": "Twill Polyester",
+            "id": 649
+          },
+          {
+            "name": "Polyester Jacquard",
+            "id": 650
+          },
+          {
+            "name": "Blended Satin Polyester",
+            "id": 2044
+          }
+        ],
+        "Poly Masoori": [],
+        "Poly Modal": [],
+        "Poplin": [],
+        "Schiffli": [
+          {
+            "name": "Schiffli Blended",
+            "id": 808
+          }
+        ],
+        "Silk": [
+          {
+            "name": "Blended Grip Silk",
+            "id": 106
+          },
+          {
+            "name": "Etles Silk",
+            "id": 214
+          },
+          {
+            "name": "Kattan Silk",
+            "id": 274
+          },
+          {
+            "name": "Khaddi Silk",
+            "id": 278
+          },
+          {
+            "name": "Poly Grip Silk",
+            "id": 395
+          },
+          {
+            "name": "Poly Silk",
+            "id": 405
+          },
+          {
+            "name": "Thai Silk",
+            "id": 511
+          },
+          {
+            "name": "Pure Silk",
+            "id": 608
+          },
+          {
+            "name": "Raw Silk",
+            "id": 609
+          },
+          {
+            "name": "Kosa Silk",
+            "id": 610
+          },
+          {
+            "name": "Mulberry Silk",
+            "id": 611
+          },
+          {
+            "name": "Chiffon Silk",
+            "id": 612
+          },
+          {
+            "name": "Georgette Silk",
+            "id": 613
+          },
+          {
+            "name": "Banarsi Silk",
+            "id": 614
+          },
+          {
+            "name": "Ahimsa Silk",
+            "id": 615
+          },
+          {
+            "name": "Organza Silk",
+            "id": 616
+          },
+          {
+            "name": "Satin Silk",
+            "id": 617
+          },
+          {
+            "name": "Crepe Silk",
+            "id": 618
+          },
+          {
+            "name": "Tussar Silk",
+            "id": 619
+          },
+          {
+            "name": "Polyester Kattan Silk",
+            "id": 620
+          },
+          {
+            "name": "Blended Kattan Silk",
+            "id": 621
+          },
+          {
+            "name": "Paper Silk",
+            "id": 622
+          },
+          {
+            "name": "Tissue Silk",
+            "id": 623
+          },
+          {
+            "name": "Medium Silk",
+            "id": 624
+          },
+          {
+            "name": "PK Raw Silk",
+            "id": 625
+          },
+          {
+            "name": "PK Grip Silk",
+            "id": 626
+          },
+          {
+            "name": "PK Charmuse Silk",
+            "id": 627
+          },
+          {
+            "name": "Jacquard Silk",
+            "id": 628
+          }
+        ],
+        "Siro Yarn": [],
+        "Spandex": [
+          {
+            "name": "Nylon-Spandex",
+            "id": 788
+          },
+          {
+            "name": "Polyester-Spandex",
+            "id": 789
+          },
+          {
+            "name": "Cotton-Spandex",
+            "id": 790
+          },
+          {
+            "name": "Pure Spandex",
+            "id": 2052
+          }
+        ],
+        "Suiting": [
+          {
+            "name": "Yarn Dyed",
+            "id": 843
+          }
+        ],
+        "Terry": [
+          {
+            "name": "French Terry",
+            "id": 821
+          },
+          {
+            "name": "Velour Terry",
+            "id": 822
+          }
+        ],
+        "Tissue": [
+          {
+            "name": "Bemberg Tissue",
+            "id": 102
+          },
+          {
+            "name": "Bemberg Tissue Glaze",
+            "id": 103
+          },
+          {
+            "name": "Indian Tissue",
+            "id": 261
+          },
+          {
+            "name": "Poly Tissue",
+            "id": 407
+          },
+          {
+            "name": "Silk Tissue",
+            "id": 771
+          },
+          {
+            "name": "Satin Tissue",
+            "id": 772
+          },
+          {
+            "name": "Cotton Tissue",
+            "id": 773
+          },
+          {
+            "name": "Zari Tissue",
+            "id": 774
+          },
+          {
+            "name": "Viscose Tissue Fabric",
+            "id": 775
+          },
+          {
+            "name": "Organza Tissue",
+            "id": 776
+          },
+          {
+            "name": "Crepe Tissue",
+            "id": 777
+          },
+          {
+            "name": "Taffeta Tissue",
+            "id": 780
+          }
+        ],
+        "Tropical": [],
+        "Tulle": [],
+        "Velvet": [
+          {
+            "name": "Pashmina Velvet",
+            "id": 703
+          },
+          {
+            "name": "Velveteen",
+            "id": 704
+          },
+          {
+            "name": "Crushed Velvet",
+            "id": 705
+          },
+          {
+            "name": "Satin Velvet",
+            "id": 706
+          },
+          {
+            "name": "Zari Velvet",
+            "id": 707
+          },
+          {
+            "name": "Banarasi Velvet",
+            "id": 708
+          },
+          {
+            "name": "Crinkle Velvet",
+            "id": 709
+          },
+          {
+            "name": "Rayon Velvet",
+            "id": 710
+          },
+          {
+            "name": "Silk Satin Velvet",
+            "id": 711
+          },
+          {
+            "name": "Organza Velvet",
+            "id": 712
+          },
+          {
+            "name": "PK Velvet",
+            "id": 713
+          },
+          {
+            "name": "Faux Velvet",
+            "id": 714
+          },
+          {
+            "name": "Chinese Micro Velvet 3000",
+            "id": 715
+          },
+          {
+            "name": "Chinese Micro Velvet 5000",
+            "id": 716
+          },
+          {
+            "name": "Chinese Micro Velvet 7000",
+            "id": 717
+          },
+          {
+            "name": "Chinese Micro Velvet 9000",
+            "id": 718
+          }
+        ],
+        "Viscose": [
+          {
+            "name": "Cotton Viscose",
+            "id": 173
+          },
+          {
+            "name": "Poly Viscose",
+            "id": 408
+          },
+          {
+            "name": "Viscose Raw Silk",
+            "id": 543
+          },
+          {
+            "name": "Viscose Thai Silk",
+            "id": 544
+          },
+          {
+            "name": "Viscose Rayon",
+            "id": 675
+          },
+          {
+            "name": "Crepe Viscose",
+            "id": 676
+          },
+          {
+            "name": "Stretch Viscose",
+            "id": 677
+          },
+          {
+            "name": "Satin Viscose",
+            "id": 678
+          },
+          {
+            "name": "Jacquard Viscose",
+            "id": 679
+          },
+          {
+            "name": "Viscose Georgette",
+            "id": 680
+          },
+          {
+            "name": "Kotail",
+            "id": 681
+          },
+          {
+            "name": "Twill Viscose",
+            "id": 682
+          },
+          {
+            "name": "Viscose Modal",
+            "id": 683
+          },
+          {
+            "name": "Pure Viscose",
+            "id": 2051
+          }
+        ],
+        "Wash & Wear": [
+          {
+            "name": "Textured Wash & Wear",
+            "id": 510
+          }
+        ],
+        "Wool": [
+          {
+            "name": "Wool Viscose",
+            "id": 561
+          },
+          {
+            "name": "Cashmere Wool",
+            "id": 629
+          },
+          {
+            "name": "Worsted Wool",
+            "id": 630
+          },
+          {
+            "name": "Pashmina Wool",
+            "id": 631
+          },
+          {
+            "name": "Felted Wool",
+            "id": 632
+          },
+          {
+            "name": "Tweed Wool",
+            "id": 633
+          },
+          {
+            "name": "Blended Wool",
+            "id": 634
+          },
+          {
+            "name": "Acrylic Wool",
+            "id": 635
+          },
+          {
+            "name": "Peach Wool",
+            "id": 636
+          },
+          {
+            "name": "Mohair",
+            "id": 637
+          },
+          {
+            "name": "Angora Wool",
+            "id": 638
+          },
+          {
+            "name": "Alpaca Wool",
+            "id": 639
+          },
+          {
+            "name": "Merino Wool",
+            "id": 640
+          },
+          {
+            "name": "Pure Wool",
+            "id": 2050
+          }
+        ],
+        "Banarasi": [
+          {
+            "name": "Banarasi Resham Silk",
+            "id": 730
+          },
+          {
+            "name": "Banarasi Brocade",
+            "id": 731
+          },
+          {
+            "name": "Banarasi Jamawar",
+            "id": 732
+          },
+          {
+            "name": "Banarasi Katan",
+            "id": 733
+          },
+          {
+            "name": "Tissue Banarasi",
+            "id": 735
+          },
+          {
+            "name": "Tanchoi Banarasi",
+            "id": 736
+          },
+          {
+            "name": "Cotton Silk Banarasi",
+            "id": 737
+          },
+          {
+            "name": "Banarasi Organza",
+            "id": 2031
+          }
+        ],
+        "Voile": [
+          {
+            "name": "Swiss Voil",
+            "id": 501
+          },
+          {
+            "name": "Textured Voil",
+            "id": 509
+          },
+          {
+            "name": "Cotton Voile",
+            "id": 748
+          },
+          {
+            "name": "Synthetic Voile",
+            "id": 749
+          },
+          {
+            "name": "Crinkled Voile",
+            "id": 750
+          },
+          {
+            "name": "Transparent Voile",
+            "id": 751
+          },
+          {
+            "name": "Zari Voile",
+            "id": 752
+          },
+          {
+            "name": "Stretch Voile",
+            "id": 753
+          }
+        ],
+        "Jersey Knit": [
+          {
+            "name": "Single Jersey Knit",
+            "id": 755
+          },
+          {
+            "name": "Interlock Knit",
+            "id": 756
+          },
+          {
+            "name": "Cotton Jersey",
+            "id": 757
+          },
+          {
+            "name": "Viscose Jersey",
+            "id": 758
+          },
+          {
+            "name": "Merino Wool Jersey",
+            "id": 759
+          },
+          {
+            "name": "Fleece Jersey Knit",
+            "id": 760
+          },
+          {
+            "name": "Melange Jersey Knit",
+            "id": 761
+          },
+          {
+            "name": "Velour Jersey Knit",
+            "id": 762
+          },
+          {
+            "name": "Korean ITY",
+            "id": 3473
+          }
+        ],
+        "Charmuse/Shamooz": [
+          {
+            "name": "White Feather Shamooz",
+            "id": 815
+          },
+          {
+            "name": "Silk Charmeuse",
+            "id": 816
+          },
+          {
+            "name": "Polyester Charmeuse",
+            "id": 817
+          },
+          {
+            "name": "Satin-Back Charmeuse",
+            "id": 818
+          },
+          {
+            "name": "Double-Sided Charmeuse",
+            "id": 819
+          }
+        ],
+        "PORQUE/Pique": [
+          {
+            "name": "Cotton Pique",
+            "id": 824
+          },
+          {
+            "name": "Polyester Pique",
+            "id": 825
+          },
+          {
+            "name": "Wool Pique",
+            "id": 826
+          }
+        ],
+        "Moonlight": [],
+        "Lurex": [
+          {
+            "name": "Lurex Organza",
+            "id": 847
+          },
+          {
+            "name": "Lurex Tissue",
+            "id": 848
+          },
+          {
+            "name": "Lurex Grip",
+            "id": 2032
+          }
+        ]
+      }
+    },
+    "workTechnique": {
+      "nameId": 23,
+      "options": [
+        {
+          "name": "Acid Wash",
+          "id": 77
+        },
+        {
+          "name": "Adda Work",
+          "id": 79
+        },
+        {
+          "name": "Applique",
+          "id": 88
+        },
+        {
+          "name": "Beading",
+          "id": 98
+        },
+        {
+          "name": "Blanket Stitch",
+          "id": 105
+        },
+        {
+          "name": "Block Printed",
+          "id": 109
+        },
+        {
+          "name": "Boring",
+          "id": 116
+        },
+        {
+          "name": "Chain Stitch",
+          "id": 139
+        },
+        {
+          "name": "Crocheting",
+          "id": 180
+        },
+        {
+          "name": "Cross Stitch",
+          "id": 183
+        },
+        {
+          "name": "Cut Work",
+          "id": 186
+        },
+        {
+          "name": "Desize Wash",
+          "id": 195
+        },
+        {
+          "name": "Digital Printed",
+          "id": 197
+        },
+        {
+          "name": "Discharge Printing",
+          "id": 198
+        },
+        {
+          "name": "Dyed",
+          "id": 204
+        },
+        {
+          "name": "Embellished",
+          "id": 208
+        },
+        {
+          "name": "Emboss",
+          "id": 209
+        },
+        {
+          "name": "Embossed Printed",
+          "id": 210
+        },
+        {
+          "name": "Embossing",
+          "id": 211
+        },
+        {
+          "name": "Embroidered",
+          "id": 212
+        },
+        {
+          "name": "Fabric Painting",
+          "id": 217
+        },
+        {
+          "name": "Feather Stitch",
+          "id": 221
+        },
+        {
+          "name": "Flatbed Printed",
+          "id": 230
+        },
+        {
+          "name": "Flexography",
+          "id": 232
+        },
+        {
+          "name": "Foam Printed",
+          "id": 233
+        },
+        {
+          "name": "Foil Printed",
+          "id": 234
+        },
+        {
+          "name": "French Knot",
+          "id": 239
+        },
+        {
+          "name": "Glass work",
+          "id": 245
+        },
+        {
+          "name": "Gold Plating",
+          "id": 247
+        },
+        {
+          "name": "Gota Work",
+          "id": 249
+        },
+        {
+          "name": "Lacework",
+          "id": 282
+        },
+        {
+          "name": "Laser",
+          "id": 283
+        },
+        {
+          "name": "Long & Short Stitch",
+          "id": 300
+        },
+        {
+          "name": "Mirror Work",
+          "id": 323
+        },
+        {
+          "name": "Offset Printed",
+          "id": 342
+        },
+        {
+          "name": "Paste Printed",
+          "id": 373
+        },
+        {
+          "name": "Patchwork",
+          "id": 374
+        },
+        {
+          "name": "Printed",
+          "id": 412
+        },
+        {
+          "name": "Quilting",
+          "id": 419
+        },
+        {
+          "name": "Resin Work",
+          "id": 426
+        },
+        {
+          "name": "Rotary Printed",
+          "id": 431
+        },
+        {
+          "name": "Running Stitch",
+          "id": 434
+        },
+        {
+          "name": "Schiffli",
+          "id": 444
+        },
+        {
+          "name": "Screen Printed",
+          "id": 445
+        },
+        {
+          "name": "Sequining",
+          "id": 450
+        },
+        {
+          "name": "Silver Coating",
+          "id": 462
+        },
+        {
+          "name": "Stem Stitch",
+          "id": 484
+        },
+        {
+          "name": "Stitch",
+          "id": 485
+        },
+        {
+          "name": "Stone Dyed",
+          "id": 486
+        },
+        {
+          "name": "Stone work",
+          "id": 487
+        },
+        {
+          "name": "Stone Work",
+          "id": 488
+        },
+        {
+          "name": "Sublimation Printed",
+          "id": 492
+        },
+        {
+          "name": "Tassel Work",
+          "id": 505
+        },
+        {
+          "name": "Tie & Dye",
+          "id": 516
+        },
+        {
+          "name": "Two Tone Dyed",
+          "id": 534
+        },
+        {
+          "name": "Wire Wrapping",
+          "id": 557
+        },
+        {
+          "name": "Zardozi",
+          "id": 567
+        }
+      ]
+    },
+    "liningAttached": {
+      "nameId": 10,
+      "options": [
+        {
+          "name": "As shown in Picture",
+          "id": 92
+        },
+        {
+          "name": "Full Lining",
+          "id": 241
+        },
+        {
+          "name": "No Lining",
+          "id": 338
+        }
+      ]
+    }
+  }
+}
