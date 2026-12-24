@@ -1,4 +1,5 @@
 import { getSupabaseAdmin } from '@/lib/supabase-server'
+import { normalizeBrandKey } from '@/lib/shopifyBrandMatch'
 import { normalizeStrStockSku, type StrStockItem, type StrStockInput } from '@/lib/strStock'
 import { attachPosBrandsToStrRows } from '@/lib/strStockBrand'
 
@@ -117,11 +118,45 @@ export type StrStockListResult = {
   pageSize: number
 }
 
+function strStockBrandMatches(rowBrand: string, filterBrand: string): boolean {
+  const wanted = String(filterBrand ?? '').trim()
+  if (!wanted) return true
+  if (wanted === '__empty__') return !String(rowBrand ?? '').trim()
+  return normalizeBrandKey(rowBrand) === normalizeBrandKey(wanted)
+}
+
+async function fetchStrStockRowsMatchingServer(params: {
+  search: string
+  shopifyStatus: StrStockShopifyStatusFilter
+}): Promise<StrStockItem[]> {
+  const admin = getSupabaseAdmin()
+  const rows: StrStockItem[] = []
+  let from = 0
+
+  while (true) {
+    let q = admin
+      .from('str_stock')
+      .select(STR_STOCK_SELECT)
+      .order('updated_at', { ascending: false })
+      .order('id', { ascending: false }) as unknown as StrStockListQueryBuilder
+    q = applyStrStockListFilters(q, params.search, params.shopifyStatus)
+    const { data, error } = await q.range(from, from + STR_STOCK_ID_BATCH_SIZE - 1)
+    if (error) throw new Error(error.message)
+    const batch = (data ?? []).map((row) => rowToStrStockItem(row))
+    rows.push(...batch)
+    if (batch.length < STR_STOCK_ID_BATCH_SIZE) break
+    from += STR_STOCK_ID_BATCH_SIZE
+  }
+
+  return attachPosBrandsToStrRows(rows)
+}
+
 export async function queryStrStockListServer(params: {
   page: number
   pageSize?: number
   search?: string
   shopifyStatus?: StrStockShopifyStatusFilter
+  brand?: string
 }): Promise<StrStockListResult> {
   const page = Math.max(1, params.page || 1)
   const pageSize = Math.min(
@@ -130,6 +165,21 @@ export async function queryStrStockListServer(params: {
   )
   const search = String(params.search ?? '').trim()
   const shopifyStatus = params.shopifyStatus ?? 'all'
+  const brand = String(params.brand ?? '').trim()
+
+  if (brand) {
+    const matched = (await fetchStrStockRowsMatchingServer({ search, shopifyStatus })).filter((row) =>
+      strStockBrandMatches(row.brand, brand)
+    )
+    const from = (page - 1) * pageSize
+    return {
+      rows: matched.slice(from, from + pageSize),
+      totalCount: matched.length,
+      page,
+      pageSize,
+    }
+  }
+
   const from = (page - 1) * pageSize
   const to = from + pageSize - 1
 
@@ -159,9 +209,19 @@ export async function queryStrStockListServer(params: {
 export async function queryStrStockMatchingIdsServer(params: {
   search?: string
   shopifyStatus?: StrStockShopifyStatusFilter
+  brand?: string
 }): Promise<string[]> {
   const search = String(params.search ?? '').trim()
   const shopifyStatus = params.shopifyStatus ?? 'all'
+  const brand = String(params.brand ?? '').trim()
+
+  if (brand) {
+    const matched = (await fetchStrStockRowsMatchingServer({ search, shopifyStatus })).filter((row) =>
+      strStockBrandMatches(row.brand, brand)
+    )
+    return matched.map((row) => row.id).filter(Boolean)
+  }
+
   const admin = getSupabaseAdmin()
   const ids: string[] = []
   let from = 0

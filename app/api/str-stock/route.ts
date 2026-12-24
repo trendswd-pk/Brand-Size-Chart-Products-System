@@ -89,15 +89,16 @@ export async function GET(request: NextRequest) {
     const search = String(searchParams.get('q') ?? searchParams.get('search') ?? '')
     const shopifyRaw = String(searchParams.get('shopifyStatus') ?? 'all') as StrStockShopifyStatusFilter
     const shopifyStatus = SHOPIFY_STATUS_VALUES.has(shopifyRaw) ? shopifyRaw : 'all'
+    const brand = String(searchParams.get('brand') ?? '').trim()
 
     if (searchParams.get('ids') === '1') {
-      const ids = await queryStrStockMatchingIdsServer({ search, shopifyStatus })
+      const ids = await queryStrStockMatchingIdsServer({ search, shopifyStatus, brand })
       return NextResponse.json({ ids, totalCount: ids.length }, { headers: NO_STORE_HEADERS })
     }
 
     const page = Math.max(1, Number(searchParams.get('page') ?? 1) || 1)
     const pageSize = Math.max(1, Number(searchParams.get('pageSize') ?? 50) || 50)
-    const result = await queryStrStockListServer({ page, pageSize, search, shopifyStatus })
+    const result = await queryStrStockListServer({ page, pageSize, search, shopifyStatus, brand })
     return NextResponse.json(result, { headers: NO_STORE_HEADERS })
   } catch (err) {
     return NextResponse.json(

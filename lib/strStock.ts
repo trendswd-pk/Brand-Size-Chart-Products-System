@@ -35,6 +35,7 @@ export async function fetchStrStockList(options?: {
   pageSize?: number
   search?: string
   shopifyStatus?: string
+  brand?: string
   signal?: AbortSignal
 }): Promise<{ rows: StrStockItem[]; totalCount: number }> {
   const params = new URLSearchParams()
@@ -44,6 +45,8 @@ export async function fetchStrStockList(options?: {
   if (search) params.set('q', search)
   const status = String(options?.shopifyStatus ?? 'all').trim()
   if (status && status !== 'all') params.set('shopifyStatus', status)
+  const brand = String(options?.brand ?? '').trim()
+  if (brand) params.set('brand', brand)
 
   const res = await fetch(`/api/str-stock?${params.toString()}`, {
     method: 'GET',
@@ -101,6 +104,7 @@ export async function deleteStrStockItem(id: string): Promise<void> {
 export async function fetchStrStockMatchingIds(options?: {
   search?: string
   shopifyStatus?: string
+  brand?: string
 }): Promise<string[]> {
   const params = new URLSearchParams()
   params.set('ids', '1')
@@ -108,6 +112,8 @@ export async function fetchStrStockMatchingIds(options?: {
   if (search) params.set('q', search)
   const status = String(options?.shopifyStatus ?? 'all').trim()
   if (status && status !== 'all') params.set('shopifyStatus', status)
+  const brand = String(options?.brand ?? '').trim()
+  if (brand) params.set('brand', brand)
 
   const res = await fetch(`/api/str-stock?${params.toString()}`, {
     method: 'GET',

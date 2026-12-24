@@ -37,6 +37,7 @@ import {
 } from '@/lib/posStock'
 import { readPosStockImportSheet, type PosStockImportSheet } from '@/lib/posStockImport'
 import { downloadPosStockCsv } from '@/lib/posStockExport'
+import { fetchSizeChartBrandCatalog } from '@/lib/sizeChartBrandOptions'
 import {
   formatPosStockShopifyStatus,
   pushBarcodeToShopify,
@@ -95,6 +96,7 @@ type PosStockListFilters = {
   notListedOnAnyWebsite: boolean
   stuff: string
   category: string
+  brand: string
 }
 
 const EMPTY_POS_STOCK_FILTERS: PosStockListFilters = {
@@ -107,6 +109,7 @@ const EMPTY_POS_STOCK_FILTERS: PosStockListFilters = {
   notListedOnAnyWebsite: false,
   stuff: '',
   category: '',
+  brand: '',
 }
 
 const POS_STOCK_ZERO_HIDE_FILTERS = [
@@ -141,6 +144,7 @@ function posStockFiltersFromSearchParams(params: { get: (key: string) => string 
     notListedOnAnyWebsite: params.get('notListedOnAnyWebsite') === '1',
     stuff: String(params.get('stuff') ?? '').trim(),
     category: String(params.get('category') ?? '').trim(),
+    brand: String(params.get('brand') ?? '').trim(),
   }
 }
 
@@ -150,6 +154,7 @@ function countActivePosStockFilters(filters: PosStockListFilters): number {
   if (filters.notListedOnAnyWebsite) count += 1
   if (filters.stuff) count += 1
   if (filters.category) count += 1
+  if (filters.brand) count += 1
   for (const option of POS_STOCK_ZERO_HIDE_FILTERS) {
     if (filters[option.key]) count += 1
   }
@@ -159,11 +164,20 @@ function countActivePosStockFilters(filters: PosStockListFilters): number {
 type PosStockFilterFieldsProps = {
   filters: PosStockListFilters
   setFilters: React.Dispatch<React.SetStateAction<PosStockListFilters>>
+  brandOptions: string[]
   idSuffix?: string
   onFilterChange?: () => void
 }
 
-function PosStockFilterFields({ filters, setFilters, idSuffix = '', onFilterChange }: PosStockFilterFieldsProps) {
+function PosStockFilterFields({
+  filters,
+  setFilters,
+  brandOptions,
+  idSuffix = '',
+  onFilterChange,
+}: PosStockFilterFieldsProps) {
+  const brands =
+    filters.brand && !brandOptions.includes(filters.brand) ? [filters.brand, ...brandOptions] : brandOptions
   return (
     <div className="space-y-3">
       <div>
@@ -185,6 +199,27 @@ function PosStockFilterFields({ filters, setFilters, idSuffix = '', onFilterChan
           <option value="brand_mismatch">Brand mismatch</option>
           <option value="no_sku">No SKU</option>
           <option value="unchecked">Not checked</option>
+        </select>
+      </div>
+      <div>
+        <label htmlFor={`pos-stock-brand${idSuffix}`} className="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">
+          Brand
+        </label>
+        <select
+          id={`pos-stock-brand${idSuffix}`}
+          value={filters.brand}
+          onChange={(e) => {
+            setFilters((prev) => ({ ...prev, brand: e.target.value }))
+            onFilterChange?.()
+          }}
+          className={posStockFilterSelectClass}
+        >
+          <option value="">All brands</option>
+          {brands.map((value) => (
+            <option key={value} value={value}>
+              {value}
+            </option>
+          ))}
         </select>
       </div>
       <div>
@@ -349,11 +384,26 @@ export default function PosStockPageClient() {
 
   const [searchNeedle, setSearchNeedle] = useState('')
   const [filters, setFilters] = useState<PosStockListFilters>(() => posStockFiltersFromSearchParams(searchParams))
+  const [brandOptions, setBrandOptions] = useState<string[]>([])
   const searchParamKey = searchParams.toString()
 
   useEffect(() => {
     setFilters(posStockFiltersFromSearchParams(searchParams))
   }, [searchParamKey, searchParams])
+
+  useEffect(() => {
+    let cancelled = false
+    void fetchSizeChartBrandCatalog()
+      .then((catalog) => {
+        if (!cancelled) setBrandOptions(catalog.brands)
+      })
+      .catch(() => {
+        if (!cancelled) setBrandOptions([])
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
   const [filterOpen, setFilterOpen] = useState(false)
   const [filterPos, setFilterPos] = useState<{ top: number; left: number } | null>(null)
   const [actionsMenuOpen, setActionsMenuOpen] = useState(false)
@@ -423,6 +473,7 @@ export default function PosStockPageClient() {
             notListedOnAnyWebsite: filters.notListedOnAnyWebsite,
             stuff: filters.stuff,
             category: filters.category,
+            brand: filters.brand,
           },
           columnFilters: columnFilters as Record<string, string>,
           sort: columnSort,
@@ -470,6 +521,7 @@ export default function PosStockPageClient() {
         notListedOnAnyWebsite: filters.notListedOnAnyWebsite,
         stuff: filters.stuff,
         category: filters.category,
+        brand: filters.brand,
       },
       columnFilters: columnFilters as Record<string, string>,
       sort: columnSort,
@@ -2066,6 +2118,7 @@ export default function PosStockPageClient() {
                   <PosStockFilterFields
                     filters={filters}
                     setFilters={setFilters}
+                    brandOptions={brandOptions}
                     idSuffix="-mobile"
                     onFilterChange={handleFilterChange}
                   />
@@ -2099,6 +2152,7 @@ export default function PosStockPageClient() {
                   <PosStockFilterFields
                     filters={filters}
                     setFilters={setFilters}
+                    brandOptions={brandOptions}
                     idSuffix="-desktop"
                     onFilterChange={handleFilterChange}
                   />

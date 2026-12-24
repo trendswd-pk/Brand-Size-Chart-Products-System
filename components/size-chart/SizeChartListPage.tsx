@@ -35,10 +35,12 @@ import {
 } from '@/components/size-chart/sizeChartStyles'
 import { formatDisplayDate } from '@/lib/dateFormat'
 import {
+  SIZE_CHART_LIST_BRAND_PARAM,
   SIZE_CHART_LIST_STATUS_PARAM,
   parseSizeChartListStatusParam,
   type SizeChartListStatusFilter,
 } from '@/lib/sizeChartListNav'
+import { normalizeBrandKey } from '@/lib/shopifyBrandMatch'
 import { downloadSizeChartPng, type SizeChartExportLayout } from '@/lib/sizeChartExport'
 import {
   SIZE_CHART_STATUS,
@@ -126,17 +128,41 @@ export default function SizeChartListPage({
     () => parseSizeChartListStatusParam(searchParams.get(SIZE_CHART_LIST_STATUS_PARAM)),
     [searchParams]
   )
+  const brandFilter = useMemo(
+    () => String(searchParams.get(SIZE_CHART_LIST_BRAND_PARAM) ?? '').trim(),
+    [searchParams]
+  )
 
-  const setStatusFilter = useCallback(
-    (next: SizeChartListStatusFilter) => {
+  const replaceListParams = useCallback(
+    (mutate: (params: URLSearchParams) => void) => {
       const params = new URLSearchParams(searchParams.toString())
-      if (next === 'all') params.delete(SIZE_CHART_LIST_STATUS_PARAM)
-      else params.set(SIZE_CHART_LIST_STATUS_PARAM, next)
+      mutate(params)
       const qs = params.toString()
       router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false })
       setCurrentPage(1)
     },
     [pathname, router, searchParams]
+  )
+
+  const setStatusFilter = useCallback(
+    (next: SizeChartListStatusFilter) => {
+      replaceListParams((params) => {
+        if (next === 'all') params.delete(SIZE_CHART_LIST_STATUS_PARAM)
+        else params.set(SIZE_CHART_LIST_STATUS_PARAM, next)
+      })
+    },
+    [replaceListParams]
+  )
+
+  const setBrandFilter = useCallback(
+    (next: string) => {
+      replaceListParams((params) => {
+        const value = next.trim()
+        if (!value) params.delete(SIZE_CHART_LIST_BRAND_PARAM)
+        else params.set(SIZE_CHART_LIST_BRAND_PARAM, value)
+      })
+    },
+    [replaceListParams]
   )
 
   const reload = useCallback(() => setRefreshKey((k) => k + 1), [])
@@ -197,17 +223,30 @@ export default function SizeChartListPage({
   const showActionColumn = true
   const tableColSpan = 7
 
+  const brandOptions = useMemo(() => {
+    const brands = [...new Set(charts.map((chart) => String(chart.brand ?? '').trim()).filter(Boolean))]
+    brands.sort((a, b) => a.localeCompare(b))
+    if (brandFilter && !brands.some((brand) => normalizeBrandKey(brand) === normalizeBrandKey(brandFilter))) {
+      brands.unshift(brandFilter)
+    }
+    return brands
+  }, [charts, brandFilter])
+
   const filteredCharts = useMemo(() => {
     let rows = charts
     if (statusFilter !== 'all') {
       rows = rows.filter((c) => c.status === statusFilter)
+    }
+    if (brandFilter) {
+      const wanted = normalizeBrandKey(brandFilter)
+      rows = rows.filter((c) => normalizeBrandKey(c.brand) === wanted)
     }
     const q = searchNeedle.trim().toLowerCase()
     if (!q) return rows
     return rows.filter(
       (c) => c.article_code.toLowerCase().includes(q) || String(c.brand ?? '').toLowerCase().includes(q)
     )
-  }, [charts, searchNeedle, statusFilter])
+  }, [charts, searchNeedle, statusFilter, brandFilter])
 
   const totalItems = filteredCharts.length
   const totalPages = Math.max(1, Math.ceil(totalItems / listPageSize) || 1)
@@ -445,13 +484,29 @@ export default function SizeChartListPage({
             ) : null}
           </div>
         </div>
-        <div className="flex w-full items-center gap-2 lg:w-auto lg:justify-end">
+        <div className="flex w-full flex-wrap items-center gap-2 lg:w-auto lg:justify-end">
           <ShipmentsSearchField
             onNeedleChange={handleSearchNeedleChange}
             placeholder="Search article code or Brand…"
             aria-label="Search by article code or Brand"
             className={`${sizeChartToolbarSearchClass} min-w-0 flex-1 !w-auto !max-w-none lg:!max-w-[280px] lg:flex-none`}
           />
+          <select
+            className={`${sizeChartToolbarStatusClass} w-auto shrink-0 sm:min-w-[140px]`}
+            value={
+              brandOptions.find((brand) => normalizeBrandKey(brand) === normalizeBrandKey(brandFilter)) ??
+              brandFilter
+            }
+            onChange={(e) => setBrandFilter(e.target.value)}
+            aria-label="Filter by Brand"
+          >
+            <option value="">All brands</option>
+            {brandOptions.map((brand) => (
+              <option key={brand} value={brand}>
+                {brand}
+              </option>
+            ))}
+          </select>
           <select
             className={`${sizeChartToolbarStatusClass} w-auto shrink-0 sm:min-w-[160px]`}
             value={statusFilter}
@@ -509,8 +564,10 @@ export default function SizeChartListPage({
           </div>
         ) : totalItems === 0 ? (
           <div className="rounded-xl border border-gray-200 bg-white px-4 py-12 text-center text-sm text-gray-500 shadow-md dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400">
-            {searchNeedle.trim() ? 'No size charts match your search.' : 'No size charts yet.'}
-            {allowEdit && !searchNeedle.trim() ? (
+            {searchNeedle.trim() || brandFilter || statusFilter !== 'all'
+              ? 'No size charts match your filters.'
+              : 'No size charts yet.'}
+            {allowEdit && !searchNeedle.trim() && !brandFilter && statusFilter === 'all' ? (
               <button
                 type="button"
                 onClick={openAdd}
@@ -644,10 +701,10 @@ export default function SizeChartListPage({
                 ) : totalItems === 0 ? (
                   <tr>
                     <td colSpan={tableColSpan} className="px-6 py-12 text-center text-gray-500 dark:text-gray-400">
-                      {searchNeedle.trim()
-                        ? 'No size charts match your search.'
+                      {searchNeedle.trim() || brandFilter || statusFilter !== 'all'
+                        ? 'No size charts match your filters.'
                         : 'No size charts yet.'}
-                      {allowEdit && !searchNeedle.trim() ? (
+                      {allowEdit && !searchNeedle.trim() && !brandFilter && statusFilter === 'all' ? (
                         <button
                           type="button"
                           onClick={openAdd}

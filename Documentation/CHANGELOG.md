@@ -5,6 +5,7 @@ All notable changes to Trends WD Size Chart System are documented here.
 ## [1.5.0] — 2026-12-24
 
 ### Added
+- **Brand** filter is now on every list that already has filters: Products Details, POS Stock, STR Stock, Women Size Chart, and Kids Size Chart. Products Details uses the POS Brand for each Item Code. STR Stock uses the POS Brand for each SKU. Size Chart lists filter by the chart Brand.
 - Dashboard **Needs attention** now includes **POS items not on any website**: unique POS names that have quantity available and are not listed on a connected Shopify store. Names with no quantity are not counted. Opening that row shows POS Stock filtered to **Not listed on any website** and **Hide zero quantity**.
 - POS Stock: click a **Name** to open a popup of every color for that name, with each color’s SKU list.
 - Dashboard is now an operations overview with live counts for products, size charts, POS stock, STR stock, and connected Shopify stores.
@@ -15,6 +16,7 @@ All notable changes to Trends WD Size Chart System are documented here.
 - Products Details **Create on Shopify**, including bulk create, now uses the product POS Brand to pick the matching connected store. The store list is no longer shown. Mixed Brands in a bulk create go to their matching stores.
 - Products Details Shopify Collections and **Load collection** load from the store that matches the selected **Brand**. Size Chart **Update at Shopify** product search uses the chart Brand the same way.
 - Documentation screenshots for Add Product collections and Women/Kids **Update at Shopify** now show Brand-matched store routing from the production app.
+- Documentation screenshots for Products filters and Women/Kids Size Chart lists now show the Brand filter from the production app.
 - Dashboard section titles now show their helper text from an info icon next to the title, instead of a line under the title.
 - Dashboard **Recently updated products** is now **POS items not on any website**, grouped by Stuff or Category. Stuff is the default. Each group shows its product count and opens POS Stock with **Not listed on any website**, **Hide zero quantity**, and that Stuff or Category.
 - Dashboard **POS items not on any website** now places the Stuff/Category dropdown in the panel header. The **View all** link was removed.

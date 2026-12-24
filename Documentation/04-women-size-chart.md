@@ -14,18 +14,19 @@ Users with **Women Size Chart** view permission. Editing requires edit rights.
 
 ## What this page does
 
-Lists women garment size charts by article code and Brand. You can search, filter by status, add or edit charts, review measurements, export PNG charts, and push a chart image to selected Shopify products on the store that matches the chart Brand.
+Lists women garment size charts by article code and Brand. You can search, filter by Brand and status, add or edit charts, review measurements, export PNG charts, and push a chart image to selected Shopify products on the store that matches the chart Brand.
 
 ## Layout at a glance
 
 - Search by article code or Brand
+- Brand filter
 - Status filter (**Pending** / **Updated**)
 - **Add** size chart
 - Table or cards with Brand, garment types, and actions. On the desktop table, **Article Code** and **Action** stay fixed while the other columns scroll sideways.
 
 ## Steps
 
-1. Search or filter the list.
+1. Search or filter the list by Brand or status.
 2. Select **Add** to create a chart. Choose **Brand** first (required), then article code, garments, sizes, and measurements.
 3. Open a row to review details or edit. Brand can be changed on edit.
 4. Export PNG when the chart is ready for sharing.

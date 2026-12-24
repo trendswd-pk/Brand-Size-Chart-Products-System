@@ -45,6 +45,7 @@ import {
   type StrStockItem,
 } from '@/lib/strStock'
 import PosBrandPickModal from '@/components/pos-stock/PosBrandPickModal'
+import { fetchSizeChartBrandCatalog } from '@/lib/sizeChartBrandOptions'
 import {
   DEFAULT_SIZE_CHART_PAGE_SIZE,
   SIZE_CHART_STICKY_ACTION_WIDTH_PX,
@@ -83,9 +84,10 @@ type ShopifyStatusFilter = 'all' | 'on_shopify' | 'not_on_shopify' | 'brand_mism
 
 type ListFilters = {
   shopifyStatus: ShopifyStatusFilter
+  brand: string
 }
 
-const EMPTY_FILTERS: ListFilters = { shopifyStatus: 'all' }
+const EMPTY_FILTERS: ListFilters = { shopifyStatus: 'all', brand: '' }
 
 export default function StrStockPageClient() {
   const { canEdit, canDelete } = useAuth()
@@ -103,6 +105,7 @@ export default function StrStockPageClient() {
 
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [filters, setFilters] = useState<ListFilters>(EMPTY_FILTERS)
+  const [brandOptions, setBrandOptions] = useState<string[]>([])
   const [filterOpen, setFilterOpen] = useState(false)
   const [filterPos, setFilterPos] = useState<{ top: number; left: number } | null>(null)
   const [actionsMenuOpen, setActionsMenuOpen] = useState(false)
@@ -134,7 +137,21 @@ export default function StrStockPageClient() {
 
   useEffect(() => {
     setCurrentPage(1)
-  }, [debouncedSearch, filters.shopifyStatus, listPageSize])
+  }, [debouncedSearch, filters.shopifyStatus, filters.brand, listPageSize])
+
+  useEffect(() => {
+    let cancelled = false
+    void fetchSizeChartBrandCatalog()
+      .then((catalog) => {
+        if (!cancelled) setBrandOptions(catalog.brands)
+      })
+      .catch(() => {
+        if (!cancelled) setBrandOptions([])
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   useEffect(() => {
     if (!message) return
@@ -157,6 +174,7 @@ export default function StrStockPageClient() {
           pageSize: listPageSize,
           search: debouncedSearch,
           shopifyStatus: filters.shopifyStatus,
+          brand: filters.brand,
           signal: controller.signal,
         })
         if (controller.signal.aborted) return
@@ -175,7 +193,7 @@ export default function StrStockPageClient() {
         }
       }
     },
-    [currentPage, debouncedSearch, filters.shopifyStatus, listPageSize]
+    [currentPage, debouncedSearch, filters.shopifyStatus, filters.brand, listPageSize]
   )
 
   useEffect(() => {
@@ -255,7 +273,7 @@ export default function StrStockPageClient() {
     }
   }, [filterOpen, closeFilterPanel])
 
-  const activeFilterCount = filters.shopifyStatus !== 'all' ? 1 : 0
+  const activeFilterCount = (filters.shopifyStatus !== 'all' ? 1 : 0) + (filters.brand ? 1 : 0)
   const hasListNarrowing = Boolean(debouncedSearch.trim()) || activeFilterCount > 0
   const totalPages = Math.max(1, Math.ceil(totalCount / listPageSize) || 1)
   const page = Math.min(Math.max(1, currentPage), totalPages)
@@ -372,6 +390,7 @@ export default function StrStockPageClient() {
       const ids = await fetchStrStockMatchingIds({
         search: debouncedSearch,
         shopifyStatus: filters.shopifyStatus,
+        brand: filters.brand,
       })
       if (ids.length === 0) {
         setBulkDeleteOpen(false)
@@ -1043,7 +1062,10 @@ export default function StrStockPageClient() {
                 id="str-stock-shopify-status"
                 value={filters.shopifyStatus}
                 onChange={(e) =>
-                  setFilters({ shopifyStatus: e.target.value as ShopifyStatusFilter })
+                  setFilters((prev) => ({
+                    ...prev,
+                    shopifyStatus: e.target.value as ShopifyStatusFilter,
+                  }))
                 }
                 className={filterSelectClass}
               >
@@ -1053,6 +1075,28 @@ export default function StrStockPageClient() {
                 <option value="brand_mismatch">Brand mismatch</option>
                 <option value="no_sku">No SKU</option>
                 <option value="unchecked">Not checked</option>
+              </select>
+              <label
+                htmlFor="str-stock-brand"
+                className="mb-1 mt-3 block text-xs font-medium text-gray-600 dark:text-gray-400"
+              >
+                Brand
+              </label>
+              <select
+                id="str-stock-brand"
+                value={filters.brand}
+                onChange={(e) => setFilters((prev) => ({ ...prev, brand: e.target.value }))}
+                className={filterSelectClass}
+              >
+                <option value="">All brands</option>
+                {(filters.brand && !brandOptions.includes(filters.brand)
+                  ? [filters.brand, ...brandOptions]
+                  : brandOptions
+                ).map((value) => (
+                  <option key={value} value={value}>
+                    {value}
+                  </option>
+                ))}
               </select>
             </div>,
             document.body

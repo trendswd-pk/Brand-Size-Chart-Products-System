@@ -20,7 +20,7 @@ Tracks POS inventory rows (brand, SKU, barcode, size, color, quantities, prices)
 
 ## Layout at a glance
 
-- Search, **Actions** menu (columns, Shopify verify/push, import/export, delete), filters. Dashboard links can open this list with **Not listed on any website** and **Hide zero quantity** already applied. **Not listed on any website** keeps unique names that have quantity available and no SKU on a connected store. Dashboard Stuff or Category rows also apply that exact Stuff or Category.
+- Search, **Actions** menu (columns, Shopify verify/push, import/export, delete), filters. **Filter** includes Shopify status, Brand, Stuff, Category, and quantity checkboxes. Dashboard links can open this list with **Not listed on any website** and **Hide zero quantity** already applied. **Not listed on any website** keeps unique names that have quantity available and no SKU on a connected store. Dashboard Stuff or Category rows also apply that exact Stuff or Category.
 - Add button
 - Stock table with Shopify status columns
 - Click a **Name** to open tabs for that name. **All** lists every SKU, then each color has its own SKU list. Each row shows the barcode after the SKU

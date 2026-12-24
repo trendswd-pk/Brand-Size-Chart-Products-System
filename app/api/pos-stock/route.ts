@@ -85,6 +85,7 @@ function parseListQuery(searchParams: URLSearchParams): {
     notListedOnAnyWebsite: parseBool(searchParams.get('notListedOnAnyWebsite')),
     stuff: String(searchParams.get('stuff') ?? '').trim(),
     category: String(searchParams.get('category') ?? '').trim(),
+    brand: String(searchParams.get('brand') ?? '').trim(),
   }
 
   const columnFilters: Record<string, string> = {}

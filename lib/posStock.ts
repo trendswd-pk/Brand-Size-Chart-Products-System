@@ -211,6 +211,7 @@ export type PosStockListClientFilters = {
   notListedOnAnyWebsite?: boolean
   stuff?: string
   category?: string
+  brand?: string
 }
 
 export type PosStockListClientQuery = {
@@ -248,6 +249,7 @@ function buildPosStockListSearchParams(query: PosStockListClientQuery, extra?: R
   if (f.notListedOnAnyWebsite) params.set('notListedOnAnyWebsite', '1')
   if (f.stuff?.trim()) params.set('stuff', f.stuff.trim())
   if (f.category?.trim()) params.set('category', f.category.trim())
+  if (f.brand?.trim()) params.set('brand', f.brand.trim())
 
   for (const [key, value] of Object.entries(query.columnFilters ?? {})) {
     const trimmed = String(value ?? '').trim()

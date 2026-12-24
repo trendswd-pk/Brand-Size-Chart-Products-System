@@ -93,6 +93,8 @@ export type PosStockListFiltersInput = {
   stuff?: string
   /** Exact Category match. Use `__empty__` for blank Category. */
   category?: string
+  /** Exact Brand match. Use `__empty__` for blank Brand. */
+  brand?: string
   /** Internal: restrict to these exact POS names after resolving notListedOnAnyWebsite. */
   nameIn?: string[]
 }
@@ -201,7 +203,7 @@ type PosStockListQueryBuilder = {
 
 function applyExactPosStockTextFilter(
   query: PosStockListQueryBuilder,
-  column: 'stuff' | 'category',
+  column: 'stuff' | 'category' | 'brand',
   raw: string | undefined
 ): PosStockListQueryBuilder {
   const value = String(raw ?? '').trim()
@@ -239,6 +241,7 @@ function applyPosStockListFilters(
   }
   q = applyExactPosStockTextFilter(q, 'stuff', f.stuff)
   q = applyExactPosStockTextFilter(q, 'category', f.category)
+  q = applyExactPosStockTextFilter(q, 'brand', f.brand)
   if (f.hideZeroQuantity) q = q.gt('quantity', 0)
   if (f.hideZeroShopifyOnHand) q = q.gt('shopify_quantity', 0)
   if (f.hideZeroShopifyAvailable) q = q.gt('shopify_available_quantity', 0)

@@ -6,6 +6,7 @@ import {
 } from './sizeCharts'
 
 export const SIZE_CHART_LIST_STATUS_PARAM = 'status'
+export const SIZE_CHART_LIST_BRAND_PARAM = 'brand'
 
 export type SizeChartListStatusFilter = 'all' | SizeChartStatus
 

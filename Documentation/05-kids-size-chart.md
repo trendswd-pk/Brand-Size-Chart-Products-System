@@ -18,12 +18,12 @@ Same workflow as Women Size Chart, scoped to kids sizes and articles. Kids size 
 
 ## Layout at a glance
 
-- Search, status filter, Add
+- Search, Brand filter, status filter, Add
 - Kids charts with Brand, garment types, and status badges. On the desktop table, **Article Code** and **Action** stay fixed while the other columns scroll sideways.
 
 ## Steps
 
-1. Filter or search for an article.
+1. Filter by Brand or status, or search for an article.
 2. Add or edit a kids chart. Choose **Brand** first (required), then the correct sizes and measurements.
 3. Mark **Updated** when measurements are complete.
 4. Export PNG as needed.

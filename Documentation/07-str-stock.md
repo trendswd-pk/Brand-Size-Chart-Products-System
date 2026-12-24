@@ -20,7 +20,7 @@ STR Stock tracks store-received inventory by SKU. The toolbar matches POS Stock:
 |--------|--------|
 | **Add** | Create a row (SKU required, barcode, received quantity) |
 | **Search** | Filter by SKU or barcode |
-| **Filter** | Shopify status (On Shopify, Not on Shopify, Brand mismatch, No SKU, Not checked) |
+| **Filter** | Shopify status (On Shopify, Not on Shopify, Brand mismatch, No SKU, Not checked) and Brand. Brand comes from POS Stock for that SKU. **Delete filtered** uses the same Brand filter. |
 | **Actions** | **Verify Shopify** checks every SKU on the connected store that matches the POS Brand for that SKU. **Push Stock** lists matching Brands first; click a Brand to add Received Quantity onto that store’s Shopify Available. Push is enabled only after Verify. Also **Import CSV** and **Delete filtered** (clears matching search/filters or the full list). |
 
 ### Table columns

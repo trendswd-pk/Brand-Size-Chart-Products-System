@@ -31,6 +31,12 @@ import {
 import { downloadProductsShopifyCsv } from '@/lib/productShopifyExport'
 import { createProductOnShopify, type CreateProductOnShopifyResult } from '@/lib/productShopify'
 import { invalidatePosStockCache } from '@/lib/posStock'
+import {
+  fetchProductPosBrandsByItemCode,
+  productPosBrandForItemCode,
+} from '@/lib/productPosBrands'
+import { normalizeBrandKey } from '@/lib/shopifyBrandMatch'
+import { fetchSizeChartBrandCatalog } from '@/lib/sizeChartBrandOptions'
 import { fetchSizeChartById } from '@/lib/sizeCharts'
 import { buildSizeChartPngPayload } from '@/lib/sizeChartExport'
 import { useMeasurementFields } from '@/context/MeasurementFieldsContext'
@@ -60,6 +66,7 @@ const PAGE_KEY = 'products-details'
 
 type ProductListFilters = {
   status: string
+  brand: string
   category: string
   stuff: string
   productType: string
@@ -68,6 +75,7 @@ type ProductListFilters = {
 
 const EMPTY_PRODUCT_FILTERS: ProductListFilters = {
   status: '',
+  brand: '',
   category: '',
   stuff: '',
   productType: '',
@@ -88,8 +96,27 @@ function uniqueSorted(values: string[]): string[] {
   return [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b))
 }
 
-function productMatchesFilters(product: ProductDetail, filters: ProductListFilters): boolean {
+function uniqueSortedBrands(values: string[]): string[] {
+  const seen = new Map<string, string>()
+  for (const value of values) {
+    const trimmed = value.trim()
+    const key = normalizeBrandKey(trimmed)
+    if (!trimmed || !key || seen.has(key)) continue
+    seen.set(key, trimmed)
+  }
+  return [...seen.values()].sort((a, b) => a.localeCompare(b))
+}
+
+function productMatchesFilters(
+  product: ProductDetail,
+  filters: ProductListFilters,
+  brandsByItemCode: Record<string, string>
+): boolean {
   if (filters.status && product.status !== filters.status) return false
+  if (filters.brand) {
+    const brand = productPosBrandForItemCode(product.item_code, brandsByItemCode)
+    if (normalizeBrandKey(brand) !== normalizeBrandKey(filters.brand)) return false
+  }
   if (filters.category && product.category !== filters.category) return false
   if (filters.stuff && product.stuff !== filters.stuff) return false
   if (filters.productType && product.product_type !== filters.productType) return false
@@ -142,6 +169,7 @@ const productMobileFieldLabelClass =
   'text-[11px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400'
 
 type ProductFilterOptions = {
+  brand: string[]
   stuff: string[]
   category: string[]
   productType: string[]
@@ -175,6 +203,27 @@ function ProductFilterFields({ filters, setFilters, filterOptions, idSuffix = ''
           <option value={PRODUCT_STATUS.pending}>{PRODUCT_STATUS.pending}</option>
           <option value={PRODUCT_STATUS.processing}>{PRODUCT_STATUS.processing}</option>
           <option value={PRODUCT_STATUS.updated}>{PRODUCT_STATUS.updated}</option>
+        </select>
+      </div>
+      <div>
+        <label
+          htmlFor={`product-filter-brand${idSuffix}`}
+          className="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-300"
+        >
+          Brand
+        </label>
+        <select
+          id={`product-filter-brand${idSuffix}`}
+          value={filters.brand}
+          onChange={(e) => setFilters((prev) => ({ ...prev, brand: e.target.value }))}
+          className={productFilterSelectClass}
+        >
+          <option value="">All brands</option>
+          {filterOptions.brand.map((value) => (
+            <option key={value} value={value}>
+              {value}
+            </option>
+          ))}
         </select>
       </div>
       <div>
@@ -265,7 +314,7 @@ function ProductFilterFields({ filters, setFilters, filterOptions, idSuffix = ''
   )
 }
 
-function productMatchesSearch(product: ProductDetail, query: string): boolean {
+function productMatchesSearch(product: ProductDetail, query: string, brand = ''): boolean {
   const q = query.trim().toLowerCase()
   if (!q) return true
   const fields = [
@@ -275,6 +324,7 @@ function productMatchesSearch(product: ProductDetail, query: string): boolean {
     product.category,
     product.product_type,
     product.status,
+    brand,
   ]
   return fields.some((field) => field.trim().toLowerCase().includes(q))
 }
@@ -337,6 +387,8 @@ export default function ProductsDetailsPageClient() {
   )
   const [searchNeedle, setSearchNeedle] = useState('')
   const [filters, setFilters] = useState<ProductListFilters>(EMPTY_PRODUCT_FILTERS)
+  const [productBrandsByItemCode, setProductBrandsByItemCode] = useState<Record<string, string>>({})
+  const [catalogBrands, setCatalogBrands] = useState<string[]>([])
   const [filterOpen, setFilterOpen] = useState(false)
   const [filterPos, setFilterPos] = useState<{ top: number; left: number } | null>(null)
   const [currentPage, setCurrentPage] = useState(1)
@@ -381,11 +433,14 @@ export default function ProductsDetailsPageClient() {
   }, [closeFilterPanel, filterOpen])
 
   const filterOptions = useMemo(() => {
+    const brand: string[] = []
     const stuff: string[] = []
     const category: string[] = []
     const productType: string[] = []
     const discountPercent: string[] = []
     for (const product of products) {
+      const productBrand = productPosBrandForItemCode(product.item_code, productBrandsByItemCode)
+      if (productBrand) brand.push(productBrand)
       if (product.stuff.trim()) stuff.push(product.stuff.trim())
       if (product.category.trim()) category.push(product.category.trim())
       if (product.product_type.trim()) productType.push(product.product_type.trim())
@@ -394,21 +449,26 @@ export default function ProductsDetailsPageClient() {
       }
     }
     return {
+      brand: uniqueSortedBrands([...catalogBrands, ...brand]),
       stuff: uniqueSorted(stuff),
       category: uniqueSorted(category),
       productType: uniqueSorted(productType),
       discountPercent: uniqueSorted(discountPercent).sort((a, b) => Number(a) - Number(b)),
     }
-  }, [products])
+  }, [products, productBrandsByItemCode, catalogBrands])
 
   const activeFilterCount = countActiveFilters(filters)
 
   const filteredProducts = useMemo(() => {
-    let rows = products.filter((row) => productMatchesFilters(row, filters))
+    let rows = products.filter((row) => productMatchesFilters(row, filters, productBrandsByItemCode))
     const q = searchNeedle.trim()
-    if (q) rows = rows.filter((row) => productMatchesSearch(row, q))
+    if (q) {
+      rows = rows.filter((row) =>
+        productMatchesSearch(row, q, productPosBrandForItemCode(row.item_code, productBrandsByItemCode))
+      )
+    }
     return rows
-  }, [products, searchNeedle, filters])
+  }, [products, searchNeedle, filters, productBrandsByItemCode])
 
   const selectedProductsForShopify = useMemo(
     () =>
@@ -612,6 +672,12 @@ export default function ProductsDetailsPageClient() {
     try {
       const rows = await fetchProductDetails(garmentTypeRows)
       setProducts(rows)
+      try {
+        const brands = await fetchProductPosBrandsByItemCode(rows.map((row) => row.item_code))
+        setProductBrandsByItemCode(brands)
+      } catch {
+        setProductBrandsByItemCode({})
+      }
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : 'Failed to load products.')
     } finally {
@@ -625,6 +691,20 @@ export default function ProductsDetailsPageClient() {
     if (variantsLoading) return
     void reload()
   }, [reload, variantsLoading])
+
+  useEffect(() => {
+    let cancelled = false
+    void fetchSizeChartBrandCatalog()
+      .then((catalog) => {
+        if (!cancelled) setCatalogBrands(catalog.brands)
+      })
+      .catch(() => {
+        if (!cancelled) setCatalogBrands([])
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   const openAdd = () => {
     setFormError(null)
