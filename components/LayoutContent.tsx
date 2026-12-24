@@ -9,6 +9,7 @@ import BusinessBrandMark from './BusinessBrandMark'
 import { useAuth } from '@/context/AuthContext'
 import { useBusinessProfile } from '@/context/BusinessProfileContext'
 import { getPageKeyFromPath, resolveAuthRedirectPath } from '@/lib/permissions'
+import { clearDashboardCache, fetchDashboardPayload } from '@/lib/dashboardCache'
 
 export default function LayoutContent({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
@@ -22,6 +23,17 @@ export default function LayoutContent({ children }: { children: React.ReactNode 
   useEffect(() => {
     setNavOpen(false)
   }, [pathname])
+
+  useEffect(() => {
+    if (loading) return
+    if (!user) {
+      clearDashboardCache()
+      return
+    }
+    if (pathname === '/login' || pathname === '/access-denied' || pathname === '/') return
+    if (!canView('dashboard')) return
+    void fetchDashboardPayload().catch(() => {})
+  }, [canView, loading, pathname, user])
 
   useEffect(() => {
     if (pathname === '/login' || pathname === '/access-denied' || loading || !user) return

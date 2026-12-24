@@ -7,6 +7,7 @@ import { ShipmentsSearchField } from '@/components/ShipmentsSearchField'
 import PosStockEntryForm from '@/components/pos-stock/PosStockEntryForm'
 import PosStockImportModal from '@/components/pos-stock/PosStockImportModal'
 import PosBrandPickModal from '@/components/pos-stock/PosBrandPickModal'
+import PosStockNameVariantsModal from '@/components/pos-stock/PosStockNameVariantsModal'
 import { useAuth } from '@/context/AuthContext'
 import {
   formModalOverlayClass,
@@ -254,6 +255,7 @@ export default function PosStockPageClient() {
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<PosStockItem | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<PosStockItem | null>(null)
+  const [nameVariantsTarget, setNameVariantsTarget] = useState<string | null>(null)
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
   const [importSheet, setImportSheet] = useState<PosStockImportSheet | null>(null)
@@ -1187,9 +1189,14 @@ export default function PosStockPageClient() {
             }}
             title={row.name}
           >
-            <span className="relative z-10 block max-w-full truncate bg-inherit font-medium text-gray-900 dark:text-gray-100">
+            <button
+              type="button"
+              onClick={() => setNameVariantsTarget(row.name)}
+              className="relative z-10 block max-w-full truncate bg-inherit text-left font-medium text-primary-700 hover:underline focus:outline-none focus:ring-2 focus:ring-primary-500 dark:text-primary-300"
+              aria-label={`View colors and SKUs for ${row.name}`}
+            >
               {row.name}
-            </span>
+            </button>
           </td>
         )
       case 'sku':
@@ -1690,7 +1697,14 @@ export default function PosStockPageClient() {
               <div className="mb-3 flex items-center justify-between gap-3">
                 <div className="min-w-0 flex-1">
                   <p className={mobileFieldLabelClass}>Name</p>
-                  <p className="mt-0.5 break-words text-sm font-semibold text-gray-900 dark:text-gray-100">{row.name}</p>
+                  <button
+                    type="button"
+                    onClick={() => setNameVariantsTarget(row.name)}
+                    className="mt-0.5 break-words text-left text-sm font-semibold text-primary-700 hover:underline focus:outline-none focus:ring-2 focus:ring-primary-500 dark:text-primary-300"
+                    aria-label={`View colors and SKUs for ${row.name}`}
+                  >
+                    {row.name}
+                  </button>
                 </div>
                 {showActions ? (
                   <button
@@ -2213,6 +2227,13 @@ export default function PosStockPageClient() {
         }}
         onPick={handlePushBrandPick}
       />
+
+      {nameVariantsTarget && typeof document !== 'undefined'
+        ? createPortal(
+            <PosStockNameVariantsModal name={nameVariantsTarget} onClose={() => setNameVariantsTarget(null)} />,
+            document.body
+          )
+        : null}
 
       {deleteTarget ? (
         <div className={formModalOverlayClass} role="dialog" aria-modal="true">

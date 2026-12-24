@@ -21,7 +21,7 @@ Lists women garment size charts by article code and Brand. You can search, filte
 - Search by article code or Brand
 - Status filter (**Pending** / **Updated**)
 - **Add** size chart
-- Table or cards with Brand, garment types, and actions
+- Table or cards with Brand, garment types, and actions. On the desktop table, **Article Code** and **Action** stay fixed while the other columns scroll sideways.
 
 ## Steps
 

@@ -5,11 +5,19 @@ All notable changes to Trends WD Size Chart System are documented here.
 ## [1.5.0] — 2026-12-24
 
 ### Added
+- POS Stock: click a **Name** to open a popup of every color for that name, with each color’s SKU list.
 - Dashboard is now an operations overview with live counts for products, size charts, POS stock, STR stock, and connected Shopify stores.
 - Dashboard shows product workflow progress, Women and Kids size chart readiness, items that need attention, recently updated products, POS stock by brand, and pending size charts.
 - Dashboard **Refresh** reloads the latest counts. Summary cards and attention rows open the matching list.
 
 ### Changed
+- Dashboard keeps the last overview on screen when you return from another page, then refreshes the counts in the background.
+- POS Stock and STR Stock **Verify Shopify** now only check whether the SKU is on the Brand’s connected store. A found SKU is marked On Shopify, Draft, or Archived even when the Shopify vendor is Trends WD or another name. Rows that were previously marked **Brand mismatch** were rechecked against that store.
+- POS Stock name popup now uses tabs. **All** lists every SKU for that name, then each color has its own tab.
+- POS Stock name popup lists show **Barcode** after **SKU**.
+- POS Stock name popup lists no longer show a **Size** column.
+- POS Stock name popup rows highlight with a light shade on hover.
+- Products Details and Size Chart tables: **Item Code** / **Article Code** and **Action** stay opaque while the list scrolls sideways, so other column text no longer shows through those columns.
 - Header business name and logo now open the Dashboard from any page. Selecting that header link does not show a focus ring.
 - Dashboard layout now follows light and dark mode, including the summary cards and section panels.
 - Dashboard summary cards now shrink and stretch with the screen width, so a shorter last row fills the available space instead of leaving an empty gap.

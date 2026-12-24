@@ -26,6 +26,7 @@ Key screens on a phone-sized viewport: dashboard overview, off-canvas navigation
 2. Choose a page (Dashboard, Products Details, Size Charts, POS Stock, Settings).
 3. Tap the header business name or logo to return to the Dashboard.
 4. Use card layouts and row menus the same way as on desktop.
+5. On POS Stock, tap a **Name** to open tabs. **All** lists every SKU, then each color has its own list. Each row shows the barcode after the SKU.
 
 ## Related
 

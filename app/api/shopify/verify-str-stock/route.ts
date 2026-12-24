@@ -7,7 +7,6 @@ import {
   type ShopifyProductStatus,
   type ShopifySkuIndex,
 } from '@/lib/shopify'
-import { brandMatchesShopifyVendor } from '@/lib/shopifyBrandMatch'
 import type { PosStockShopifyStatus } from '@/lib/posStockShopify'
 import { applyStrStockShopifyStatuses } from '@/lib/strStockServer'
 import { attachPosBrandsToStrRows } from '@/lib/strStockBrand'
@@ -58,14 +57,11 @@ function mapShopifyStatus(productStatus: ShopifyProductStatus): PosStockShopifyS
   return 'on_shopify'
 }
 
-function resolveStatus(sku: string, brand: string, shopifySkus: ShopifySkuIndex): PosStockShopifyStatus {
+function resolveStatus(sku: string, shopifySkus: ShopifySkuIndex): PosStockShopifyStatus {
   const key = normalizeShopifySku(sku)
   if (!key) return 'no_sku'
   const info = shopifySkus.get(key)
   if (!info) return 'not_on_shopify'
-  if (brand.trim() && info.vendor && !brandMatchesShopifyVendor(brand, info.vendor)) {
-    return 'brand_mismatch'
-  }
   return mapShopifyStatus(info.productStatus)
 }
 
@@ -176,8 +172,7 @@ export async function POST(request: NextRequest) {
 
       for (const row of group.rows) {
         const sku = String(row.sku ?? '')
-        const brand = String(row.brand ?? '')
-        const shopify_status = resolveStatus(sku, brand, shopifySkus)
+        const shopify_status = resolveStatus(sku, shopifySkus)
         switch (shopify_status) {
           case 'on_shopify':
             onShopify++

@@ -22,7 +22,7 @@ Manages the product catalog: item codes, titles, pricing, description fields, va
 
 - Search and filter controls
 - **Add** product (when permitted)
-- Table or mobile cards of products
+- Table or mobile cards of products. On the desktop table, **Item Code** and **Action** stay fixed while the other columns scroll sideways.
 - Row actions for view/edit/status/export
 
 ## Steps

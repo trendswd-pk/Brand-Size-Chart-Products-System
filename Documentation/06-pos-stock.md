@@ -23,14 +23,15 @@ Tracks POS inventory rows (brand, SKU, barcode, size, color, quantities, prices)
 - Search, **Actions** menu (columns, Shopify verify/push, import/export, delete), filters
 - Add button
 - Stock table with Shopify status columns
+- Click a **Name** to open tabs for that name. **All** lists every SKU, then each color has its own SKU list. Each row shows the barcode after the SKU
 
 ## Steps
 
-1. Browse or search stock by SKU, brand, or other product fields. The default table shows **Name**, **Brand**, **SKU**, quantities, and Shopify columns. The table loads **one page at a time** from the server (same pattern as large courier shipment lists), so large catalogs stay fast.
+1. Browse or search stock by SKU, brand, or other product fields. The default table shows **Name**, **Brand**, **SKU**, quantities, and Shopify columns. The table loads **one page at a time** from the server (same pattern as large courier shipment lists), so large catalogs stay fast. Select a **Name** to open that name’s popup. The **All** tab lists every SKU, with color, barcode, and quantity. Each following tab shows one color’s SKUs and barcodes.
 2. Select **Add** to create a row. Brand is optional on the add/edit form.
 3. Import from spreadsheet when bulk loading — matching **SKU** rows update existing stock, including Brand; new SKUs are created. Large files are written in server batches for speed.
 4. Export CSV for offline review. The export includes a **Brand** column.
-5. Use **Actions → Verify Shopify**. Every SKU is checked on the connected store that matches its **Brand**. The check also compares Brand with the Shopify vendor. Status appears in the **SHOPIFY** column, including **Brand mismatch** when the SKU is found but the vendor does not match. Rows whose Brand does not uniquely match a connected store are skipped. Row **Shopify Sync** uses the same Brand routing.
+5. Use **Actions → Verify Shopify**. Every SKU is checked on the connected store that matches its **Brand**. If the SKU is on that store, the row is marked On Shopify, Draft, or Archived. The Shopify vendor name is not compared. Rows whose Brand does not uniquely match a connected store are skipped. Row **Shopify Sync** uses the same Brand routing.
 6. Use **Actions → Push Net Qty**. The app first lists Brands that match a connected store. Click a Brand to set Shopify Available = Net Qty only for that Brand’s SKUs (Active, Draft, or Archived). Committed stays on Shopify; Available is replaced.
 7. Use **Actions → Push Barcode** and **Actions → Push Prices** the same way: pick a Brand, then only that Brand’s barcodes or Compare at Price (base) and Price (sale) are updated on the matching store.
 

@@ -19,7 +19,7 @@ Same workflow as Women Size Chart, scoped to kids sizes and articles. Kids size 
 ## Layout at a glance
 
 - Search, status filter, Add
-- Kids charts with Brand, garment types, and status badges
+- Kids charts with Brand, garment types, and status badges. On the desktop table, **Article Code** and **Action** stay fixed while the other columns scroll sideways.
 
 ## Steps
 

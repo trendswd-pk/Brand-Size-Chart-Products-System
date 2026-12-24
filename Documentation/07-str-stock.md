@@ -32,7 +32,7 @@ STR Stock tracks store-received inventory by SKU. The toolbar matches POS Stock:
 | Barcode | Barcode for the SKU |
 | Received Quantity | Quantity received |
 | Shopify Qty | Shopify Available quantity, filled when you run **Verify Shopify** |
-| Shopify | Status from Verify Shopify, including **Brand mismatch** when the SKU is found but the Shopify vendor does not match Brand |
+| Shopify | Status from Verify Shopify: On Shopify, Draft, Archived, or Not on Shopify, based on whether the SKU is on the Brand’s store |
 | Action | Edit, Verify, Push Stock, Delete |
 
 ### CSV import

@@ -14,7 +14,7 @@
 | 4 | 04-products-filters.png | `/products-details` | Products filter panel |  |
 | 5 | 05-women-size-chart.png | `/women-size-chart` | Women Size Chart list | Production list now includes Brand; screenshot recapture waits for Demo Mode |
 | 6 | 06-kids-size-chart.png | `/kids-size-chart` | Kids Size Chart list | Production list now includes Brand; screenshot recapture waits for Demo Mode |
-| 7 | 07-pos-stock.png | `/pos-stock` | POS Stock list with seeded inventory |  |
+| 7 | 07-pos-stock.png | `/pos-stock` | POS Stock list with seeded inventory | Production list: click a Name to open that name’s colors and SKUs. Screenshot stays on Demo Mode until Demo Mode is updated. |
 | 8 | 08-pos-stock-add.png | `/pos-stock` | Add POS stock form |  |
 | 9 | 09-settings-variants.png | `/settings/variants` | Settings → Variants (sizes and garment types) |  |
 | 10 | 10-settings-measurements.png | `/settings/measurements` | Settings → Measurements |  |

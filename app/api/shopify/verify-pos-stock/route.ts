@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getCookieName, verifySession } from '@/lib/auth'
 import { fetchAllShopifySkus, normalizeShopifySku, type ShopifyProductStatus, type ShopifySkuIndex } from '@/lib/shopify'
-import { brandMatchesShopifyVendor } from '@/lib/shopifyBrandMatch'
 import type { PosStockShopifyStatus } from '@/lib/posStockShopify'
 import { applyPosStockShopifyStatuses } from '@/lib/posStockServer'
 import { groupRowsByBrandStore } from '@/lib/posStockBrandStores'
@@ -51,18 +50,11 @@ function mapShopifyStatus(productStatus: ShopifyProductStatus): PosStockShopifyS
   return 'on_shopify'
 }
 
-function resolvePosStockShopifyStatus(
-  sku: string,
-  brand: string,
-  shopifySkus: ShopifySkuIndex
-): PosStockShopifyStatus {
+function resolvePosStockShopifyStatus(sku: string, shopifySkus: ShopifySkuIndex): PosStockShopifyStatus {
   const key = normalizeShopifySku(sku)
   if (!key) return 'no_sku'
   const info = shopifySkus.get(key)
   if (!info) return 'not_on_shopify'
-  if (brand.trim() && info.vendor && !brandMatchesShopifyVendor(brand, info.vendor)) {
-    return 'brand_mismatch'
-  }
   return mapShopifyStatus(info.productStatus)
 }
 
@@ -195,8 +187,7 @@ export async function POST(request: NextRequest) {
       const brands = [...new Set(group.rows.map((row) => String(row.brand ?? '').trim()).filter(Boolean))]
 
       for (const row of group.rows) {
-        const brand = String(row.brand ?? '')
-        const shopify_status = resolvePosStockShopifyStatus(String(row.sku ?? ''), brand, shopifySkus)
+        const shopify_status = resolvePosStockShopifyStatus(String(row.sku ?? ''), shopifySkus)
         switch (shopify_status) {
           case 'on_shopify':
             onShopify++

@@ -15,6 +15,7 @@ import {
   Warehouse,
 } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
+import { fetchDashboardPayload, readDashboardCache } from '@/lib/dashboardCache'
 import {
   getDashboardDataRevision,
   subscribeDashboardDataRevision,
@@ -184,8 +185,9 @@ function ProductLine({ row }: { row: DashboardProductRow }) {
 
 export default function DashboardHome() {
   const { user, canView } = useAuth()
-  const [data, setData] = useState<DashboardPayload | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [data, setData] = useState<DashboardPayload | null>(() => readDashboardCache())
+  const [loading, setLoading] = useState(() => readDashboardCache() === null)
+  const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [reloadKey, setReloadKey] = useState(0)
   const [dataRevision, setDataRevision] = useState(() => getDashboardDataRevision())
@@ -193,17 +195,18 @@ export default function DashboardHome() {
   useEffect(() => subscribeDashboardDataRevision((rev) => setDataRevision(rev)), [])
 
   const loadDashboard = useCallback(async () => {
-    setLoading(true)
+    const hasCachedData = readDashboardCache() !== null
+    if (hasCachedData) setRefreshing(true)
+    else setLoading(true)
     setError(null)
     try {
-      const res = await fetch('/api/dashboard', { credentials: 'include', cache: 'no-store' })
-      const payload = (await res.json()) as DashboardPayload & { error?: string }
-      if (!res.ok) throw new Error(payload.error || 'Failed to load dashboard.')
+      const payload = await fetchDashboardPayload()
       setData(payload)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load dashboard.')
     } finally {
       setLoading(false)
+      setRefreshing(false)
     }
   }, [])
 
@@ -339,10 +342,10 @@ export default function DashboardHome() {
         <button
           type="button"
           onClick={() => setReloadKey((key) => key + 1)}
-          disabled={loading}
+          disabled={loading || refreshing}
           className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-gray-300 bg-white px-3 text-sm font-medium text-gray-700 shadow-sm transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700"
         >
-          {loading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <RefreshCw className="h-4 w-4" aria-hidden />}
+          {loading || refreshing ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <RefreshCw className="h-4 w-4" aria-hidden />}
           Refresh
         </button>
       </div>
