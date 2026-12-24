@@ -2,13 +2,14 @@ import type { ShopifyProductCreateResult } from '@/lib/shopifyProductPush'
 
 export type CreateProductOnShopifyInput = {
   id: string
-  storeId: string
   /** Raw base64 PNG for the linked size chart (no data-URL prefix). */
   sizeChartImageBase64?: string
   sizeChartImageFilename?: string
 }
 
-export type CreateProductOnShopifyResult = ShopifyProductCreateResult
+export type CreateProductOnShopifyResult = ShopifyProductCreateResult & {
+  brand?: string
+}
 
 export async function createProductOnShopify(
   input: CreateProductOnShopifyInput

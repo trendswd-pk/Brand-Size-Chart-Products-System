@@ -208,6 +208,9 @@ export type PosStockListClientFilters = {
   hideZeroShopifyAvailable?: boolean
   hideZeroShopifyCommitted?: boolean
   hideZeroNetQty?: boolean
+  notListedOnAnyWebsite?: boolean
+  stuff?: string
+  category?: string
 }
 
 export type PosStockListClientQuery = {
@@ -242,6 +245,9 @@ function buildPosStockListSearchParams(query: PosStockListClientQuery, extra?: R
   if (f.hideZeroShopifyAvailable) params.set('hideZeroShopifyAvailable', '1')
   if (f.hideZeroShopifyCommitted) params.set('hideZeroShopifyCommitted', '1')
   if (f.hideZeroNetQty) params.set('hideZeroNetQty', '1')
+  if (f.notListedOnAnyWebsite) params.set('notListedOnAnyWebsite', '1')
+  if (f.stuff?.trim()) params.set('stuff', f.stuff.trim())
+  if (f.category?.trim()) params.set('category', f.category.trim())
 
   for (const [key, value] of Object.entries(query.columnFilters ?? {})) {
     const trimmed = String(value ?? '').trim()

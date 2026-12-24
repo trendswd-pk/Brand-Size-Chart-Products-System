@@ -87,13 +87,13 @@ export default function ShopifyCollectionMultiSelect({
   const selectedHandles = useMemo(() => parseCollectionHandles(value), [value])
   const selectedSet = useMemo(() => new Set(selectedHandles), [selectedHandles])
 
-  const loadCollections = async (storeId: string, force = false) => {
+  const loadCollections = async (brand: string, force = false) => {
     if (loading) return
     if (loadedOnce && !force) return
     setLoading(true)
     setError(null)
     try {
-      const rows = await fetchShopifyCollectionsForProductForm(storeId)
+      const rows = await fetchShopifyCollectionsForProductForm(brand)
       setCollections(rows)
       setLoadedOnce(true)
     } catch (err) {
@@ -136,9 +136,9 @@ export default function ShopifyCollectionMultiSelect({
       setShopifyResults([])
       return
     }
-    void loadCollections(selectedStore.id, true)
+    void loadCollections(selectedBrand, true)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reload when the Brand-matched store changes
-  }, [open, selectedStore?.id])
+  }, [open, selectedStore?.id, selectedBrand])
 
   useEffect(() => {
     if (!open) {
@@ -198,7 +198,7 @@ export default function ShopifyCollectionMultiSelect({
     setShopifyLoading(true)
     setShopifyError(null)
     const timer = window.setTimeout(() => {
-      void searchShopifyProductsWithCollections(q, selectedStore.id)
+      void searchShopifyProductsWithCollections(q, selectedBrand)
         .then((rows) => {
           if (cancelled) return
           setShopifyResults(rows)
@@ -527,7 +527,7 @@ export default function ShopifyCollectionMultiSelect({
           </div>
           <button
             type="button"
-            onClick={() => selectedStore && void loadCollections(selectedStore.id, true)}
+            onClick={() => selectedBrand && void loadCollections(selectedBrand, true)}
             disabled={disabled || loading || !selectedStore}
             className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-primary-700 hover:bg-primary-50 focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:cursor-not-allowed disabled:opacity-50 dark:text-primary-300 dark:hover:bg-primary-900/30"
             title="Refresh collections from Shopify"
@@ -626,7 +626,7 @@ export default function ShopifyCollectionMultiSelect({
               <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
               <button
                 type="button"
-                onClick={() => selectedStore && void loadCollections(selectedStore.id, true)}
+                onClick={() => selectedBrand && void loadCollections(selectedBrand, true)}
                 className="text-sm font-medium text-primary-700 hover:underline dark:text-primary-300"
               >
                 Try again

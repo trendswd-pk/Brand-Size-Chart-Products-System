@@ -24,6 +24,10 @@ export function shopifyStoreErrorStatus(message: string): number {
     message === 'Select a connected Shopify store.' ||
     message === 'Select a Brand before pushing to Shopify.' ||
     message === 'Select a Brand on this size chart before updating Shopify.' ||
+    message === 'Select a Brand first.' ||
+    message === 'Connect a Shopify store in Settings → Shopify Stores first.' ||
+    message === 'This product has no Item Code, so Brand cannot be matched to a Shopify store.' ||
+    message.startsWith('POS Brand was not found for Item Code') ||
     message.includes('does not uniquely match a connected Shopify store') ||
     message.includes('is not connected')
   ) {

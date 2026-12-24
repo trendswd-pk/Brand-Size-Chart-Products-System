@@ -82,6 +82,9 @@ function parseListQuery(searchParams: URLSearchParams): {
     hideZeroShopifyAvailable: parseBool(searchParams.get('hideZeroShopifyAvailable')),
     hideZeroShopifyCommitted: parseBool(searchParams.get('hideZeroShopifyCommitted')),
     hideZeroNetQty: parseBool(searchParams.get('hideZeroNetQty')),
+    notListedOnAnyWebsite: parseBool(searchParams.get('notListedOnAnyWebsite')),
+    stuff: String(searchParams.get('stuff') ?? '').trim(),
+    category: String(searchParams.get('category') ?? '').trim(),
   }
 
   const columnFilters: Record<string, string> = {}

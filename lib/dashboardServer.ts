@@ -6,6 +6,7 @@ import type {
   DashboardBrandStock,
   DashboardChartRow,
   DashboardPayload,
+  DashboardPosGroupCount,
   DashboardPosStockSection,
   DashboardProductRow,
   DashboardProductsSection,
@@ -220,10 +221,21 @@ async function loadPosStockSection(): Promise<DashboardPosStockSection> {
     countRows('pos_stock', (q) => q.eq('shopify_status', 'on_shopify')),
     countRows('pos_stock', (q) => q.eq('shopify_status', 'not_on_shopify')),
     countRows('pos_stock', (q) => q.eq('shopify_status', 'brand_mismatch')),
-    fetchPagedRows('pos_stock', 'brand, quantity', skuCount),
+    fetchPagedRows('pos_stock', 'name, brand, quantity, shopify_status, stuff, category', skuCount),
   ])
 
+  const listedOnShopify = new Set(['on_shopify', 'draft_on_shopify', 'archived_on_shopify', 'brand_mismatch'])
   const brandMap = new Map<string, DashboardBrandStock>()
+  const nameMap = new Map<
+    string,
+    {
+      quantity: number
+      listed: boolean
+      unchecked: boolean
+      stuffVotes: Map<string, number>
+      categoryVotes: Map<string, number>
+    }
+  >()
   let totalQuantity = 0
   for (const row of rows) {
     const quantity = asInt(row.quantity)
@@ -233,6 +245,40 @@ async function loadPosStockSection(): Promise<DashboardPosStockSection> {
     current.skuCount += 1
     current.quantity += quantity
     brandMap.set(brand, current)
+
+    const name = asText(row.name)
+    if (!name) continue
+    const nameKey = name.toLowerCase()
+    const nameRow = nameMap.get(nameKey) ?? {
+      quantity: 0,
+      listed: false,
+      unchecked: false,
+      stuffVotes: new Map<string, number>(),
+      categoryVotes: new Map<string, number>(),
+    }
+    nameRow.quantity += quantity
+    const status = asText(row.shopify_status)
+    if (!status) nameRow.unchecked = true
+    else if (listedOnShopify.has(status)) nameRow.listed = true
+    if (quantity > 0) {
+      const stuff = asText(row.stuff)
+      const category = asText(row.category)
+      nameRow.stuffVotes.set(stuff, (nameRow.stuffVotes.get(stuff) ?? 0) + 1)
+      nameRow.categoryVotes.set(category, (nameRow.categoryVotes.get(category) ?? 0) + 1)
+    }
+    nameMap.set(nameKey, nameRow)
+  }
+
+  const stuffCounts = new Map<string, number>()
+  const categoryCounts = new Map<string, number>()
+  let notOnShopifyNames = 0
+  for (const nameRow of nameMap.values()) {
+    if (!(nameRow.quantity > 0 && !nameRow.listed && !nameRow.unchecked)) continue
+    notOnShopifyNames += 1
+    const stuff = majorityPosGroupValue(nameRow.stuffVotes)
+    const category = majorityPosGroupValue(nameRow.categoryVotes)
+    stuffCounts.set(stuff, (stuffCounts.get(stuff) ?? 0) + 1)
+    categoryCounts.set(category, (categoryCounts.get(category) ?? 0) + 1)
   }
 
   const brands = [...brandMap.values()].sort((a, b) => b.skuCount - a.skuCount || a.brand.localeCompare(b.brand))
@@ -244,9 +290,34 @@ async function loadPosStockSection(): Promise<DashboardPosStockSection> {
     unchecked,
     onShopify,
     notOnShopify,
+    notOnShopifyNames,
+    notOnShopifyByStuff: sortPosGroupCounts(stuffCounts),
+    notOnShopifyByCategory: sortPosGroupCounts(categoryCounts),
     brandMismatch,
     brands,
   }
+}
+
+function majorityPosGroupValue(votes: Map<string, number>): string {
+  let best = ''
+  let bestCount = -1
+  for (const [value, count] of votes) {
+    if (count > bestCount || (count === bestCount && value.localeCompare(best) < 0)) {
+      best = value
+      bestCount = count
+    }
+  }
+  return best
+}
+
+function sortPosGroupCounts(counts: Map<string, number>): DashboardPosGroupCount[] {
+  return [...counts.entries()]
+    .map(([value, count]) => ({
+      value: value || '__empty__',
+      label: value || 'Unassigned',
+      count,
+    }))
+    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))
 }
 
 async function loadStrStockSection(): Promise<DashboardStrStockSection> {

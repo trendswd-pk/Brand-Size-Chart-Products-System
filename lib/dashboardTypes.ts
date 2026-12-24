@@ -24,6 +24,12 @@ export type DashboardBrandStock = {
   quantity: number
 }
 
+export type DashboardPosGroupCount = {
+  label: string
+  value: string
+  count: number
+}
+
 export type DashboardProductsSection = {
   total: number
   pending: number
@@ -49,6 +55,9 @@ export type DashboardPosStockSection = {
   unchecked: number
   onShopify: number
   notOnShopify: number
+  notOnShopifyNames: number
+  notOnShopifyByStuff: DashboardPosGroupCount[]
+  notOnShopifyByCategory: DashboardPosGroupCount[]
   brandMismatch: number
   brands: DashboardBrandStock[]
 }

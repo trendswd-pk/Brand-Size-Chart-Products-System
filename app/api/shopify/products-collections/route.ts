@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getCookieName, verifySession } from '@/lib/auth'
+import { resolveShopifyStoreForBrand } from '@/lib/productShopifyStore'
 import { fetchShopifyProductsWithCollections } from '@/lib/shopifyProducts'
 import { shopifyStoreErrorStatus, withConnectedShopifyStore } from '@/lib/shopifyStoreAction'
 import { getSupabaseAdmin } from '@/lib/supabase-server'
@@ -43,16 +44,17 @@ export async function GET(request: NextRequest) {
   if (!(await canAccessProductsDetails(session.userId, session.role))) return forbidden()
 
   const q = request.nextUrl.searchParams.get('q')?.trim() ?? ''
-  const storeId = request.nextUrl.searchParams.get('storeId')?.trim() ?? ''
-  if (!storeId) {
-    return NextResponse.json({ error: 'Select a connected Shopify store.' }, { status: 400, headers: NO_STORE_HEADERS })
+  const brand = request.nextUrl.searchParams.get('brand')?.trim() ?? ''
+  if (!brand) {
+    return NextResponse.json({ error: 'Select a Brand first.' }, { status: 400, headers: NO_STORE_HEADERS })
   }
   if (!q) {
     return NextResponse.json({ products: [] }, { headers: NO_STORE_HEADERS })
   }
 
   try {
-    const { result: products } = await withConnectedShopifyStore(storeId, () =>
+    const store = await resolveShopifyStoreForBrand(brand)
+    const { result: products } = await withConnectedShopifyStore(store.id, () =>
       fetchShopifyProductsWithCollections(q)
     )
     return NextResponse.json({ products }, { headers: NO_STORE_HEADERS })

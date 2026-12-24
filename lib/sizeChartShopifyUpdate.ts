@@ -4,7 +4,6 @@ export type UpdateSizeChartOnShopifyInput = {
   productIds: string[]
   sizeChartImageBase64: string
   sizeChartImageFilename?: string
-  storeId?: string
 }
 
 export type UpdateSizeChartOnShopifyResult = {

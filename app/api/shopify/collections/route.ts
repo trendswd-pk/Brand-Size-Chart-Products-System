@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getCookieName, verifySession } from '@/lib/auth'
+import { resolveShopifyStoreForBrand } from '@/lib/productShopifyStore'
 import { fetchShopifyCollectionOptions } from '@/lib/shopifyCollections'
 import { shopifyStoreErrorStatus, withConnectedShopifyStore } from '@/lib/shopifyStoreAction'
 import { getSupabaseAdmin } from '@/lib/supabase-server'
@@ -42,13 +43,14 @@ export async function GET(request: NextRequest) {
   if (!session) return unauthorized()
   if (!(await canAccessProductsDetails(session.userId, session.role))) return forbidden()
 
-  const storeId = request.nextUrl.searchParams.get('storeId')?.trim() ?? ''
-  if (!storeId) {
-    return NextResponse.json({ error: 'Select a connected Shopify store.' }, { status: 400, headers: NO_STORE_HEADERS })
+  const brand = request.nextUrl.searchParams.get('brand')?.trim() ?? ''
+  if (!brand) {
+    return NextResponse.json({ error: 'Select a Brand first.' }, { status: 400, headers: NO_STORE_HEADERS })
   }
 
   try {
-    const { result: collections } = await withConnectedShopifyStore(storeId, () => fetchShopifyCollectionOptions())
+    const store = await resolveShopifyStoreForBrand(brand)
+    const { result: collections } = await withConnectedShopifyStore(store.id, () => fetchShopifyCollectionOptions())
     return NextResponse.json({ collections }, { headers: NO_STORE_HEADERS })
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Failed to load Shopify collections.'

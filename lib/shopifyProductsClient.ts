@@ -4,9 +4,9 @@ export type { ShopifyProductOption, ShopifyProductWithCollections }
 
 export async function fetchShopifyProductsForSizeChartUpdate(
   search = '',
-  storeId: string
+  brand: string
 ): Promise<ShopifyProductOption[]> {
-  const params = new URLSearchParams({ storeId })
+  const params = new URLSearchParams({ brand })
   const q = search.trim()
   if (q) params.set('q', q)
   const res = await fetch(`/api/shopify/products?${params.toString()}`, {
@@ -27,11 +27,11 @@ export async function fetchShopifyProductsForSizeChartUpdate(
 /** Search Shopify products that already have collections (for Load collection). */
 export async function searchShopifyProductsWithCollections(
   search: string,
-  storeId: string
+  brand: string
 ): Promise<ShopifyProductWithCollections[]> {
   const q = search.trim()
   if (!q) return []
-  const params = new URLSearchParams({ q, storeId })
+  const params = new URLSearchParams({ q, brand })
   const res = await fetch(`/api/shopify/products-collections?${params.toString()}`, {
     method: 'GET',
     credentials: 'include',

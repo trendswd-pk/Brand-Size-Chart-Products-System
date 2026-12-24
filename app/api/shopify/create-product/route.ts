@@ -14,8 +14,9 @@ import {
   type GarmentTypeRow,
 } from '@/lib/sizeVariants'
 import { createShopifyProductFromDetail } from '@/lib/shopifyProductPush'
+import { resolveShopifyStoreForProductItemCode } from '@/lib/productShopifyStore'
+import { shopifyStoreErrorStatus } from '@/lib/shopifyStoreAction'
 import { runWithShopifyStoreDomain } from '@/lib/shopifyStoreContext'
-import { getShopifyStoreByIdServer } from '@/lib/shopifyStoresServer'
 import { SIZE_CHART_STATUS } from '@/lib/sizeCharts'
 import { getSupabaseAdmin } from '@/lib/supabase-server'
 
@@ -98,18 +99,15 @@ export async function POST(request: NextRequest) {
   if (!(await canEditProductsDetails(session.userId, session.role))) return forbidden()
 
   let productId = ''
-  let storeId = ''
   let sizeChartImageBase64 = ''
   let sizeChartImageFilename = ''
   try {
     const body = (await request.json().catch(() => ({}))) as {
       id?: string
-      storeId?: string
       sizeChartImageBase64?: string
       sizeChartImageFilename?: string
     }
     productId = typeof body.id === 'string' ? body.id.trim() : ''
-    storeId = typeof body.storeId === 'string' ? body.storeId.trim() : ''
     sizeChartImageBase64 =
       typeof body.sizeChartImageBase64 === 'string' ? body.sizeChartImageBase64.trim() : ''
     sizeChartImageFilename =
@@ -121,8 +119,8 @@ export async function POST(request: NextRequest) {
   if (!productId) {
     return NextResponse.json({ error: 'Product id is required.' }, { status: 400, headers: NO_STORE_HEADERS })
   }
-  if (!storeId) {
-    return NextResponse.json({ error: 'Select a connected Shopify store.' }, { status: 400, headers: NO_STORE_HEADERS })
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(productId)) {
+    return NextResponse.json({ error: 'Product id is invalid.' }, { status: 400, headers: NO_STORE_HEADERS })
   }
 
   try {
@@ -154,7 +152,7 @@ export async function POST(request: NextRequest) {
       }
     })
     const product = rowToProductDetail(data as Record<string, unknown>, garmentTypeRows)
-    const store = await getShopifyStoreByIdServer(storeId)
+    const { brand, store } = await resolveShopifyStoreForProductItemCode(product.item_code)
     const result = await runWithShopifyStoreDomain(store.domain, () =>
       createShopifyProductFromDetail(product, {
         sizeChartImage: sizeChartImageBase64
@@ -196,15 +194,17 @@ export async function POST(request: NextRequest) {
         ...result,
         storeName: store.shop_name || store.domain,
         storeDomain: store.domain,
+        brand,
         productStatus: PRODUCT_STATUS.updated,
         sizeChartStatus: product.size_chart_id ? SIZE_CHART_STATUS.updated : null,
       },
       { headers: NO_STORE_HEADERS }
     )
   } catch (err) {
+    const message = err instanceof Error ? err.message : 'Failed to create product on Shopify.'
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : 'Failed to create product on Shopify.' },
-      { status: 500, headers: NO_STORE_HEADERS }
+      { error: message },
+      { status: shopifyStoreErrorStatus(message), headers: NO_STORE_HEADERS }
     )
   }
 }

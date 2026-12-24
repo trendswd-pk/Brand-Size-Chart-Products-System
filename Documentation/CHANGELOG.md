@@ -5,12 +5,19 @@ All notable changes to Trends WD Size Chart System are documented here.
 ## [1.5.0] — 2026-12-24
 
 ### Added
+- Dashboard **Needs attention** now includes **POS items not on any website**: unique POS names that have quantity available and are not listed on a connected Shopify store. Names with no quantity are not counted. Opening that row shows POS Stock filtered to **Not listed on any website** and **Hide zero quantity**.
 - POS Stock: click a **Name** to open a popup of every color for that name, with each color’s SKU list.
 - Dashboard is now an operations overview with live counts for products, size charts, POS stock, STR stock, and connected Shopify stores.
 - Dashboard shows product workflow progress, Women and Kids size chart readiness, items that need attention, recently updated products, POS stock by brand, and pending size charts.
 - Dashboard **Refresh** reloads the latest counts. Summary cards and attention rows open the matching list.
 
 ### Changed
+- Products Details **Create on Shopify**, including bulk create, now uses the product POS Brand to pick the matching connected store. The store list is no longer shown. Mixed Brands in a bulk create go to their matching stores.
+- Products Details Shopify Collections and **Load collection** load from the store that matches the selected **Brand**. Size Chart **Update at Shopify** product search uses the chart Brand the same way.
+- Documentation screenshots for Add Product collections and Women/Kids **Update at Shopify** now show Brand-matched store routing from the production app.
+- Dashboard section titles now show their helper text from an info icon next to the title, instead of a line under the title.
+- Dashboard **Recently updated products** is now **POS items not on any website**, grouped by Stuff or Category. Stuff is the default. Each group shows its product count and opens POS Stock with **Not listed on any website**, **Hide zero quantity**, and that Stuff or Category.
+- Dashboard **POS items not on any website** now places the Stuff/Category dropdown in the panel header. The **View all** link was removed.
 - Dashboard keeps the last overview on screen when you return from another page, then refreshes the counts in the background.
 - POS Stock and STR Stock **Verify Shopify** now only check whether the SKU is on the Brand’s connected store. A found SKU is marked On Shopify, Draft, or Archived even when the Shopify vendor is Trends WD or another name. Rows that were previously marked **Brand mismatch** were rechecked against that store.
 - POS Stock name popup now uses tabs. **All** lists every SKU for that name, then each color has its own tab.

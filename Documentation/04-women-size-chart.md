@@ -1,6 +1,6 @@
 # Women Size Chart
 
-**Version:** 1.3.0 · **Route:** `/women-size-chart`
+**Version:** 1.5.0 · **Route:** `/women-size-chart`
 
 ## Who can access
 

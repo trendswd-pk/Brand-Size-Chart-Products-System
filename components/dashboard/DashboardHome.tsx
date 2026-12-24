@@ -15,12 +15,13 @@ import {
   Warehouse,
 } from 'lucide-react'
 import { useAuth } from '@/context/AuthContext'
+import FieldInfoIcon from '@/components/FieldInfoIcon'
 import { fetchDashboardPayload, readDashboardCache } from '@/lib/dashboardCache'
 import {
   getDashboardDataRevision,
   subscribeDashboardDataRevision,
 } from '@/lib/dashboardDataRevision'
-import type { DashboardPayload, DashboardProductRow } from '@/lib/dashboardTypes'
+import type { DashboardPayload, DashboardPosGroupCount, DashboardProductRow } from '@/lib/dashboardTypes'
 import { PRODUCT_STATUS, productStatusBadgeClass } from '@/lib/productDetails'
 import { SIZE_CHART_STATUS } from '@/lib/sizeCharts'
 import { sizeChartListHref } from '@/lib/sizeChartListNav'
@@ -57,6 +58,31 @@ function formatWhen(value: string): string {
 function percent(part: number, total: number): number {
   if (total <= 0) return 0
   return Math.round((part / total) * 100)
+}
+
+function DashboardHeading({
+  as: Heading = 'h2',
+  title,
+  info,
+  infoLabel,
+  titleClassName,
+  className,
+}: {
+  as?: 'h1' | 'h2'
+  title: string
+  info: string
+  infoLabel: string
+  titleClassName: string
+  className?: string
+}) {
+  return (
+    <div className={`flex min-w-0 items-center gap-1.5 ${className ?? ''}`.trim()}>
+      <Heading className={titleClassName}>{title}</Heading>
+      <FieldInfoIcon ariaLabel={infoLabel} title={info}>
+        {info}
+      </FieldInfoIcon>
+    </div>
+  )
 }
 
 function ProgressBar({ value, tone }: { value: number; tone: 'primary' | 'emerald' | 'amber' | 'blue' }) {
@@ -159,6 +185,76 @@ function AttentionItem({
         {formatCount(count)}
       </span>
     </Link>
+  )
+}
+
+const POS_NOT_LISTED_HREF = '/pos-stock?notListedOnAnyWebsite=1&hideZeroQuantity=1'
+
+function posNotListedGroupHref(groupBy: 'stuff' | 'category', value: string): string {
+  const params = new URLSearchParams({
+    notListedOnAnyWebsite: '1',
+    hideZeroQuantity: '1',
+    [groupBy]: value,
+  })
+  return `/pos-stock?${params.toString()}`
+}
+
+function PosNotListedGroupPanel({
+  byStuff,
+  byCategory,
+  total,
+}: {
+  byStuff: DashboardPosGroupCount[]
+  byCategory: DashboardPosGroupCount[]
+  total: number
+}) {
+  const [groupBy, setGroupBy] = useState<'stuff' | 'category'>('stuff')
+  const rows = groupBy === 'stuff' ? byStuff : byCategory
+
+  return (
+    <section className={dashboardPairPanelClass}>
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <DashboardHeading
+          title="POS items not on any website"
+          info="Unique names with quantity available, grouped for listing."
+          infoLabel="POS items not on any website help"
+          titleClassName={dashboardSectionTitleClass}
+        />
+        <select
+          id="dashboard-pos-group-by"
+          aria-label="Group by"
+          value={groupBy}
+          onChange={(event) => setGroupBy(event.target.value === 'category' ? 'category' : 'stuff')}
+          className="box-border h-9 w-[8.5rem] shrink-0 rounded-md border border-gray-300 bg-white px-2.5 text-sm text-gray-900 shadow-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
+        >
+          <option value="stuff">Stuff</option>
+          <option value="category">Category</option>
+        </select>
+      </div>
+      {rows.length === 0 ? (
+        <p className={dashboardMutedClass}>No POS names with quantity are waiting to be listed.</p>
+      ) : (
+        <div className="max-h-[28rem] space-y-2 overflow-y-auto pr-1">
+          {rows.map((row) => (
+            <Link
+              key={`${groupBy}-${row.value}`}
+              href={posNotListedGroupHref(groupBy, row.value)}
+              className="flex items-center justify-between gap-3 rounded-xl border border-gray-200 px-3 py-3 transition hover:border-primary-300 hover:bg-primary-50/60 dark:border-gray-700 dark:hover:border-primary-700 dark:hover:bg-gray-700/40"
+            >
+              <span className="min-w-0 truncate text-sm font-medium text-gray-900 dark:text-white">{row.label}</span>
+              <span className="shrink-0 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold tabular-nums text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
+                {formatCount(row.count)} {row.count === 1 ? 'product' : 'products'}
+              </span>
+            </Link>
+          ))}
+        </div>
+      )}
+      {total > 0 ? (
+        <p className={`mt-3 ${dashboardMutedClass}`}>
+          {formatCount(total)} unique {total === 1 ? 'name' : 'names'} with quantity available.
+        </p>
+      ) : null}
+    </section>
   )
 }
 
@@ -293,6 +389,15 @@ export default function DashboardHome() {
           count: data.posStock.notOnShopify,
         })
       }
+      if ((data.posStock.notOnShopifyNames ?? 0) > 0) {
+        items.push({
+          key: 'pos-missing-names',
+          href: POS_NOT_LISTED_HREF,
+          title: 'POS items not on any website',
+          detail: 'Unique names with quantity available and not listed',
+          count: data.posStock.notOnShopifyNames ?? 0,
+        })
+      }
       if (data.posStock.brandMismatch > 0) {
         items.push({
           key: 'pos-brand',
@@ -332,12 +437,14 @@ export default function DashboardHome() {
       <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <p className="text-sm font-medium text-primary-700 dark:text-primary-300">{todayLabel}</p>
-          <h1 className="mt-1 text-3xl font-semibold tracking-tight text-gray-900 dark:text-white">
-            {greeting}, {firstName}
-          </h1>
-          <p className={`mt-1 ${dashboardMutedClass}`}>
-            Catalog, size charts, stock, and Shopify status in one place.
-          </p>
+          <DashboardHeading
+            as="h1"
+            title={`${greeting}, ${firstName}`}
+            info="Catalog, size charts, stock, and Shopify status in one place."
+            infoLabel="Dashboard help"
+            titleClassName="text-3xl font-semibold tracking-tight text-gray-900 dark:text-white"
+            className="mt-1"
+          />
         </div>
         <button
           type="button"
@@ -425,12 +532,12 @@ export default function DashboardHome() {
             {data.products ? (
               <section className={dashboardPairPanelClass}>
                 <div className="mb-4 flex items-center justify-between gap-3">
-                  <div>
-                    <h2 className={dashboardSectionTitleClass}>Product workflow</h2>
-                    <p className={dashboardMutedClass}>
-                      {formatCount(data.products.women)} Women · {formatCount(data.products.kids)} Kids
-                    </p>
-                  </div>
+                  <DashboardHeading
+                    title="Product workflow"
+                    info={`${formatCount(data.products.women)} Women · ${formatCount(data.products.kids)} Kids`}
+                    infoLabel="Product workflow help"
+                    titleClassName={dashboardSectionTitleClass}
+                  />
                   <Link href="/products-details" className={dashboardLinkClass}>
                     Open list
                   </Link>
@@ -464,10 +571,12 @@ export default function DashboardHome() {
             {data.sizeCharts ? (
               <section className={dashboardPairPanelClass}>
                 <div className="mb-4 flex items-center justify-between gap-3">
-                  <div>
-                    <h2 className={dashboardSectionTitleClass}>Size chart readiness</h2>
-                    <p className={dashboardMutedClass}>Updated charts are ready for Shopify.</p>
-                  </div>
+                  <DashboardHeading
+                    title="Size chart readiness"
+                    info="Updated charts are ready for Shopify."
+                    infoLabel="Size chart readiness help"
+                    titleClassName={dashboardSectionTitleClass}
+                  />
                 </div>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {canView('women-size-chart') ? (
@@ -518,10 +627,12 @@ export default function DashboardHome() {
           <div className={dashboardPairRowClass}>
             <section className={dashboardPairPanelClass}>
               <div className="mb-4 flex items-center justify-between gap-3">
-                <div>
-                  <h2 className={dashboardSectionTitleClass}>Needs attention</h2>
-                  <p className={dashboardMutedClass}>Open work across products, charts, and stock.</p>
-                </div>
+                <DashboardHeading
+                  title="Needs attention"
+                  info="Open work across products, charts, and stock."
+                  infoLabel="Needs attention help"
+                  titleClassName={dashboardSectionTitleClass}
+                />
                 {attention.length === 0 ? (
                   <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200">
                     <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
@@ -551,13 +662,21 @@ export default function DashboardHome() {
               )}
             </section>
 
-            {data.products ? (
+            {data.posStock ? (
+              <PosNotListedGroupPanel
+                byStuff={data.posStock.notOnShopifyByStuff ?? []}
+                byCategory={data.posStock.notOnShopifyByCategory ?? []}
+                total={data.posStock.notOnShopifyNames ?? 0}
+              />
+            ) : data.products ? (
               <section className={dashboardPairPanelClass}>
                 <div className="mb-3 flex items-center justify-between gap-3">
-                  <div>
-                    <h2 className={dashboardSectionTitleClass}>Recently updated products</h2>
-                    <p className={dashboardMutedClass}>Latest catalog changes.</p>
-                  </div>
+                  <DashboardHeading
+                    title="Recently updated products"
+                    info="Latest catalog changes."
+                    infoLabel="Recently updated products help"
+                    titleClassName={dashboardSectionTitleClass}
+                  />
                   <Link href="/products-details" className={dashboardLinkClass}>
                     View all
                   </Link>
@@ -579,12 +698,12 @@ export default function DashboardHome() {
             {data.posStock ? (
               <section className={dashboardPairPanelClass}>
                 <div className="mb-4 flex items-center justify-between gap-3">
-                  <div>
-                    <h2 className={dashboardSectionTitleClass}>POS stock by brand</h2>
-                    <p className={dashboardMutedClass}>
-                      {formatCount(data.posStock.onShopify)} on Shopify · {formatCount(data.posStock.zeroQuantity)} zero quantity
-                    </p>
-                  </div>
+                  <DashboardHeading
+                    title="POS stock by brand"
+                    info={`${formatCount(data.posStock.onShopify)} on Shopify · ${formatCount(data.posStock.zeroQuantity)} zero quantity`}
+                    infoLabel="POS stock by brand help"
+                    titleClassName={dashboardSectionTitleClass}
+                  />
                   <Link href="/pos-stock" className={dashboardLinkClass}>
                     Open POS
                   </Link>
@@ -615,10 +734,12 @@ export default function DashboardHome() {
             {data.shopify ? (
               <section className={dashboardPairPanelClass}>
                 <div className="mb-4 flex items-center justify-between gap-3">
-                  <div>
-                    <h2 className={dashboardSectionTitleClass}>Shopify stores</h2>
-                    <p className={dashboardMutedClass}>Brand-matched stores used for create, verify, and push.</p>
-                  </div>
+                  <DashboardHeading
+                    title="Shopify stores"
+                    info="Brand-matched stores used for create, verify, and push."
+                    infoLabel="Shopify stores help"
+                    titleClassName={dashboardSectionTitleClass}
+                  />
                   {canView('settings-shopify-stores') ? (
                     <Link href="/settings/shopify-stores" className={dashboardLinkClass}>
                       Manage
@@ -656,10 +777,12 @@ export default function DashboardHome() {
             ) : data.strStock ? (
               <section className={dashboardPairPanelClass}>
                 <div className="mb-4 flex items-center justify-between gap-3">
-                  <div>
-                    <h2 className={dashboardSectionTitleClass}>STR stock</h2>
-                    <p className={dashboardMutedClass}>Received units waiting for Shopify checks.</p>
-                  </div>
+                  <DashboardHeading
+                    title="STR stock"
+                    info="Received units waiting for Shopify checks."
+                    infoLabel="STR stock help"
+                    titleClassName={dashboardSectionTitleClass}
+                  />
                   <Link href="/str-stock" className={dashboardLinkClass}>
                     Open STR
                   </Link>
@@ -685,10 +808,12 @@ export default function DashboardHome() {
           {data.sizeCharts && data.sizeCharts.pending.length > 0 ? (
             <section className={`${dashboardCardClass} p-5`}>
               <div className="mb-3 flex items-center justify-between gap-3">
-                <div>
-                  <h2 className={dashboardSectionTitleClass}>Pending size charts</h2>
-                  <p className={dashboardMutedClass}>Charts that still need an update.</p>
-                </div>
+                <DashboardHeading
+                  title="Pending size charts"
+                  info="Charts that still need an update."
+                  infoLabel="Pending size charts help"
+                  titleClassName={dashboardSectionTitleClass}
+                />
               </div>
               <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
                 {data.sizeCharts.pending.map((chart) => (

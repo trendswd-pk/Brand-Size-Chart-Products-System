@@ -1,6 +1,6 @@
 # Kids Size Chart
 
-**Version:** 1.3.0 · **Route:** `/kids-size-chart`
+**Version:** 1.5.0 · **Route:** `/kids-size-chart`
 
 ## Who can access
 

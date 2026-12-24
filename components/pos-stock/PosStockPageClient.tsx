@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { createPortal } from 'react-dom'
 import { ChevronLeft, ChevronRight, Columns2, DollarSign, Download, Filter, Loader2, MoreHorizontal, MoreVertical, Pencil, Plus, RefreshCw, ScanBarcode, Trash2, Upload, UploadCloud } from 'lucide-react'
 import { ShipmentsSearchField } from '@/components/ShipmentsSearchField'
@@ -91,6 +92,9 @@ type PosStockListFilters = {
   hideZeroShopifyAvailable: boolean
   hideZeroShopifyCommitted: boolean
   hideZeroNetQty: boolean
+  notListedOnAnyWebsite: boolean
+  stuff: string
+  category: string
 }
 
 const EMPTY_POS_STOCK_FILTERS: PosStockListFilters = {
@@ -100,6 +104,9 @@ const EMPTY_POS_STOCK_FILTERS: PosStockListFilters = {
   hideZeroShopifyAvailable: false,
   hideZeroShopifyCommitted: false,
   hideZeroNetQty: false,
+  notListedOnAnyWebsite: false,
+  stuff: '',
+  category: '',
 }
 
 const POS_STOCK_ZERO_HIDE_FILTERS = [
@@ -116,9 +123,33 @@ const posStockFilterSelectClass =
 const posStockFilterButtonClass =
   'relative inline-flex box-border h-10 w-10 shrink-0 items-center justify-center rounded-md border border-gray-300 bg-white text-gray-700 shadow-sm transition-colors hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-primary-500 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 dark:hover:bg-gray-600'
 
+const POS_STOCK_SHOPIFY_STATUS_FILTERS = new Set<ShopifyStatusFilter>([
+  'all',
+  'on_shopify',
+  'not_on_shopify',
+  'brand_mismatch',
+  'no_sku',
+  'unchecked',
+])
+
+function posStockFiltersFromSearchParams(params: { get: (key: string) => string | null }): PosStockListFilters {
+  const shopifyRaw = String(params.get('shopifyStatus') ?? 'all') as ShopifyStatusFilter
+  return {
+    ...EMPTY_POS_STOCK_FILTERS,
+    shopifyStatus: POS_STOCK_SHOPIFY_STATUS_FILTERS.has(shopifyRaw) ? shopifyRaw : 'all',
+    hideZeroQuantity: params.get('hideZeroQuantity') === '1',
+    notListedOnAnyWebsite: params.get('notListedOnAnyWebsite') === '1',
+    stuff: String(params.get('stuff') ?? '').trim(),
+    category: String(params.get('category') ?? '').trim(),
+  }
+}
+
 function countActivePosStockFilters(filters: PosStockListFilters): number {
   let count = 0
   if (filters.shopifyStatus !== 'all') count += 1
+  if (filters.notListedOnAnyWebsite) count += 1
+  if (filters.stuff) count += 1
+  if (filters.category) count += 1
   for (const option of POS_STOCK_ZERO_HIDE_FILTERS) {
     if (filters[option.key]) count += 1
   }
@@ -156,7 +187,55 @@ function PosStockFilterFields({ filters, setFilters, idSuffix = '', onFilterChan
           <option value="unchecked">Not checked</option>
         </select>
       </div>
+      <div>
+        <label htmlFor={`pos-stock-stuff${idSuffix}`} className="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">
+          Stuff
+        </label>
+        <input
+          id={`pos-stock-stuff${idSuffix}`}
+          type="text"
+          value={filters.stuff === '__empty__' ? '' : filters.stuff}
+          placeholder={filters.stuff === '__empty__' ? 'Unassigned' : 'Any stuff'}
+          onChange={(e) => {
+            setFilters((prev) => ({ ...prev, stuff: e.target.value }))
+            onFilterChange?.()
+          }}
+          className={posStockFilterSelectClass}
+        />
+      </div>
+      <div>
+        <label htmlFor={`pos-stock-category${idSuffix}`} className="mb-1 block text-xs font-medium text-gray-600 dark:text-gray-400">
+          Category
+        </label>
+        <input
+          id={`pos-stock-category${idSuffix}`}
+          type="text"
+          value={filters.category === '__empty__' ? '' : filters.category}
+          placeholder={filters.category === '__empty__' ? 'Unassigned' : 'Any category'}
+          onChange={(e) => {
+            setFilters((prev) => ({ ...prev, category: e.target.value }))
+            onFilterChange?.()
+          }}
+          className={posStockFilterSelectClass}
+        />
+      </div>
       <div className="space-y-2">
+        <label
+          htmlFor={`pos-stock-not-listed${idSuffix}`}
+          className="flex cursor-pointer items-center gap-2 rounded-md px-1 py-1 text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700/50"
+        >
+          <input
+            id={`pos-stock-not-listed${idSuffix}`}
+            type="checkbox"
+            checked={filters.notListedOnAnyWebsite}
+            onChange={(e) => {
+              setFilters((prev) => ({ ...prev, notListedOnAnyWebsite: e.target.checked }))
+              onFilterChange?.()
+            }}
+            className="h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500 dark:border-gray-500 dark:bg-gray-700"
+          />
+          <span>Not listed on any website</span>
+        </label>
         {POS_STOCK_ZERO_HIDE_FILTERS.map((option) => {
           const inputId = `pos-stock-${option.key}${idSuffix}`
           return (
@@ -239,6 +318,7 @@ function PosStockColumnPicker({ visibleColumns, onToggle, onReset, idSuffix = ''
 
 export default function PosStockPageClient() {
   const { canEdit, canDelete } = useAuth()
+  const searchParams = useSearchParams()
   const allowEdit = canEdit(PAGE_KEY)
   const allowDelete = canDelete(PAGE_KEY)
 
@@ -268,7 +348,12 @@ export default function PosStockPageClient() {
   const actionsMenuRef = useRef<HTMLDivElement>(null)
 
   const [searchNeedle, setSearchNeedle] = useState('')
-  const [filters, setFilters] = useState<PosStockListFilters>(EMPTY_POS_STOCK_FILTERS)
+  const [filters, setFilters] = useState<PosStockListFilters>(() => posStockFiltersFromSearchParams(searchParams))
+  const searchParamKey = searchParams.toString()
+
+  useEffect(() => {
+    setFilters(posStockFiltersFromSearchParams(searchParams))
+  }, [searchParamKey, searchParams])
   const [filterOpen, setFilterOpen] = useState(false)
   const [filterPos, setFilterPos] = useState<{ top: number; left: number } | null>(null)
   const [actionsMenuOpen, setActionsMenuOpen] = useState(false)
@@ -335,6 +420,9 @@ export default function PosStockPageClient() {
             hideZeroShopifyAvailable: filters.hideZeroShopifyAvailable,
             hideZeroShopifyCommitted: filters.hideZeroShopifyCommitted,
             hideZeroNetQty: filters.hideZeroNetQty,
+            notListedOnAnyWebsite: filters.notListedOnAnyWebsite,
+            stuff: filters.stuff,
+            category: filters.category,
           },
           columnFilters: columnFilters as Record<string, string>,
           sort: columnSort,
@@ -379,6 +467,9 @@ export default function PosStockPageClient() {
         hideZeroShopifyAvailable: filters.hideZeroShopifyAvailable,
         hideZeroShopifyCommitted: filters.hideZeroShopifyCommitted,
         hideZeroNetQty: filters.hideZeroNetQty,
+        notListedOnAnyWebsite: filters.notListedOnAnyWebsite,
+        stuff: filters.stuff,
+        category: filters.category,
       },
       columnFilters: columnFilters as Record<string, string>,
       sort: columnSort,

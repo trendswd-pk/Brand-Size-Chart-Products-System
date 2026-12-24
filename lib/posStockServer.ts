@@ -87,6 +87,14 @@ export type PosStockListFiltersInput = {
   hideZeroShopifyAvailable?: boolean
   hideZeroShopifyCommitted?: boolean
   hideZeroNetQty?: boolean
+  /** Unique names with quantity available and no SKU listed on a website. */
+  notListedOnAnyWebsite?: boolean
+  /** Exact Stuff match. Use `__empty__` for blank Stuff. */
+  stuff?: string
+  /** Exact Category match. Use `__empty__` for blank Category. */
+  category?: string
+  /** Internal: restrict to these exact POS names after resolving notListedOnAnyWebsite. */
+  nameIn?: string[]
 }
 
 export type PosStockListSortInput = {
@@ -175,6 +183,7 @@ type PosStockListQueryBuilder = {
   or: (filters: string) => PosStockListQueryBuilder
   is: (column: string, value: null) => PosStockListQueryBuilder
   eq: (column: string, value: string | number) => PosStockListQueryBuilder
+  in: (column: string, values: string[]) => PosStockListQueryBuilder
   gt: (column: string, value: number) => PosStockListQueryBuilder
   not: (column: string, operator: string, value: unknown) => PosStockListQueryBuilder
   neq: (column: string, value: number) => PosStockListQueryBuilder
@@ -188,6 +197,17 @@ type PosStockListQueryBuilder = {
     error: { message: string } | null
     count: number | null
   }>
+}
+
+function applyExactPosStockTextFilter(
+  query: PosStockListQueryBuilder,
+  column: 'stuff' | 'category',
+  raw: string | undefined
+): PosStockListQueryBuilder {
+  const value = String(raw ?? '').trim()
+  if (!value) return query
+  if (value === '__empty__') return query.or(`${column}.is.null,${column}.eq.`)
+  return query.eq(column, value)
 }
 
 function applyPosStockListFilters(
@@ -214,6 +234,11 @@ function applyPosStockListFilters(
     q = q.eq('shopify_status', shopifyStatus)
   }
 
+  if (f.nameIn) {
+    q = q.in('name', f.nameIn)
+  }
+  q = applyExactPosStockTextFilter(q, 'stuff', f.stuff)
+  q = applyExactPosStockTextFilter(q, 'category', f.category)
   if (f.hideZeroQuantity) q = q.gt('quantity', 0)
   if (f.hideZeroShopifyOnHand) q = q.gt('shopify_quantity', 0)
   if (f.hideZeroShopifyAvailable) q = q.gt('shopify_available_quantity', 0)
@@ -272,6 +297,63 @@ function usesPosStockNetQtyColumn(params: PosStockListQuery): boolean {
   return Boolean(netFilter)
 }
 
+const POS_STOCK_LISTED_STATUSES = new Set([
+  'on_shopify',
+  'draft_on_shopify',
+  'archived_on_shopify',
+  'brand_mismatch',
+])
+
+const NOT_LISTED_NAMES_CACHE_MS = 15_000
+let notListedNamesCache: { names: string[]; at: number } | null = null
+
+async function fetchPosStockNamesNotListedWithQuantity(): Promise<string[]> {
+  const now = Date.now()
+  if (notListedNamesCache && now - notListedNamesCache.at < NOT_LISTED_NAMES_CACHE_MS) {
+    return notListedNamesCache.names
+  }
+
+  const admin = getSupabaseAdmin()
+  const { count, error: countError } = await admin.from('pos_stock').select('id', { count: 'exact', head: true })
+  if (countError) throw new Error(countError.message)
+  const total = count ?? 0
+  const pageCount = Math.ceil(total / FETCH_PAGE_SIZE) || 0
+  const pages = await Promise.all(
+    Array.from({ length: pageCount }, async (_, page) => {
+      const from = page * FETCH_PAGE_SIZE
+      const { data, error } = await admin
+        .from('pos_stock')
+        .select('name, quantity, shopify_status')
+        .range(from, from + FETCH_PAGE_SIZE - 1)
+      if (error) throw new Error(error.message)
+      return (data ?? []) as Array<{ name?: unknown; quantity?: unknown; shopify_status?: unknown }>
+    })
+  )
+
+  const nameMap = new Map<string, { quantity: number; listed: boolean; unchecked: boolean; names: Set<string> }>()
+  for (const row of pages.flat()) {
+    const name = parseOptionalText(row.name)
+    if (!name) continue
+    const key = name.toLowerCase()
+    const rec = nameMap.get(key) ?? { quantity: 0, listed: false, unchecked: false, names: new Set<string>() }
+    rec.quantity += Number.isFinite(Number(row.quantity)) ? Math.trunc(Number(row.quantity)) : 0
+    rec.names.add(name)
+    const status = parseOptionalText(row.shopify_status)
+    if (!status) rec.unchecked = true
+    else if (POS_STOCK_LISTED_STATUSES.has(status)) rec.listed = true
+    nameMap.set(key, rec)
+  }
+
+  const names: string[] = []
+  for (const rec of nameMap.values()) {
+    if (rec.quantity > 0 && !rec.listed && !rec.unchecked) {
+      names.push(...rec.names)
+    }
+  }
+  notListedNamesCache = { names, at: now }
+  return names
+}
+
 async function executePosStockListQuery(params: PosStockListQuery): Promise<PosStockListResult> {
   const admin = getSupabaseAdmin()
   const page = Math.max(1, Math.trunc(params.page) || 1)
@@ -285,6 +367,14 @@ async function executePosStockListQuery(params: PosStockListQuery): Promise<PosS
   const countMode = params.countMode ?? 'exact'
   // Keep select string literal for Supabase typings; ids-only callers ignore extra fields.
   const selectCols = params.idsOnly ? 'id, sku, name' : POS_STOCK_SELECT
+  let filters = params.filters ?? {}
+  if (filters.notListedOnAnyWebsite) {
+    const names = await fetchPosStockNamesNotListedWithQuantity()
+    if (names.length === 0) {
+      return { rows: [], totalCount: 0, page, pageSize }
+    }
+    filters = { ...filters, nameIn: names }
+  }
 
   const baseQuery =
     countMode === 'none'
@@ -293,7 +383,7 @@ async function executePosStockListQuery(params: PosStockListQuery): Promise<PosS
 
   let query = applyPosStockListFilters(baseQuery as unknown as PosStockListQueryBuilder, {
     search: params.search ?? '',
-    filters: params.filters ?? {},
+    filters,
     columnFilters: params.columnFilters ?? {},
   })
   query = applyPosStockListOrder(query, params.sort ?? null)

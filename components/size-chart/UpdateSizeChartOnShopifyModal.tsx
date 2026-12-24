@@ -67,14 +67,14 @@ export default function UpdateSizeChartOnShopifyModal({
 
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds])
 
-  const loadProducts = async (search: string, force = false, storeId = selectedStore?.id) => {
-    if (!storeId) return
+  const loadProducts = async (search: string, force = false, brand = String(chart?.brand ?? '').trim()) => {
+    if (!brand) return
     if (loading) return
     if (loadedOnce && !force && !search.trim()) return
     setLoading(true)
     setLoadError(null)
     try {
-      const rows = await fetchShopifyProductsForSizeChartUpdate(search, storeId)
+      const rows = await fetchShopifyProductsForSizeChartUpdate(search, brand)
       setProducts(rows)
       setLoadedOnce(true)
     } catch (err) {
@@ -116,7 +116,7 @@ export default function UpdateSizeChartOnShopifyModal({
         }
         setSelectedStore(store)
         setPhase('pick')
-        void loadProducts('', true, store.id)
+        void loadProducts('', true, brand)
       })
       .catch((err) => {
         if (cancelled) return
