@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { Menu } from 'lucide-react'
 import Sidebar from './Sidebar'
@@ -51,19 +52,24 @@ export default function LayoutContent({ children }: { children: React.ReactNode 
         >
           <Menu className="w-6 h-6" />
         </button>
-        <div className="flex items-center gap-2 min-w-0">
+        <Link
+          href="/"
+          className="flex min-w-0 items-center gap-2 rounded-md outline-none focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-0"
+          aria-label={`${businessProfile.businessName} — Home`}
+          title="Home"
+        >
           <BusinessBrandMark
             businessName={businessProfile.businessName}
             logoUrl={businessProfile.logoUrl}
             size="sm"
           />
           <span
-            className="text-base font-bold text-primary-600 dark:text-primary-400 truncate"
+            className="truncate text-base font-bold text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300"
             title={businessProfile.businessName}
           >
             {businessProfile.businessName}
           </span>
-        </div>
+        </Link>
       </header>
       <main className="flex-1 min-h-0 overflow-y-auto">{children}</main>
     </div>

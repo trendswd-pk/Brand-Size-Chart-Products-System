@@ -10,6 +10,7 @@ All notable changes to Trends WD Size Chart System are documented here.
 - Dashboard **Refresh** reloads the latest counts. Summary cards and attention rows open the matching list.
 
 ### Changed
+- Header business name and logo now open the Dashboard from any page. Selecting that header link does not show a focus ring.
 - Dashboard layout now follows light and dark mode, including the summary cards and section panels.
 - Dashboard summary cards now shrink and stretch with the screen width, so a shorter last row fills the available space instead of leaving an empty gap.
 - Dashboard panels for product workflow, size chart readiness, attention, recent products, POS brand stock, and Shopify stores now sit side by side when the screen is wide enough and stretch to fill the row.

@@ -12,7 +12,7 @@ Signed-in users (under Settings permission). Business name and logo editing is A
 
 ## What this page does
 
-Lets you change your password. Admins can also update the business name and logo shown in the header and login screen.
+Lets you change your password. Admins can also update the business name and logo shown in the header and login screen. Selecting the header name or logo opens the Dashboard.
 
 ## Steps
 

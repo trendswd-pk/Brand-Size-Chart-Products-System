@@ -29,7 +29,7 @@ Shows a live operations overview for products, size charts, POS stock, STR stock
 
 ## Steps
 
-1. Open the menu to reach other pages.
+1. Open the menu to reach other pages. Select the header business name or logo to return to the Dashboard from any page.
 2. Review the summary cards and the **Needs attention** list.
 3. Select a card, progress row, or attention item to open the matching filtered list.
 4. Use **Refresh** to reload the latest counts.

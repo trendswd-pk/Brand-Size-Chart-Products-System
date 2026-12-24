@@ -24,7 +24,8 @@ Key screens on a phone-sized viewport: dashboard overview, off-canvas navigation
 
 1. Tap the menu icon to open navigation.
 2. Choose a page (Dashboard, Products Details, Size Charts, POS Stock, Settings).
-3. Use card layouts and row menus the same way as on desktop.
+3. Tap the header business name or logo to return to the Dashboard.
+4. Use card layouts and row menus the same way as on desktop.
 
 ## Related
 

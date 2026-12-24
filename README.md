@@ -58,6 +58,7 @@ Full index: [`Documentation/images/SCREENSHOT-INDEX.md`](Documentation/images/SC
 
 ### Dashboard
 - Operations overview — products, size charts, POS stock, STR stock, and Shopify stores
+- Header business name and logo return to the Dashboard from any page
 - Product workflow and Women / Kids size chart readiness, shown side by side when the screen is wide enough
 - Needs attention list, recent products, brand stock, and pending charts
 - Cards and rows open the matching list
