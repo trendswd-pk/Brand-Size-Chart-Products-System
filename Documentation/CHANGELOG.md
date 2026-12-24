@@ -42,6 +42,7 @@ All notable changes to Trends WD Size Chart System are documented here.
 - Laam export **Price** now uses each SKU’s compare-at price (Retail Price). Sale Price is no longer written into the Laam Price column.
 - Kids Laam export now maps product sizes to Laam Kids sizes: **20** to **2-3Y**, **22** to **4-5Y**, **24** to **5-6Y**, **26** to **6-7Y**, **28** to **8-9Y**, **30** to **9-10Y**, **32** to **10-11Y**, **34** to **12-13Y**, **36** to **13-14Y**, **38** to **14-15Y**, and **40** to **16-17Y**.
 - Laam export of a Women or Kids product with more than one color now writes each color as its own Laam product. Each color keeps its own **Product Title**, **Color Type**, and size rows, so a full-file download no longer puts every size under the first color. The review form shows **Color Type** and **Color Type Detail** for each color. Per-color downloads stay one color.
+- Production build: the Shopify collections Brand mismatch message no longer uses unescaped quotes, so the Vercel build can complete.
 
 ## [1.3.0] — 2026-12-22
 

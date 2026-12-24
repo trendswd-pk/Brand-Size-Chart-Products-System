@@ -614,7 +614,7 @@ export default function ShopifyCollectionMultiSelect({
             <div className="px-3 py-8 text-center text-sm text-red-600 dark:text-red-400">{storesError}</div>
           ) : !selectedStore ? (
             <div className="px-3 py-8 text-center text-sm text-gray-500 dark:text-gray-400">
-              Brand "{selectedBrand}" does not uniquely match a connected Shopify store.
+              Brand {selectedBrand} does not uniquely match a connected Shopify store.
             </div>
           ) : loading && collections.length === 0 ? (
             <div className="flex items-center justify-center gap-2 px-3 py-8 text-sm text-gray-500 dark:text-gray-400">
