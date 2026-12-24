@@ -2,7 +2,7 @@
 
 | Field | Value |
 |-------|--------|
-| Version | 1.4.0 |
+| Version | 1.5.0 |
 | Released | 2026-12-24 |
 | Category | Web application |
 

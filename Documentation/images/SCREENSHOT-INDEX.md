@@ -1,6 +1,7 @@
 # Screenshot index
 
 - Captured: 2026-12-22T13:32:33.000Z
+- Dashboard recapture: 2026-12-24 from the production app at http://localhost:3000, including the side-by-side dashboard panels
 - Base URL: http://localhost:3001
 - User: admin@admin.com
 - Count: 24 PNG files
@@ -8,7 +9,7 @@
 | # | File | Route | What | Notes |
 |---|------|-------|------|-------|
 | 1 | 01-login.png | `/login` | Demo Mode login with account cards |  |
-| 2 | 02-dashboard.png | `/` | Dashboard overview with product and size chart stats |  |
+| 2 | 02-dashboard.png | `/` | Dashboard operations overview with products, size charts, stock, and Shopify stores | Recaptured from the production app with the paired dashboard panels. Demo Mode dashboard is unchanged. |
 | 3 | 03-products-details.png | `/products-details` | Products Details list with seeded rows | Production toolbar includes Download Laam file. Row Export shows only the brand-matched Shopify store and Laam brand, plus per-color Shopify and Laam downloads; screenshot recapture waits for Demo Mode |
 | 4 | 04-products-filters.png | `/products-details` | Products filter panel |  |
 | 5 | 05-women-size-chart.png | `/women-size-chart` | Women Size Chart list | Production list now includes Brand; screenshot recapture waits for Demo Mode |
@@ -20,8 +21,8 @@
 | 11 | 11-settings-shopify-stores.png | `/settings/shopify-stores` | Settings → Shopify Stores (connected stores) |  |
 | 12 | 12-settings-users-access.png | `/settings/users-access` | Settings → Users and Access (Admin) |  |
 | 13 | 13-profile.png | `/profile` | Profile — branding and password |  |
-| 14 | 14-sidebar-open.png | `/` | Desktop sidebar / navigation drawer open | opened from dashboard path after revisit |
-| 15 | 15-mobile-dashboard.png | `/` | Mobile dashboard | 375×812 |
+| 14 | 14-sidebar-open.png | `/` | Desktop sidebar / navigation drawer open | Recaptured from the production dashboard with the paired panels. |
+| 15 | 15-mobile-dashboard.png | `/` | Mobile dashboard | 375×812. Recaptured from the production app. Panels stack to the full phone width. |
 | 16 | 16-mobile-nav.png | `/` | Mobile navigation drawer open | 375×812 |
 | 17 | 17-mobile-products.png | `/products-details` | Mobile Products Details | 375×812 |
 | 18 | 18-mobile-profile.png | `/profile` | Mobile Profile | 375×812 |

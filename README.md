@@ -57,9 +57,10 @@ Full index: [`Documentation/images/SCREENSHOT-INDEX.md`](Documentation/images/SC
 ## Features
 
 ### Dashboard
-- Product overview — **Pending**, **Processing**, **Updated** counts with links to filtered lists
-- Size chart overview — Women / Kids **Updated** vs **Not Updated**
-- Status filter with mobile-friendly controls
+- Operations overview — products, size charts, POS stock, STR stock, and Shopify stores
+- Product workflow and Women / Kids size chart readiness, shown side by side when the screen is wide enough
+- Needs attention list, recent products, brand stock, and pending charts
+- Cards and rows open the matching list
 
 ### Products Details
 - Catalog: item code, title, stuff, category, type, prices, discount %, variant grams

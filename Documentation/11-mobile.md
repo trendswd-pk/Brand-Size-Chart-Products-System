@@ -18,7 +18,7 @@ Same permissions as desktop; layout adapts for phones.
 
 ## What this covers
 
-Key screens on a phone-sized viewport: dashboard cards, off-canvas navigation, product cards, and profile.
+Key screens on a phone-sized viewport: dashboard overview, off-canvas navigation, product cards, and profile. Dashboard panels stack to the full phone width.
 
 ## Steps
 

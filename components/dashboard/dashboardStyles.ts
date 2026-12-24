@@ -1,24 +1,17 @@
-/**
- * Shared Tailwind class strings for the Trends WD dashboard (dark surfaces, filters, cards).
- * Keeps dashboard UI consistent and avoids copy-paste drift.
- */
+/** Shared Tailwind class strings for the Trends WD operations dashboard. */
 
-export const dashboardSelectClass =
-  'px-3 py-1.5 min-w-[120px] rounded-md border border-gray-300 dark:border-gray-600 ' +
-  'bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 text-sm ' +
-  'focus:outline-none focus:ring-2 focus:ring-primary-500'
+export const dashboardCardClass =
+  'rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-gray-800'
 
-/** Stat cards that link to COD Shipments */
-export const dashboardStatCardClass =
-  'relative flex flex-col rounded-xl border p-6 shadow-lg transition-all ' +
-  'bg-gray-800/90 border-gray-700/90 text-gray-100 ' +
-  'hover:border-primary-600/50 hover:bg-gray-800 hover:shadow-xl hover:cursor-pointer ' +
-  'focus-within:ring-2 focus-within:ring-primary-500/40 focus-within:ring-offset-2 focus-within:ring-offset-gray-900'
+/** Two dashboard panels that sit side by side when the row is wide enough, then stretch to fill. */
+export const dashboardPairRowClass = 'flex flex-wrap items-stretch gap-3 sm:gap-4'
 
-/** Business Insights city / courier widgets (flex column + stretch in row for equal-height siblings) */
-export const dashboardInsightCardClass =
-  'flex h-full min-h-0 w-full flex-col rounded-xl border border-gray-700/90 bg-gray-800/90 p-4 shadow-lg text-gray-100 sm:p-5'
+export const dashboardPairPanelClass = `${dashboardCardClass} min-w-0 flex-1 basis-[22rem] p-4 sm:p-5`
 
-/** Monthly revenue chart card shell */
-export const dashboardChartSectionClass =
-  'mt-10 rounded-xl border border-gray-700/90 bg-gray-800/90 p-6 shadow-lg text-gray-100'
+export const dashboardMutedClass = 'text-sm text-gray-500 dark:text-gray-400'
+
+export const dashboardSectionTitleClass =
+  'text-base font-semibold text-gray-900 dark:text-white'
+
+export const dashboardLinkClass =
+  'shrink-0 whitespace-nowrap text-sm font-medium text-primary-700 hover:text-primary-800 dark:text-primary-300 dark:hover:text-primary-200'

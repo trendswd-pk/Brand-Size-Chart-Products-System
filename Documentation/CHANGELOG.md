@@ -2,6 +2,19 @@
 
 All notable changes to Trends WD Size Chart System are documented here.
 
+## [1.5.0] — 2026-12-24
+
+### Added
+- Dashboard is now an operations overview with live counts for products, size charts, POS stock, STR stock, and connected Shopify stores.
+- Dashboard shows product workflow progress, Women and Kids size chart readiness, items that need attention, recently updated products, POS stock by brand, and pending size charts.
+- Dashboard **Refresh** reloads the latest counts. Summary cards and attention rows open the matching list.
+
+### Changed
+- Dashboard layout now follows light and dark mode, including the summary cards and section panels.
+- Dashboard summary cards now shrink and stretch with the screen width, so a shorter last row fills the available space instead of leaving an empty gap.
+- Dashboard panels for product workflow, size chart readiness, attention, recent products, POS brand stock, and Shopify stores now sit side by side when the screen is wide enough and stretch to fill the row.
+- Dashboard panel links such as **Open POS** stay on one line on narrow screens.
+
 ## [1.4.0] — 2026-12-24
 
 ### Added

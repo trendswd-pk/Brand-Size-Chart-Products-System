@@ -1,523 +1,738 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import Link from 'next/link'
-import { Baby, CheckCircle, Clock, Loader2, Shirt, SlidersHorizontal } from 'lucide-react'
 import {
-  formModalOverlayClass,
-  formModalPanelClass,
-  FormModalHeader,
-  FormModalBody,
-  FormModalFooter,
-  formModalPrimaryButtonClass,
-} from '@/components/FormModal'
+  ArrowRight,
+  Baby,
+  CheckCircle2,
+  Clock3,
+  Loader2,
+  Package,
+  RefreshCw,
+  Shirt,
+  Store,
+  Warehouse,
+} from 'lucide-react'
+import { useAuth } from '@/context/AuthContext'
 import {
   getDashboardDataRevision,
   subscribeDashboardDataRevision,
 } from '@/lib/dashboardDataRevision'
-import {
-  fetchDashboardSizeChartStats,
-  type DashboardSizeChartStats,
-} from '@/lib/dashboardSizeChartStats'
+import type { DashboardPayload, DashboardProductRow } from '@/lib/dashboardTypes'
+import { PRODUCT_STATUS, productStatusBadgeClass } from '@/lib/productDetails'
 import { SIZE_CHART_STATUS } from '@/lib/sizeCharts'
-import { dashboardSizeChartCardHref } from '@/lib/sizeChartListNav'
-import { fetchDashboardProductStats, type DashboardProductStats } from '@/lib/dashboardProductStats'
-import { PRODUCT_STATUS, type ProductStatus } from '@/lib/productDetails'
-import { dashboardSelectClass, dashboardStatCardClass } from './dashboardStyles'
+import { sizeChartListHref } from '@/lib/sizeChartListNav'
+import {
+  dashboardCardClass,
+  dashboardLinkClass,
+  dashboardMutedClass,
+  dashboardPairPanelClass,
+  dashboardPairRowClass,
+  dashboardSectionTitleClass,
+} from './dashboardStyles'
 
-const DASHBOARD_CACHE_TTL_MS = 5 * 60 * 1000
-
-type DashboardStatusFilter = 'all' | 'updated' | 'pending'
-
-const STATUS_FILTER_OPTIONS: { value: DashboardStatusFilter; label: string }[] = [
-  { value: 'all', label: 'All statuses' },
-  { value: 'updated', label: 'Updated' },
-  { value: 'pending', label: 'Not Updated' },
-]
-
-type DashboardCacheEntry = {
-  data: DashboardSizeChartStats
-  at: number
-  revision: number
+function greetingForHour(hour: number): string {
+  if (hour < 12) return 'Good morning'
+  if (hour < 17) return 'Good afternoon'
+  return 'Good evening'
 }
 
-const statsCache = new Map<string, DashboardCacheEntry>()
-
-function isCacheValid(entry: DashboardCacheEntry | undefined, revision: number): entry is DashboardCacheEntry {
-  if (!entry) return false
-  if (entry.revision !== revision) return false
-  return Date.now() - entry.at <= DASHBOARD_CACHE_TTL_MS
+function formatCount(value: number): string {
+  return value.toLocaleString('en-PK')
 }
 
-type ProductDashboardCacheEntry = {
-  data: DashboardProductStats
-  at: number
-  revision: number
+function formatWhen(value: string): string {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return '—'
+  return date.toLocaleString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
 }
 
-const productStatsCache = new Map<string, ProductDashboardCacheEntry>()
-
-function isProductCacheValid(
-  entry: ProductDashboardCacheEntry | undefined,
-  revision: number
-): entry is ProductDashboardCacheEntry {
-  if (!entry) return false
-  if (entry.revision !== revision) return false
-  return Date.now() - entry.at <= DASHBOARD_CACHE_TTL_MS
+function percent(part: number, total: number): number {
+  if (total <= 0) return 0
+  return Math.round((part / total) * 100)
 }
 
-function fmtErr(e: unknown): string {
-  return e instanceof Error ? e.message : String(e)
+function ProgressBar({ value, tone }: { value: number; tone: 'primary' | 'emerald' | 'amber' | 'blue' }) {
+  const fill =
+    tone === 'emerald'
+      ? 'bg-emerald-500'
+      : tone === 'amber'
+        ? 'bg-amber-500'
+        : tone === 'blue'
+          ? 'bg-sky-500'
+          : 'bg-primary-500'
+  return (
+    <div className="h-2 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-700">
+      <div className={`h-full rounded-full ${fill}`} style={{ width: `${Math.max(0, Math.min(100, value))}%` }} />
+    </div>
+  )
 }
 
-type StatCardDef = {
-  key: string
-  title: string
-  subtitle: string
-  count: number
+function KpiCard({
+  href,
+  label,
+  value,
+  hint,
+  icon,
+}: {
+  href?: string
+  label: string
+  value: string
+  hint: string
+  icon: ReactNode
+}) {
+  const body = (
+    <>
+      <div className="flex items-start justify-between gap-2">
+        <p className="min-w-0 text-[11px] font-semibold uppercase tracking-wide text-gray-500 sm:text-xs dark:text-gray-400">{label}</p>
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-primary-700 sm:h-9 sm:w-9 dark:bg-primary-950/50 dark:text-primary-300">
+          {icon}
+        </span>
+      </div>
+      <p className="mt-2 text-2xl font-semibold tabular-nums text-gray-900 sm:mt-3 sm:text-3xl dark:text-white">{value}</p>
+      <p className={`mt-1 break-words ${dashboardMutedClass}`}>{hint}</p>
+    </>
+  )
+  const className = `${dashboardCardClass} block min-w-0 flex-1 basis-[9.5rem] p-3 transition hover:border-primary-300 hover:shadow-md sm:basis-[10.5rem] sm:p-4 dark:hover:border-primary-700`
+  if (!href) return <div className={`${dashboardCardClass} min-w-0 flex-1 basis-[9.5rem] p-3 sm:basis-[10.5rem] sm:p-4`}>{body}</div>
+  return (
+    <Link href={href} className={className}>
+      {body}
+    </Link>
+  )
+}
+
+function StatusRow({
+  href,
+  label,
+  count,
+  total,
+  tone,
+}: {
   href: string
-  icon: typeof Shirt
-  iconWrapClass: string
-  cardClass?: string
+  label: string
+  count: number
+  total: number
+  tone: 'primary' | 'emerald' | 'amber' | 'blue'
+}) {
+  return (
+    <Link href={href} className="block rounded-xl px-1 py-2 transition hover:bg-gray-50 dark:hover:bg-gray-700/50">
+      <div className="mb-1.5 flex items-center justify-between gap-3">
+        <span className="text-sm font-medium text-gray-800 dark:text-gray-100">{label}</span>
+        <span className="text-sm tabular-nums text-gray-600 dark:text-gray-300">
+          {formatCount(count)} · {percent(count, total)}%
+        </span>
+      </div>
+      <ProgressBar value={percent(count, total)} tone={tone} />
+    </Link>
+  )
+}
+
+function AttentionItem({
+  href,
+  title,
+  detail,
+  count,
+}: {
+  href: string
+  title: string
+  detail: string
+  count: number
+}) {
+  return (
+    <Link
+      href={href}
+      className="flex items-center justify-between gap-3 rounded-xl border border-gray-200 px-3 py-3 transition hover:border-primary-300 hover:bg-primary-50/60 dark:border-gray-700 dark:hover:border-primary-700 dark:hover:bg-gray-700/40"
+    >
+      <span className="min-w-0">
+        <span className="block truncate text-sm font-medium text-gray-900 dark:text-white">{title}</span>
+        <span className={`block truncate ${dashboardMutedClass}`}>{detail}</span>
+      </span>
+      <span className="shrink-0 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold tabular-nums text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
+        {formatCount(count)}
+      </span>
+    </Link>
+  )
+}
+
+function ProductLine({ row }: { row: DashboardProductRow }) {
+  return (
+    <Link
+      href="/products-details"
+      className="flex items-center justify-between gap-3 rounded-xl px-2 py-2.5 transition hover:bg-gray-50 dark:hover:bg-gray-700/40"
+    >
+      <span className="min-w-0">
+        <span className="block truncate text-sm font-medium text-gray-900 dark:text-white">{row.title}</span>
+        <span className={`block truncate ${dashboardMutedClass}`}>
+          {row.itemCode || 'No item code'}
+          {row.category ? ` · ${row.category}` : ''}
+        </span>
+      </span>
+      <span className="flex shrink-0 flex-col items-end gap-1">
+        <span className={productStatusBadgeClass(row.status)}>{row.status}</span>
+        <span className="text-[11px] text-gray-400">{formatWhen(row.updatedAt)}</span>
+      </span>
+    </Link>
+  )
 }
 
 export default function DashboardHome() {
-  const [selectedStatus, setSelectedStatus] = useState<DashboardStatusFilter>('all')
-  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
-
-  const [stats, setStats] = useState<DashboardSizeChartStats | undefined>(undefined)
+  const { user, canView } = useAuth()
+  const [data, setData] = useState<DashboardPayload | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-
-  const [productStats, setProductStats] = useState<DashboardProductStats | undefined>(undefined)
-  const [productLoading, setProductLoading] = useState(true)
-  const [productError, setProductError] = useState<string | null>(null)
-
   const [reloadKey, setReloadKey] = useState(0)
   const [dataRevision, setDataRevision] = useState(() => getDashboardDataRevision())
 
   useEffect(() => subscribeDashboardDataRevision((rev) => setDataRevision(rev)), [])
 
-  useEffect(() => {
-    if (!mobileFiltersOpen) return
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMobileFiltersOpen(false)
-    }
-    document.addEventListener('keydown', onKeyDown)
-    const prevOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    return () => {
-      document.removeEventListener('keydown', onKeyDown)
-      document.body.style.overflow = prevOverflow
-    }
-  }, [mobileFiltersOpen])
-
-  useEffect(() => {
-    const cacheKey = 'size-chart-stats'
-    const cached = statsCache.get(cacheKey)
-    if (isCacheValid(cached, dataRevision)) {
-      setError(null)
-      setStats(cached.data)
-      setLoading(false)
-      return
-    }
-
-    let cancelled = false
+  const loadDashboard = useCallback(async () => {
     setLoading(true)
     setError(null)
-    fetchDashboardSizeChartStats()
-      .then((data) => {
-        if (cancelled) return
-        setStats(data)
-        statsCache.set(cacheKey, { data, at: Date.now(), revision: dataRevision })
-        setLoading(false)
-      })
-      .catch((e) => {
-        if (cancelled) return
-        setError(fmtErr(e))
-        setLoading(false)
-      })
-
-    return () => {
-      cancelled = true
+    try {
+      const res = await fetch('/api/dashboard', { credentials: 'include', cache: 'no-store' })
+      const payload = (await res.json()) as DashboardPayload & { error?: string }
+      if (!res.ok) throw new Error(payload.error || 'Failed to load dashboard.')
+      setData(payload)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load dashboard.')
+    } finally {
+      setLoading(false)
     }
-  }, [reloadKey, dataRevision])
-
-  useEffect(() => {
-    const cacheKey = 'products-stats'
-    const cached = productStatsCache.get(cacheKey)
-    if (isProductCacheValid(cached, dataRevision)) {
-      setProductError(null)
-      setProductStats(cached.data)
-      setProductLoading(false)
-      return
-    }
-
-    let cancelled = false
-    setProductLoading(true)
-    setProductError(null)
-    fetchDashboardProductStats()
-      .then((data) => {
-        if (cancelled) return
-        setProductStats(data)
-        productStatsCache.set(cacheKey, { data, at: Date.now(), revision: dataRevision })
-        setProductLoading(false)
-      })
-      .catch((e) => {
-        if (cancelled) return
-        setProductError(fmtErr(e))
-        setProductLoading(false)
-      })
-
-    return () => {
-      cancelled = true
-    }
-  }, [reloadKey, dataRevision])
-
-  const reloadStats = useCallback(() => {
-    statsCache.clear()
-    productStatsCache.clear()
-    setReloadKey((k) => k + 1)
   }, [])
 
-  const statCards = useMemo((): StatCardDef[] => {
-    const women = stats?.women ?? { updated: 0, pending: 0, total: 0 }
-    const kids = stats?.kids ?? { updated: 0, pending: 0, total: 0 }
+  useEffect(() => {
+    void loadDashboard()
+  }, [loadDashboard, reloadKey, dataRevision])
 
-    const all: StatCardDef[] = [
-      {
-        key: 'women-updated',
-        title: 'Women · Updated',
-        subtitle: SIZE_CHART_STATUS.updated,
-        count: women.updated,
-        href: dashboardSizeChartCardHref('women-updated'),
-        icon: Shirt,
-        iconWrapClass: 'bg-emerald-900/40 text-emerald-400',
-      },
-      {
-        key: 'women-pending',
-        title: 'Women · Not Updated',
-        subtitle: SIZE_CHART_STATUS.pending,
-        count: women.pending,
-        href: dashboardSizeChartCardHref('women-pending'),
-        icon: Shirt,
-        iconWrapClass: 'bg-amber-900/40 text-amber-400',
-        cardClass: 'border-amber-900/35 ring-1 ring-amber-900/20',
-      },
-      {
-        key: 'kids-updated',
-        title: 'Kids · Updated',
-        subtitle: SIZE_CHART_STATUS.updated,
-        count: kids.updated,
-        href: dashboardSizeChartCardHref('kids-updated'),
-        icon: Baby,
-        iconWrapClass: 'bg-emerald-900/40 text-emerald-400',
-      },
-      {
-        key: 'kids-pending',
-        title: 'Kids · Not Updated',
-        subtitle: SIZE_CHART_STATUS.pending,
-        count: kids.pending,
-        href: dashboardSizeChartCardHref('kids-pending'),
-        icon: Baby,
-        iconWrapClass: 'bg-amber-900/40 text-amber-400',
-        cardClass: 'border-amber-900/35 ring-1 ring-amber-900/20',
-      },
-    ]
+  const greeting = greetingForHour(new Date().getHours())
+  const firstName = user?.name?.trim().split(/\s+/)[0] || 'there'
+  const todayLabel = new Date().toLocaleDateString('en-GB', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  })
 
-    if (selectedStatus === 'updated') {
-      return all.filter((c) => c.key.endsWith('-updated'))
+  const attention = useMemo(() => {
+    const items: { key: string; href: string; title: string; detail: string; count: number }[] = []
+    if (data?.products) {
+      if (data.products.pending > 0) {
+        items.push({
+          key: 'pending-products',
+          href: `/products-details?status=${encodeURIComponent(PRODUCT_STATUS.pending)}`,
+          title: 'Pending products',
+          detail: 'Waiting to enter processing',
+          count: data.products.pending,
+        })
+      }
+      if (data.products.processing > 0) {
+        items.push({
+          key: 'processing-products',
+          href: `/products-details?status=${encodeURIComponent(PRODUCT_STATUS.processing)}`,
+          title: 'Processing products',
+          detail: 'Still in the product workflow',
+          count: data.products.processing,
+        })
+      }
+      if (data.products.missingSizeChart > 0) {
+        items.push({
+          key: 'missing-chart',
+          href: '/products-details',
+          title: 'Products without a size chart',
+          detail: 'Size chart is required and not linked',
+          count: data.products.missingSizeChart,
+        })
+      }
     }
-    if (selectedStatus === 'pending') {
-      return all.filter((c) => c.key.endsWith('-pending'))
+    if (data?.sizeCharts) {
+      if (canView('women-size-chart') && data.sizeCharts.women.pending > 0) {
+        items.push({
+          key: 'women-pending',
+          href: sizeChartListHref('women', SIZE_CHART_STATUS.pending),
+          title: 'Women size charts not updated',
+          detail: 'Charts still marked Pending',
+          count: data.sizeCharts.women.pending,
+        })
+      }
+      if (canView('kids-size-chart') && data.sizeCharts.kids.pending > 0) {
+        items.push({
+          key: 'kids-pending',
+          href: sizeChartListHref('kids', SIZE_CHART_STATUS.pending),
+          title: 'Kids size charts not updated',
+          detail: 'Charts still marked Pending',
+          count: data.sizeCharts.kids.pending,
+        })
+      }
     }
-    return all
-  }, [stats, selectedStatus])
+    if (data?.posStock) {
+      if (data.posStock.unchecked > 0) {
+        items.push({
+          key: 'pos-unchecked',
+          href: '/pos-stock',
+          title: 'POS SKUs not checked on Shopify',
+          detail: 'Verify Shopify status from POS Stock',
+          count: data.posStock.unchecked,
+        })
+      }
+      if (data.posStock.notOnShopify > 0) {
+        items.push({
+          key: 'pos-missing',
+          href: '/pos-stock',
+          title: 'POS SKUs not on Shopify',
+          detail: 'Checked and missing from the matching store',
+          count: data.posStock.notOnShopify,
+        })
+      }
+      if (data.posStock.brandMismatch > 0) {
+        items.push({
+          key: 'pos-brand',
+          href: '/pos-stock',
+          title: 'POS brand mismatches',
+          detail: 'SKU found, vendor does not match Brand',
+          count: data.posStock.brandMismatch,
+        })
+      }
+    }
+    if (data?.strStock?.unchecked) {
+      items.push({
+        key: 'str-unchecked',
+        href: '/str-stock',
+        title: 'STR SKUs not checked on Shopify',
+        detail: 'Verify Shopify status from STR Stock',
+        count: data.strStock.unchecked,
+      })
+    }
+    return items
+  }, [canView, data])
 
-  const filterControls = (
-    <label className="flex flex-col gap-1 text-xs font-medium text-gray-600 dark:text-gray-300 lg:flex-row lg:items-center lg:gap-2">
-      <span className="whitespace-nowrap">Status</span>
-      <select
-        className={`${dashboardSelectClass} w-full lg:w-auto lg:min-w-[180px]`}
-        value={selectedStatus}
-        onChange={(e) => setSelectedStatus(e.target.value as DashboardStatusFilter)}
-        aria-label="Status"
-      >
-        {STATUS_FILTER_OPTIONS.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-    </label>
-  )
+  const quickLinks = [
+    canView('products-details') ? { href: '/products-details', label: 'Products Details' } : null,
+    canView('women-size-chart') ? { href: '/women-size-chart', label: 'Women Size Chart' } : null,
+    canView('kids-size-chart') ? { href: '/kids-size-chart', label: 'Kids Size Chart' } : null,
+    canView('pos-stock') ? { href: '/pos-stock', label: 'POS Stock' } : null,
+    canView('str-stock') ? { href: '/str-stock', label: 'STR Stock' } : null,
+    canView('settings-shopify-stores') ? { href: '/settings/shopify-stores', label: 'Shopify Stores' } : null,
+  ].filter((item): item is { href: string; label: string } => Boolean(item))
 
-  const showSkeleton = loading && stats === undefined
-
-  const productCards = useMemo(() => {
-    const total = productStats?.total ?? 0
-    const pending = productStats?.pending ?? 0
-    const processing = productStats?.processing ?? 0
-    const updated = productStats?.updated ?? 0
-
-    const cards = [
-      {
-        key: 'products-total',
-        title: 'Total Products',
-        subtitle: 'All',
-        count: total,
-        href: '/products-details',
-        icon: SlidersHorizontal,
-        iconWrapClass: 'bg-primary-900/40 text-primary-300',
-        badgeClass: 'border-primary-400/50 bg-primary-950/40 text-primary-200',
-      },
-      {
-        key: 'products-pending',
-        title: 'Pending Products',
-        subtitle: PRODUCT_STATUS.pending,
-        count: pending,
-        href: `/products-details?status=${encodeURIComponent(PRODUCT_STATUS.pending)}`,
-        icon: Clock,
-        iconWrapClass: 'bg-amber-900/40 text-amber-400',
-        badgeClass: 'border-amber-800/50 bg-amber-950/40 text-amber-300',
-      },
-      {
-        key: 'products-processing',
-        title: 'Processing Products',
-        subtitle: PRODUCT_STATUS.processing,
-        count: processing,
-        href: `/products-details?status=${encodeURIComponent(PRODUCT_STATUS.processing)}`,
-        icon: Loader2,
-        iconWrapClass: 'bg-blue-900/40 text-blue-400',
-        badgeClass: 'border-blue-800/50 bg-blue-950/40 text-blue-300',
-      },
-      {
-        key: 'products-updated',
-        title: 'Updated Products',
-        subtitle: PRODUCT_STATUS.updated,
-        count: updated,
-        href: `/products-details?status=${encodeURIComponent(PRODUCT_STATUS.updated)}`,
-        icon: CheckCircle,
-        iconWrapClass: 'bg-emerald-900/40 text-emerald-400',
-        badgeClass: 'border-emerald-800/50 bg-emerald-950/40 text-emerald-300',
-      },
-    ] as const
-
-    return cards
-  }, [productStats])
-
-  const showProductSkeleton = productLoading && productStats === undefined
+  const chartTotal = (data?.sizeCharts?.women.total ?? 0) + (data?.sizeCharts?.kids.total ?? 0)
+  const chartUpdated = (data?.sizeCharts?.women.updated ?? 0) + (data?.sizeCharts?.kids.updated ?? 0)
 
   return (
     <div className="p-4 lg:p-8">
-      <div className="mb-4 flex flex-col gap-4 lg:mb-8 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
-        <div className="flex min-h-[2.25rem] shrink-0 items-center justify-between gap-3 lg:justify-start">
-          <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100">Dashboard</h1>
-          <button
-            type="button"
-            onClick={() => setMobileFiltersOpen(true)}
-            className="rounded-md border border-gray-300 p-2 text-gray-600 transition-colors hover:bg-primary-50 hover:text-primary-600 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700 lg:hidden"
-            aria-haspopup="dialog"
-            aria-label="Open status filter"
-          >
-            <SlidersHorizontal className="h-5 w-5" aria-hidden />
-          </button>
+      <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+          <p className="text-sm font-medium text-primary-700 dark:text-primary-300">{todayLabel}</p>
+          <h1 className="mt-1 text-3xl font-semibold tracking-tight text-gray-900 dark:text-white">
+            {greeting}, {firstName}
+          </h1>
+          <p className={`mt-1 ${dashboardMutedClass}`}>
+            Catalog, size charts, stock, and Shopify status in one place.
+          </p>
         </div>
-        <div className="hidden lg:flex lg:flex-row lg:flex-wrap lg:items-center lg:gap-4">
-          {filterControls}
-        </div>
+        <button
+          type="button"
+          onClick={() => setReloadKey((key) => key + 1)}
+          disabled={loading}
+          className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-gray-300 bg-white px-3 text-sm font-medium text-gray-700 shadow-sm transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700"
+        >
+          {loading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <RefreshCw className="h-4 w-4" aria-hidden />}
+          Refresh
+        </button>
       </div>
 
-      {mobileFiltersOpen ? (
-        <div
-          className={`${formModalOverlayClass} lg:hidden`}
-          onClick={() => setMobileFiltersOpen(false)}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="dashboard-status-filter-title"
-        >
-          <div className={`${formModalPanelClass} max-w-md`} onClick={(e) => e.stopPropagation()}>
-            <FormModalHeader
-              title="Status"
-              titleId="dashboard-status-filter-title"
-              onClose={() => setMobileFiltersOpen(false)}
-              closeAriaLabel="Close status filter"
-            />
-            <FormModalBody className="flex flex-col gap-4">{filterControls}</FormModalBody>
-            <FormModalFooter>
-              <button
-                type="button"
-                onClick={() => setMobileFiltersOpen(false)}
-                className={`${formModalPrimaryButtonClass} w-full text-sm`}
-              >
-                Done
-              </button>
-            </FormModalFooter>
-          </div>
+      {error ? (
+        <div className="mb-6 flex flex-col gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between dark:border-red-900/60 dark:bg-red-950/30">
+          <p className="text-sm text-red-700 dark:text-red-300">{error}</p>
+          <button
+            type="button"
+            onClick={() => setReloadKey((key) => key + 1)}
+            className="rounded-lg border border-red-300 bg-white px-3 py-1.5 text-sm font-medium text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200"
+          >
+            Try again
+          </button>
         </div>
       ) : null}
 
-      {showProductSkeleton ? (
-        <div className="relative grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <div
-            className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-xl bg-gray-900/50 backdrop-blur-[1px]"
-            aria-hidden
-          >
-            <Loader2 className="h-8 w-8 animate-spin text-primary-500" />
-          </div>
-          {Array.from({ length: 4 }, (_, i) => (
-            <div
-              key={i}
-              className="animate-pulse rounded-xl border border-gray-700/80 bg-gray-800/60 p-6"
-              aria-hidden
-            >
-              <div className="mb-4 flex items-center gap-3">
-                <div className="h-10 w-10 rounded-lg bg-gray-700" />
-                <div className="h-4 flex-1 rounded bg-gray-700" />
-              </div>
-              <div className="mb-2 h-9 w-16 rounded bg-gray-700" />
-              <div className="h-3 w-24 rounded bg-gray-700/70" />
-            </div>
+      {loading && !data ? (
+        <div className="flex flex-wrap gap-3 sm:gap-4">
+          {Array.from({ length: 5 }, (_, index) => (
+            <div key={index} className={`${dashboardCardClass} h-28 min-w-0 flex-1 basis-[9.5rem] animate-pulse sm:h-32 sm:basis-[10.5rem]`} aria-hidden />
           ))}
         </div>
-      ) : productError ? (
-        <div className="flex flex-col gap-3 rounded-lg border border-red-900/50 bg-red-950/30 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-red-300">{productError}</p>
-          <button
-            type="button"
-            onClick={reloadStats}
-            className="shrink-0 rounded-md border border-red-700/60 bg-red-900/40 px-3 py-1.5 text-sm font-medium text-red-100 transition hover:bg-red-900/60"
-          >
-            Reload Data
-          </button>
-        </div>
-      ) : (
-        <div className="relative grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {productCards.map((card) => {
-            const Icon = card.icon
-            const viewText = card.subtitle === 'All' ? 'all products' : `${card.subtitle} products`
-            return (
-              <Link
-                key={card.key}
-                href={card.href}
-                className={[dashboardStatCardClass, 'block no-underline'].filter(Boolean).join(' ')}
-              >
-                <div className="mb-4 flex items-start justify-between gap-2">
-                  <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg ${card.iconWrapClass}`}>
-                    <Icon className="h-6 w-6" aria-hidden />
-                  </div>
-                  <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${card.badgeClass}`}>
-                    <Icon className="h-3 w-3 shrink-0 opacity-90" aria-hidden />
-                    {card.subtitle}
-                  </span>
-                </div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">{card.title}</p>
-                <p className="mt-1 text-2xl font-bold tabular-nums text-white sm:text-3xl">
-                  {card.count.toLocaleString('en-PK')}
-                </p>
-                <p className="mt-1 text-sm text-gray-400">{card.count === 1 ? 'product' : 'products'}</p>
-                <span className="mt-3 inline-flex text-xs font-medium text-primary-400">View {viewText} →</span>
-              </Link>
-            )
-          })}
-        </div>
-      )}
+      ) : null}
 
-      <div className="mt-6">
-        {showSkeleton ? (
-        <div
-          className={`relative grid grid-cols-1 gap-4 sm:grid-cols-2 ${
-            statCards.length > 2 ? 'xl:grid-cols-4' : 'xl:grid-cols-2'
-          }`}
-        >
-          <div
-            className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-xl bg-gray-900/50 backdrop-blur-[1px]"
-            aria-hidden
-          >
-            <Loader2 className="h-8 w-8 animate-spin text-primary-500" />
+      {data ? (
+        <div className="space-y-6">
+          <div className="flex flex-wrap gap-3 sm:gap-4">
+            {data.products ? (
+              <KpiCard
+                href="/products-details"
+                label="Products"
+                value={formatCount(data.products.total)}
+                hint={`${formatCount(data.products.updated)} updated · ${formatCount(data.products.pending + data.products.processing)} open`}
+                icon={<Package className="h-4 w-4" aria-hidden />}
+              />
+            ) : null}
+            {data.sizeCharts ? (
+              <KpiCard
+                href={canView('women-size-chart') ? '/women-size-chart' : '/kids-size-chart'}
+                label="Size charts"
+                value={formatCount(chartTotal)}
+                hint={`${formatCount(chartUpdated)} of ${formatCount(chartTotal)} updated`}
+                icon={<Shirt className="h-4 w-4" aria-hidden />}
+              />
+            ) : null}
+            {data.posStock ? (
+              <KpiCard
+                href="/pos-stock"
+                label="POS stock"
+                value={formatCount(data.posStock.skuCount)}
+                hint={`${formatCount(data.posStock.totalQuantity)} units on hand`}
+                icon={<Warehouse className="h-4 w-4" aria-hidden />}
+              />
+            ) : null}
+            {data.strStock ? (
+              <KpiCard
+                href="/str-stock"
+                label="STR stock"
+                value={formatCount(data.strStock.skuCount)}
+                hint={`${formatCount(data.strStock.totalReceived)} units received`}
+                icon={<Warehouse className="h-4 w-4" aria-hidden />}
+              />
+            ) : null}
+            {data.shopify ? (
+              <KpiCard
+                href={canView('settings-shopify-stores') ? '/settings/shopify-stores' : undefined}
+                label="Shopify stores"
+                value={formatCount(data.shopify.stores.length)}
+                hint={data.shopify.stores.length === 1 ? 'Connected store' : 'Connected stores'}
+                icon={<Store className="h-4 w-4" aria-hidden />}
+              />
+            ) : null}
           </div>
-          {Array.from({ length: statCards.length || 4 }, (_, i) => (
-            <div
-              key={i}
-              className="animate-pulse rounded-xl border border-gray-700/80 bg-gray-800/60 p-6"
-              aria-hidden
-            >
-              <div className="mb-4 flex items-center gap-3">
-                <div className="h-10 w-10 rounded-lg bg-gray-700" />
-                <div className="h-4 flex-1 rounded bg-gray-700" />
-              </div>
-              <div className="mb-2 h-9 w-16 rounded bg-gray-700" />
-              <div className="h-3 w-24 rounded bg-gray-700/70" />
-            </div>
-          ))}
-        </div>
-      ) : error ? (
-        <div className="flex flex-col gap-3 rounded-lg border border-red-900/50 bg-red-950/30 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-red-300">{error}</p>
-          <button
-            type="button"
-            onClick={reloadStats}
-            className="shrink-0 rounded-md border border-red-700/60 bg-red-900/40 px-3 py-1.5 text-sm font-medium text-red-100 transition hover:bg-red-900/60"
-          >
-            Reload Data
-          </button>
-        </div>
-      ) : (
-        <div
-          className={`relative grid grid-cols-1 gap-4 sm:grid-cols-2 ${
-            statCards.length > 2 ? 'xl:grid-cols-4' : 'xl:grid-cols-2'
-          }`}
-        >
-          {loading ? (
-            <div
-              className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-xl bg-gray-900/35"
-              aria-hidden
-            >
-              <Loader2 className="h-7 w-7 animate-spin text-primary-500 opacity-90" />
-            </div>
-          ) : null}
-          {statCards.map((card) => {
-            const Icon = card.icon
-            const StatusIcon = card.key.endsWith('-updated') ? CheckCircle : Clock
-            return (
-              <Link
-                key={card.key}
-                href={card.href}
-                className={[dashboardStatCardClass, card.cardClass, 'block no-underline'].filter(Boolean).join(' ')}
-              >
-                <div className="mb-4 flex items-start justify-between gap-2">
-                  <div
-                    className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg ${card.iconWrapClass}`}
-                  >
-                    <Icon className="h-6 w-6" aria-hidden />
+
+          <div className={dashboardPairRowClass}>
+            {data.products ? (
+              <section className={dashboardPairPanelClass}>
+                <div className="mb-4 flex items-center justify-between gap-3">
+                  <div>
+                    <h2 className={dashboardSectionTitleClass}>Product workflow</h2>
+                    <p className={dashboardMutedClass}>
+                      {formatCount(data.products.women)} Women · {formatCount(data.products.kids)} Kids
+                    </p>
                   </div>
-                  <span
-                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
-                      card.key.endsWith('-updated')
-                        ? 'border-emerald-800/50 bg-emerald-950/40 text-emerald-300'
-                        : 'border-amber-800/50 bg-amber-950/40 text-amber-300'
-                    }`}
-                  >
-                    <StatusIcon className="h-3 w-3 shrink-0 opacity-90" aria-hidden />
-                    {card.subtitle}
-                  </span>
+                  <Link href="/products-details" className={dashboardLinkClass}>
+                    Open list
+                  </Link>
                 </div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-gray-400">{card.title}</p>
-                <p className="mt-1 text-2xl font-bold tabular-nums text-white sm:text-3xl">
-                  {card.count.toLocaleString('en-PK')}
-                </p>
-                <p className="mt-1 text-sm text-gray-400">
-                  {card.count === 1 ? 'size chart' : 'size charts'}
-                </p>
-                <span className="mt-3 inline-flex text-xs font-medium text-primary-400">
-                  View {card.title.split(' · ')[0]} charts →
-                </span>
-              </Link>
-            )
-          })}
+                <div className="space-y-1">
+                  <StatusRow
+                    href={`/products-details?status=${encodeURIComponent(PRODUCT_STATUS.pending)}`}
+                    label="Pending"
+                    count={data.products.pending}
+                    total={data.products.total}
+                    tone="amber"
+                  />
+                  <StatusRow
+                    href={`/products-details?status=${encodeURIComponent(PRODUCT_STATUS.processing)}`}
+                    label="Processing"
+                    count={data.products.processing}
+                    total={data.products.total}
+                    tone="blue"
+                  />
+                  <StatusRow
+                    href={`/products-details?status=${encodeURIComponent(PRODUCT_STATUS.updated)}`}
+                    label="Updated"
+                    count={data.products.updated}
+                    total={data.products.total}
+                    tone="emerald"
+                  />
+                </div>
+              </section>
+            ) : null}
+
+            {data.sizeCharts ? (
+              <section className={dashboardPairPanelClass}>
+                <div className="mb-4 flex items-center justify-between gap-3">
+                  <div>
+                    <h2 className={dashboardSectionTitleClass}>Size chart readiness</h2>
+                    <p className={dashboardMutedClass}>Updated charts are ready for Shopify.</p>
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {canView('women-size-chart') ? (
+                    <Link
+                      href="/women-size-chart"
+                      className="rounded-xl border border-gray-200 p-4 transition hover:border-primary-300 dark:border-gray-700 dark:hover:border-primary-700"
+                    >
+                      <div className="mb-3 flex items-center gap-2 text-sm font-medium text-gray-800 dark:text-gray-100">
+                        <Shirt className="h-4 w-4 text-primary-600 dark:text-primary-300" aria-hidden />
+                        Women
+                      </div>
+                      <p className="text-2xl font-semibold tabular-nums text-gray-900 dark:text-white">
+                        {percent(data.sizeCharts.women.updated, data.sizeCharts.women.total)}%
+                      </p>
+                      <p className={`mt-1 ${dashboardMutedClass}`}>
+                        {formatCount(data.sizeCharts.women.updated)} updated · {formatCount(data.sizeCharts.women.pending)} pending
+                      </p>
+                      <div className="mt-3">
+                        <ProgressBar value={percent(data.sizeCharts.women.updated, data.sizeCharts.women.total)} tone="emerald" />
+                      </div>
+                    </Link>
+                  ) : null}
+                  {canView('kids-size-chart') ? (
+                    <Link
+                      href="/kids-size-chart"
+                      className="rounded-xl border border-gray-200 p-4 transition hover:border-primary-300 dark:border-gray-700 dark:hover:border-primary-700"
+                    >
+                      <div className="mb-3 flex items-center gap-2 text-sm font-medium text-gray-800 dark:text-gray-100">
+                        <Baby className="h-4 w-4 text-primary-600 dark:text-primary-300" aria-hidden />
+                        Kids
+                      </div>
+                      <p className="text-2xl font-semibold tabular-nums text-gray-900 dark:text-white">
+                        {percent(data.sizeCharts.kids.updated, data.sizeCharts.kids.total)}%
+                      </p>
+                      <p className={`mt-1 ${dashboardMutedClass}`}>
+                        {formatCount(data.sizeCharts.kids.updated)} updated · {formatCount(data.sizeCharts.kids.pending)} pending
+                      </p>
+                      <div className="mt-3">
+                        <ProgressBar value={percent(data.sizeCharts.kids.updated, data.sizeCharts.kids.total)} tone="emerald" />
+                      </div>
+                    </Link>
+                  ) : null}
+                </div>
+              </section>
+            ) : null}
+          </div>
+
+          <div className={dashboardPairRowClass}>
+            <section className={dashboardPairPanelClass}>
+              <div className="mb-4 flex items-center justify-between gap-3">
+                <div>
+                  <h2 className={dashboardSectionTitleClass}>Needs attention</h2>
+                  <p className={dashboardMutedClass}>Open work across products, charts, and stock.</p>
+                </div>
+                {attention.length === 0 ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-semibold text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200">
+                    <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
+                    Clear
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
+                    <Clock3 className="h-3.5 w-3.5" aria-hidden />
+                    {attention.length}
+                  </span>
+                )}
+              </div>
+              {attention.length === 0 ? (
+                <p className={dashboardMutedClass}>No open items in the sections you can view.</p>
+              ) : (
+                <div className="space-y-2">
+                  {attention.map((item) => (
+                    <AttentionItem
+                      key={item.key}
+                      href={item.href}
+                      title={item.title}
+                      detail={item.detail}
+                      count={item.count}
+                    />
+                  ))}
+                </div>
+              )}
+            </section>
+
+            {data.products ? (
+              <section className={dashboardPairPanelClass}>
+                <div className="mb-3 flex items-center justify-between gap-3">
+                  <div>
+                    <h2 className={dashboardSectionTitleClass}>Recently updated products</h2>
+                    <p className={dashboardMutedClass}>Latest catalog changes.</p>
+                  </div>
+                  <Link href="/products-details" className={dashboardLinkClass}>
+                    View all
+                  </Link>
+                </div>
+                {data.products.recent.length === 0 ? (
+                  <p className={dashboardMutedClass}>No products yet.</p>
+                ) : (
+                  <div className="divide-y divide-gray-100 dark:divide-gray-700">
+                    {data.products.recent.map((row) => (
+                      <ProductLine key={row.id} row={row} />
+                    ))}
+                  </div>
+                )}
+              </section>
+            ) : null}
+          </div>
+
+          <div className={dashboardPairRowClass}>
+            {data.posStock ? (
+              <section className={dashboardPairPanelClass}>
+                <div className="mb-4 flex items-center justify-between gap-3">
+                  <div>
+                    <h2 className={dashboardSectionTitleClass}>POS stock by brand</h2>
+                    <p className={dashboardMutedClass}>
+                      {formatCount(data.posStock.onShopify)} on Shopify · {formatCount(data.posStock.zeroQuantity)} zero quantity
+                    </p>
+                  </div>
+                  <Link href="/pos-stock" className={dashboardLinkClass}>
+                    Open POS
+                  </Link>
+                </div>
+                {data.posStock.brands.length === 0 ? (
+                  <p className={dashboardMutedClass}>No POS stock rows yet.</p>
+                ) : (
+                  <div className="space-y-3">
+                    {data.posStock.brands.slice(0, 6).map((brand) => (
+                      <div key={brand.brand}>
+                        <div className="mb-1.5 flex items-center justify-between gap-3 text-sm">
+                          <span className="font-medium text-gray-800 dark:text-gray-100">{brand.brand}</span>
+                          <span className="tabular-nums text-gray-500 dark:text-gray-400">
+                            {formatCount(brand.skuCount)} SKUs · {formatCount(brand.quantity)} qty
+                          </span>
+                        </div>
+                        <ProgressBar
+                          value={percent(brand.skuCount, data.posStock?.skuCount ?? 0)}
+                          tone="primary"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            ) : null}
+
+            {data.shopify ? (
+              <section className={dashboardPairPanelClass}>
+                <div className="mb-4 flex items-center justify-between gap-3">
+                  <div>
+                    <h2 className={dashboardSectionTitleClass}>Shopify stores</h2>
+                    <p className={dashboardMutedClass}>Brand-matched stores used for create, verify, and push.</p>
+                  </div>
+                  {canView('settings-shopify-stores') ? (
+                    <Link href="/settings/shopify-stores" className={dashboardLinkClass}>
+                      Manage
+                    </Link>
+                  ) : null}
+                </div>
+                {data.shopify.stores.length === 0 ? (
+                  <p className={dashboardMutedClass}>No Shopify store is connected yet.</p>
+                ) : (
+                  <div className="space-y-2">
+                    {data.shopify.stores.map((store) => (
+                      <div
+                        key={store.id}
+                        className="flex items-center justify-between gap-3 rounded-xl border border-gray-200 px-3 py-3 dark:border-gray-700"
+                      >
+                        <span className="min-w-0">
+                          <span className="block truncate text-sm font-medium text-gray-900 dark:text-white">{store.name}</span>
+                          <span className={`block truncate ${dashboardMutedClass}`}>{store.domain}</span>
+                        </span>
+                        <span className="shrink-0 text-right">
+                          {store.isDefault ? (
+                            <span className="rounded-full bg-primary-100 px-2 py-0.5 text-[11px] font-semibold text-primary-800 dark:bg-primary-900/40 dark:text-primary-200">
+                              Default
+                            </span>
+                          ) : null}
+                          <span className="mt-1 block text-[11px] text-gray-400">
+                            {store.lastVerifiedAt ? `Verified ${formatWhen(store.lastVerifiedAt)}` : 'Not verified'}
+                          </span>
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            ) : data.strStock ? (
+              <section className={dashboardPairPanelClass}>
+                <div className="mb-4 flex items-center justify-between gap-3">
+                  <div>
+                    <h2 className={dashboardSectionTitleClass}>STR stock</h2>
+                    <p className={dashboardMutedClass}>Received units waiting for Shopify checks.</p>
+                  </div>
+                  <Link href="/str-stock" className={dashboardLinkClass}>
+                    Open STR
+                  </Link>
+                </div>
+                <div className="grid grid-cols-3 gap-3">
+                  <div>
+                    <p className={dashboardMutedClass}>SKUs</p>
+                    <p className="mt-1 text-xl font-semibold tabular-nums">{formatCount(data.strStock.skuCount)}</p>
+                  </div>
+                  <div>
+                    <p className={dashboardMutedClass}>On Shopify</p>
+                    <p className="mt-1 text-xl font-semibold tabular-nums">{formatCount(data.strStock.onShopify)}</p>
+                  </div>
+                  <div>
+                    <p className={dashboardMutedClass}>Unchecked</p>
+                    <p className="mt-1 text-xl font-semibold tabular-nums">{formatCount(data.strStock.unchecked)}</p>
+                  </div>
+                </div>
+              </section>
+            ) : null}
+          </div>
+
+          {data.sizeCharts && data.sizeCharts.pending.length > 0 ? (
+            <section className={`${dashboardCardClass} p-5`}>
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <div>
+                  <h2 className={dashboardSectionTitleClass}>Pending size charts</h2>
+                  <p className={dashboardMutedClass}>Charts that still need an update.</p>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+                {data.sizeCharts.pending.map((chart) => (
+                  <Link
+                    key={chart.id}
+                    href={chart.category === 'kids' ? '/kids-size-chart?status=Pending' : '/women-size-chart?status=Pending'}
+                    className="flex items-center justify-between gap-3 rounded-xl border border-gray-200 px-3 py-3 transition hover:border-primary-300 dark:border-gray-700 dark:hover:border-primary-700"
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-medium text-gray-900 dark:text-white">
+                        {chart.articleCode || 'Untitled chart'}
+                      </span>
+                      <span className={`block truncate ${dashboardMutedClass}`}>
+                        {chart.category === 'kids' ? 'Kids' : 'Women'}
+                        {chart.brand ? ` · ${chart.brand}` : ''}
+                      </span>
+                    </span>
+                    <ArrowRight className="h-4 w-4 shrink-0 text-gray-400" aria-hidden />
+                  </Link>
+                ))}
+              </div>
+            </section>
+          ) : null}
+
+          {quickLinks.length > 0 ? (
+            <section className={`${dashboardCardClass} p-5`}>
+              <h2 className={dashboardSectionTitleClass}>Quick links</h2>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {quickLinks.map((item) => (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-gray-200 bg-gray-50 px-3 py-1.5 text-sm font-medium text-gray-700 transition hover:border-primary-300 hover:bg-primary-50 hover:text-primary-800 dark:border-gray-600 dark:bg-gray-900/40 dark:text-gray-200 dark:hover:border-primary-700 dark:hover:bg-gray-700"
+                  >
+                    {item.label}
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+                  </Link>
+                ))}
+              </div>
+            </section>
+          ) : null}
+
+          {data.generatedAt ? (
+            <p className="text-xs text-gray-400">Updated {formatWhen(data.generatedAt)}</p>
+          ) : null}
         </div>
-        )}
-      </div>
+      ) : null}
     </div>
   )
 }
